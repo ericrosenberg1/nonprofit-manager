@@ -1030,8 +1030,17 @@ function npmp_schedule_newsletter_cron() {
 add_action( 'init', 'npmp_schedule_newsletter_cron' );
 
 /**
- * The watch: arm each email job that has work waiting. Same tests the jobs use
- * to clear themselves, so the two can never disagree.
+ * The watch: run or arm each email job that has work waiting. Same tests the
+ * jobs use to clear themselves, so the two can never disagree.
+ *
+ * wp-cron.php reads the list of due events once, before it runs any of them,
+ * so a job armed here runs on the next cron pass, not this one. On a site
+ * whose cron runs every 15 minutes that next pass is 15 minutes away, where
+ * a job armed forever would have run in this pass. So when work is due now
+ * and its job wasn't armed before we looked (an armed job runs on its own),
+ * we run that job here, once: the sweep first, since it can queue a
+ * newsletter, then one drain batch (npmp_newsletter_queue_drain_now()).
+ * Anything left gets its job armed.
  *
  * @return void
  */
@@ -1040,11 +1049,23 @@ function npmp_email_cron_arm_if_needed() {
 		wp_clear_scheduled_hook( 'npmp_email_cron_watch' );
 		return;
 	}
-	if ( npmp_newsletter_queue_work_waits() ) {
-		npmp_newsletter_queue_arm();
+	$sweep_armed = (bool) wp_next_scheduled( 'npmp_scheduled_emails_sweep' );
+	$drain_armed = (bool) wp_next_scheduled( 'npmp_process_queued_newsletters' );
+
+	if ( function_exists( 'npmp_scheduled_emails_work_waits' ) ) {
+		if ( ! $sweep_armed && npmp_scheduled_emails_due_now() ) {
+			npmp_scheduled_emails_sweep();
+		}
+		if ( npmp_scheduled_emails_work_waits() ) {
+			npmp_scheduled_emails_arm_sweep();
+		}
 	}
-	if ( function_exists( 'npmp_scheduled_emails_work_waits' ) && npmp_scheduled_emails_work_waits() ) {
-		npmp_scheduled_emails_arm_sweep();
+
+	if ( npmp_newsletter_queue_work_waits() ) {
+		npmp_newsletter_queue_drain_now( $drain_armed );
+		if ( npmp_newsletter_queue_work_waits() ) {
+			npmp_newsletter_queue_arm();
+		}
 	}
 }
 add_action( 'npmp_email_cron_watch', 'npmp_email_cron_arm_if_needed' );
@@ -1063,13 +1084,61 @@ function npmp_newsletter_queue_work_waits() {
 }
 
 /**
- * Put the queue drain on the per-minute schedule, while newsletters are on.
+ * Mail one drain batch in this cron pass, through process_queue() and its
+ * lock, when readers wait and the drain wasn't armed when the caller started
+ * (an armed drain runs on its own). The watch and the sweep call this, since
+ * a drain they arm would wait for the next pass. We skip it within a minute
+ * of the last batch, then put the drain no sooner than a minute after the
+ * batch we ran, so a pass seconds later never mails a second batch.
+ *
+ * @param bool $was_armed Whether the drain was armed when the caller started.
+ * @return void
+ */
+function npmp_newsletter_queue_drain_now( $was_armed ) {
+	if ( $was_armed || ! npmp_newsletters_enabled() || ! class_exists( 'NPMP_Newsletter_Manager' ) ) {
+		return;
+	}
+	if ( time() < npmp_newsletter_queue_earliest_batch() || ! npmp_newsletter_queue_work_waits() ) {
+		return;
+	}
+	NPMP_Newsletter_Manager::process_queue();
+	// queue_newsletter() may have armed the drain for now, before our batch.
+	$next = wp_next_scheduled( 'npmp_process_queued_newsletters' );
+	if ( $next && $next < npmp_newsletter_queue_earliest_batch() ) {
+		wp_unschedule_event( $next, 'npmp_process_queued_newsletters' );
+	}
+	if ( npmp_newsletter_queue_work_waits() ) {
+		npmp_newsletter_queue_arm();
+	}
+}
+
+/**
+ * The earliest time the next drain batch may start: a minute after the last
+ * batch began (option npmp_newsletter_queue_last_batch, written by
+ * process_queue()). The rate limit is rows per batch, and through 2026.11.31
+ * the drain sat on its per-minute schedule, so batches came about a minute
+ * apart. A drain armed on demand keeps that spacing.
+ *
+ * @return int Unix time.
+ */
+function npmp_newsletter_queue_earliest_batch() {
+	return (int) get_option( 'npmp_newsletter_queue_last_batch', 0 ) + 60;
+}
+
+/**
+ * Put the queue drain on the per-minute schedule, while newsletters are on,
+ * no sooner than a minute after the last batch.
+ *
+ * A writer in a request that read the cron list while the drain was armed
+ * can miss a drain that cleared itself after that read: wp_next_scheduled()
+ * answers from the request's copy, says armed, and we arm nothing. The watch
+ * finds the row within 5 minutes and runs or arms the drain.
  *
  * @return void
  */
 function npmp_newsletter_queue_arm() {
 	if ( npmp_newsletters_enabled() && ! wp_next_scheduled( 'npmp_process_queued_newsletters' ) ) {
-		wp_schedule_event( time(), 'every_minute', 'npmp_process_queued_newsletters' );
+		wp_schedule_event( max( time(), npmp_newsletter_queue_earliest_batch() ), 'every_minute', 'npmp_process_queued_newsletters' );
 	}
 }
 

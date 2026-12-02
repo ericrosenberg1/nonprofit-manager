@@ -84,6 +84,9 @@ $rig_wipe = static function () use ( $wpdb, $rig_table, $rig_queue ) {
 	$wpdb->query( "DELETE FROM {$rig_queue}" );
 };
 $rig_wipe();
+// Start with no late notice and no recent batch from an earlier run.
+delete_option( 'npmp_scheduled_email_late' );
+delete_option( 'npmp_newsletter_queue_last_batch' );
 foreach ( get_posts( array( 'post_type' => array( 'npmp_newsletter', 'npmp_contact', 'npmp_event' ), 'numberposts' => -1, 'post_status' => 'any', 'fields' => 'ids' ) ) as $rig_id ) {
 	wp_delete_post( $rig_id, true );
 }
@@ -185,15 +188,14 @@ $rig_wipe();
 $rig_nl = $rig_newsletter( 'By hand' );
 $wpdb->insert( $rig_queue, array( 'newsletter_id' => $rig_nl, 'user_id' => 0, 'email' => 'ann@example.org', 'status' => 'pending', 'queued_at' => current_time( 'mysql' ) ) );
 $rig_ok( 'the raw insert armed nothing', false === $rig_next( 'npmp_process_queued_newsletters' ) );
+// A minute passes since the last batch, so the watch may mail one.
+update_option( 'npmp_newsletter_queue_last_batch', time() - 61, false );
 $rig_make_due( 'npmp_email_cron_watch' );
 $rig_cron();
-$rig_ok( 'the next watch pass armed the drain', false !== $rig_next( 'npmp_process_queued_newsletters' ) );
-$rig_ok( 'every minute', 'every_minute' === $rig_schedule_of( 'npmp_process_queued_newsletters' ) );
-// The drain was armed for time(), so the same pass may already have sent it.
-if ( $rig_pending() ) {
-	$rig_make_due( 'npmp_process_queued_newsletters' );
-	$rig_cron();
-}
+// wp-cron.php reads the due list once, so a drain armed in this pass would
+// run a pass later. The watch mails the batch itself.
+$rig_ok( 'the next watch pass mailed the reader in that same pass', 1 === $rig_sent_to( 'ann@example.org' ) && 0 === $rig_pending() );
+$rig_ok( 'and armed no drain, with nothing left', false === $rig_next( 'npmp_process_queued_newsletters' ) );
 $rig_ok( 'the reader got it', 1 === $rig_sent_to( 'ann@example.org' ) && 0 === $rig_pending() );
 $rig_cron_runs = 0;
 while ( false !== $rig_next( 'npmp_process_queued_newsletters' ) && $rig_cron_runs < 3 ) {
@@ -208,7 +210,11 @@ $rig_nl = $rig_newsletter( 'Send now' );
 $rig_count = NPMP_Newsletter_Manager::queue_newsletter( $rig_nl );
 $rig_ok( 'two readers queued', 2 === (int) $rig_count );
 $rig_ok( 'drain armed by queue_newsletter(), no watch needed', false !== $rig_next( 'npmp_process_queued_newsletters' ) );
-$rig_ok( 'due now', $rig_next( 'npmp_process_queued_newsletters' ) <= time() );
+// The watch mailed a batch moments ago, so the drain waits a minute from it.
+wp_cache_flush();
+$rig_floor = (int) get_option( 'npmp_newsletter_queue_last_batch' ) + 60;
+$rig_ok( 'due a minute after the last batch, no later', abs( $rig_next( 'npmp_process_queued_newsletters' ) - max( time(), $rig_floor ) ) <= 2 );
+$rig_make_due( 'npmp_process_queued_newsletters' );
 $rig_cron();
 $rig_ok( 'one cron pass sends both', 0 === $rig_pending() && 2 === $rig_sent_to( 'ann@example.org' ) && 1 === $rig_sent_to( 'bob@example.org' ) );
 

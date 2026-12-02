@@ -275,7 +275,12 @@ class NPMP_Newsletter_Manager {
 			if ( function_exists( 'npmp_maybe_create_newsletter_queue_table' ) ) {
 				npmp_maybe_create_newsletter_queue_table();
 			}
-			self::drain_queue_batch();
+			$started = time();
+			if ( self::drain_queue_batch() ) {
+				// The next batch waits a minute from this one's start, the
+				// spacing the per-minute schedule gave (npmp_newsletter_queue_arm()).
+				update_option( 'npmp_newsletter_queue_last_batch', $started, false );
+			}
 			// Off the per-minute schedule once nothing waits. Inside the lock,
 			// so only the run that just drained decides.
 			if ( function_exists( 'npmp_newsletter_queue_disarm_if_idle' ) ) {
@@ -341,7 +346,7 @@ class NPMP_Newsletter_Manager {
 	 * server trouble cost that run's whole batch, and we called the newsletter
 	 * sent once nothing else waited.
 	 *
-	 * @return void
+	 * @return bool Whether the batch had rows to work on.
 	 */
 	private static function drain_queue_batch() {
 		global $wpdb;
@@ -379,7 +384,7 @@ class NPMP_Newsletter_Manager {
 		}
 
 		if ( empty( $batch ) ) {
-			return;
+			return false;
 		}
 
 		// newsletter_id => whether any of its rows sent successfully this run,
@@ -559,6 +564,7 @@ class NPMP_Newsletter_Manager {
 				}
 			}
 		}
+		return true;
 	}
 
 	/* ===================================================================

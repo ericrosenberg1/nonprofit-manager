@@ -65,6 +65,12 @@ function wp_clear_scheduled_hook( $hook ) {
 function wp_unschedule_hook( $hook ) {
 	unset( $GLOBALS['t_cron'][ $hook ] );
 }
+function wp_unschedule_event( $time, $hook ) {
+	if ( isset( $GLOBALS['t_cron'][ $hook ] ) && $GLOBALS['t_cron'][ $hook ]['time'] === $time ) {
+		unset( $GLOBALS['t_cron'][ $hook ] );
+	}
+	return true;
+}
 function wp_list_pluck( $list, $field ) {
 	return array_map(
 		static function ( $item ) use ( $field ) {
@@ -93,6 +99,7 @@ class T_Wpdb {
 	public $sched     = array();
 	public $insert_id = 0;
 	public $reads     = 0;
+	public $results   = array();
 
 	public function prepare( $sql, ...$args ) {
 		return new T_Query( $sql, $args );
@@ -118,7 +125,24 @@ class T_Wpdb {
 			}
 			return null;
 		}
+		if ( "SELECT id FROM wp_npmp_scheduled_emails WHERE ( status = 'pending' AND send_at <= %s ) OR ( status = 'sending' AND updated_at <= %s ) LIMIT 1" === $sql ) {
+			foreach ( $this->sched as $id => $row ) {
+				if ( ( 'pending' === $row['status'] && $row['send_at'] <= $args[0] ) || ( 'sending' === $row['status'] && ( $row['updated_at'] ?? $row['send_at'] ) <= $args[1] ) ) {
+					return (string) $id;
+				}
+			}
+			return null;
+		}
 		throw new Exception( 'Unexpected get_var: ' . $sql );
+	}
+
+	/** The sweep's reads: logged, and answered with no rows. */
+	public function get_results( $q ) {
+		$this->results[] = $q instanceof T_Query ? $q->sql : (string) $q;
+		if ( isset( $GLOBALS['t_on_sweep'] ) && false !== strpos( end( $this->results ), 'ORDER BY send_at' ) ) {
+			( $GLOBALS['t_on_sweep'] )();
+		}
+		return array();
 	}
 
 	public function insert( $table, $fields ) {
@@ -156,6 +180,8 @@ function t_reset( $features = array( 'members' => true, 'newsletters' => true ) 
 	$GLOBALS['wpdb']->queue = array();
 	$GLOBALS['wpdb']->sched = array();
 	$GLOBALS['wpdb']->reads = 0;
+	$GLOBALS['wpdb']->results = array();
+	$GLOBALS['t_drains']      = 0;
 }
 function t_utc( $offset ) {
 	return gmdate( 'Y-m-d H:i:s', $GLOBALS['t_now'] + $offset );
@@ -294,6 +320,94 @@ $GLOBALS['wpdb']->sched = array( 7 => array( 'status' => 'sending', 'send_at' =>
 npmp_scheduled_emails_update_row( 7, array( 'status' => 'sent' ) );
 check( 'update to sent: no read, nothing armed', array( 0, false ), array( $GLOBALS['wpdb']->reads, t_armed( 'npmp_scheduled_emails_sweep' ) ) );
 
+echo "The watch runs work that is due now, once, when its job wasn't armed\n";
+// wp-cron.php reads the due list once, so a job the watch arms runs a pass
+// later. A stand-in drain: one call is one batch, which stamps its start the
+// way process_queue() does.
+if ( ! class_exists( 'NPMP_Newsletter_Manager' ) ) {
+	class NPMP_Newsletter_Manager { // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound
+		public static function process_queue() {
+			++$GLOBALS['t_drains'];
+			foreach ( $GLOBALS['wpdb']->queue as $id => $status ) {
+				if ( 'pending' === $status ) {
+					$GLOBALS['wpdb']->queue[ $id ] = 'sent';
+					break;
+				}
+			}
+			update_option( 'npmp_newsletter_queue_last_batch', time() );
+			npmp_newsletter_queue_disarm_if_idle();
+		}
+	}
+}
+$t_sweeps = static function () {
+	return count( array_filter( $GLOBALS['wpdb']->results, static function ( $sql ) {
+		return false !== strpos( $sql, "status = 'pending' AND send_at <= %s ORDER BY" );
+	} ) );
+};
+t_reset();
+$GLOBALS['wpdb']->sched = array( 1 => array( 'status' => 'pending', 'send_at' => t_utc( -300 ) ) );
+npmp_email_cron_arm_if_needed();
+check( 'a row due 5 minutes ago, sweep not armed: the watch runs the sweep', 1, $t_sweeps() );
+t_reset();
+$GLOBALS['wpdb']->sched = array( 1 => array( 'status' => 'pending', 'send_at' => t_utc( -300 ) ) );
+$GLOBALS['t_cron']['npmp_scheduled_emails_sweep'] = array( 'time' => 1, 'recurrence' => 'every_minute' );
+npmp_email_cron_arm_if_needed();
+check( 'sweep already armed: the watch leaves it to the sweep', 0, $t_sweeps() );
+t_reset();
+$GLOBALS['wpdb']->sched = array( 1 => array( 'status' => 'pending', 'send_at' => t_utc( 480 ) ) );
+npmp_email_cron_arm_if_needed();
+check( 'a row due in 8 minutes: no sweep now', 0, $t_sweeps() );
+check( 'but the sweep is armed', true, t_armed( 'npmp_scheduled_emails_sweep' ) );
+t_reset();
+$GLOBALS['wpdb']->sched = array( 1 => array( 'status' => 'sending', 'send_at' => t_utc( -60 ), 'updated_at' => t_utc( -60 ) ) );
+npmp_email_cron_arm_if_needed();
+check( 'a row sending for a minute: no sweep now', 0, $t_sweeps() );
+$GLOBALS['wpdb']->sched[1]['updated_at'] = t_utc( -16 * 60 );
+$GLOBALS['t_cron'] = array();
+npmp_email_cron_arm_if_needed();
+check( 'stuck in sending 16 minutes, sweep not armed: the watch runs it', 1, $t_sweeps() );
+
+t_reset();
+$GLOBALS['wpdb']->queue = array( 1 => 'pending', 2 => 'pending' );
+npmp_email_cron_arm_if_needed();
+check( 'readers waiting, drain not armed: the watch runs one batch', 1, $GLOBALS['t_drains'] );
+check( 'the rest gets the drain armed', true, t_armed( 'npmp_process_queued_newsletters' ) );
+check( 'a minute after the batch, not now', true, abs( time() + 60 - ( $GLOBALS['t_cron']['npmp_process_queued_newsletters']['time'] ?? 0 ) ) <= 2 );
+npmp_email_cron_arm_if_needed();
+check( 'the next watch leaves the armed drain alone', 1, $GLOBALS['t_drains'] );
+t_reset();
+$GLOBALS['wpdb']->queue = array( 1 => 'pending' );
+npmp_email_cron_arm_if_needed();
+check( 'one reader: the watch mails it', array( 1, 'sent' ), array( $GLOBALS['t_drains'], $GLOBALS['wpdb']->queue[1] ) );
+check( 'and leaves the drain off', false, t_armed( 'npmp_process_queued_newsletters' ) );
+t_reset();
+$GLOBALS['wpdb']->queue = array( 1 => 'pending', 2 => 'pending' );
+$GLOBALS['wpdb']->sched = array( 1 => array( 'status' => 'pending', 'send_at' => t_utc( -60 ) ) );
+// The sweep's queue_newsletter() armed the drain for now, in this same pass.
+$GLOBALS['t_on_sweep'] = static function () {
+	$GLOBALS['t_cron']['npmp_process_queued_newsletters'] = array( 'time' => time(), 'recurrence' => 'every_minute' );
+};
+npmp_email_cron_arm_if_needed();
+unset( $GLOBALS['t_on_sweep'] );
+check( 'drain armed by the sweep this pass: the watch still runs one batch', 1, $GLOBALS['t_drains'] );
+check( 'and moves the drain to a minute after it', true, abs( time() + 60 - ( $GLOBALS['t_cron']['npmp_process_queued_newsletters']['time'] ?? 0 ) ) <= 2 );
+t_reset();
+$GLOBALS['wpdb']->queue = array( 1 => 'pending', 2 => 'pending' );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 10;
+npmp_email_cron_arm_if_needed();
+check( 'a batch went out 10 seconds ago: the watch mails none now', 0, $GLOBALS['t_drains'] );
+check( 'and arms the drain 50 seconds out', true, abs( time() + 50 - ( $GLOBALS['t_cron']['npmp_process_queued_newsletters']['time'] ?? 0 ) ) <= 2 );
+t_reset();
+$GLOBALS['wpdb']->queue = array( 1 => 'pending', 2 => 'pending', 3 => 'pending' );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 10;
+npmp_newsletter_queue_arm();
+check( 'a batch 10 seconds ago: queue_newsletter() arms the drain 50 seconds out', true, abs( time() + 50 - ( $GLOBALS['t_cron']['npmp_process_queued_newsletters']['time'] ?? 0 ) ) <= 2 );
+t_reset();
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 3600;
+$GLOBALS['wpdb']->queue = array( 1 => 'pending' );
+npmp_newsletter_queue_arm();
+check( 'no batch for an hour: armed for now', true, abs( time() - ( $GLOBALS['t_cron']['npmp_process_queued_newsletters']['time'] ?? 0 ) ) <= 2 );
+
 echo "Deactivation and newsletters off clear every email hook\n";
 t_reset();
 npmp_schedule_newsletter_cron();
@@ -306,10 +420,11 @@ check( 'sweep cleared', false, t_armed( 'npmp_scheduled_emails_sweep' ) );
 
 echo "Turning newsletters on arms the watch and any waiting work\n";
 t_reset( array( 'members' => true, 'newsletters' => true ) );
-$GLOBALS['wpdb']->queue = array( 1 => 'pending' );
+$GLOBALS['wpdb']->queue = array( 1 => 'pending', 2 => 'pending' );
 npmp_handle_feature_toggle( array( 'members' => true, 'newsletters' => false ), array( 'members' => true, 'newsletters' => true ) );
 check( 'watch armed', true, t_armed( 'npmp_email_cron_watch' ) );
-check( 'readers queued while off: drain armed', true, t_armed( 'npmp_process_queued_newsletters' ) );
+check( 'readers queued while off: the watch mails one batch at once', 1, $GLOBALS['t_drains'] );
+check( 'and arms the drain for the rest', true, t_armed( 'npmp_process_queued_newsletters' ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

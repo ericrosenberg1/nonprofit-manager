@@ -1933,6 +1933,10 @@ function npmp_scheduled_emails_sweep() {
 	}
 	$table = npmp_scheduled_emails_table();
 	$now   = npmp_scheduled_emails_now();
+	// A drain armed now, by the newsletters this run queues, would wait for
+	// the next cron pass. Unless it was armed already, we mail its first
+	// batch at the end of this run.
+	$drain_armed = (bool) wp_next_scheduled( 'npmp_process_queued_newsletters' );
 
 	npmp_scheduled_emails_recover_stuck( $now );
 
@@ -1986,6 +1990,9 @@ function npmp_scheduled_emails_sweep() {
 	} while ( 50 === count( $due ) && $looked_at < 500 );
 
 	npmp_scheduled_emails_disarm_if_idle();
+	if ( $sent && function_exists( 'npmp_newsletter_queue_drain_now' ) ) {
+		npmp_newsletter_queue_drain_now( $drain_armed );
+	}
 
 	return $sent;
 }
@@ -2021,7 +2028,34 @@ function npmp_scheduled_emails_work_waits() {
 }
 
 /**
+ * Whether the sweep has work this minute: a pending row already due, or a
+ * row stuck in 'sending' long enough for recover_stuck() to take it. The
+ * watch runs the sweep itself on this test.
+ *
+ * @return bool
+ */
+function npmp_scheduled_emails_due_now() {
+	global $wpdb;
+	$table = npmp_scheduled_emails_table();
+	$now   = npmp_scheduled_emails_now();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated table, read fresh for the cron decision.
+	$found = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT id FROM {$table} WHERE ( status = 'pending' AND send_at <= %s ) OR ( status = 'sending' AND updated_at <= %s ) LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+			gmdate( 'Y-m-d H:i:s', $now ),
+			gmdate( 'Y-m-d H:i:s', $now - 15 * 60 )
+		)
+	);
+	return null !== $found;
+}
+
+/**
  * Put the sweep on the per-minute schedule.
+ *
+ * A writer in a request that read the cron list while the sweep was armed
+ * can miss a sweep that cleared itself after that read: wp_next_scheduled()
+ * answers from the request's copy, says armed, and we arm nothing. The watch
+ * finds the row within 5 minutes and runs or arms the sweep.
  *
  * @return void
  */

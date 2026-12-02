@@ -132,8 +132,15 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `recover_stuck()`, and `npmp_scheduled_emails_insert_row()`/`_update_row()` arm the jobs, and each job clears
   itself at the end of an idle run on the same test the watch uses (`npmp_newsletter_queue_work_waits()`: any pending
   row, `npmp_scheduled_emails_work_waits()`: pending within 10 minutes or any `sending`). A new writer of either table
-  arms its job, or waits up to 5 minutes for the watch. Unit `tests/test-email-cron-on-demand.php`, rig
-  `tests/rig/email-cron-on-demand.php` (real `wp-cron.php` requests, no page loads).
+  arms its job, or waits up to 5 minutes for the watch. A writer whose request read the cron list while the job was
+  armed can miss a job that cleared itself since (`wp_next_scheduled()` reads the request's copy), and that row also
+  waits for the watch (two-process check, 2026-12-02). `wp-cron.php` reads the due list once per pass, so a job armed
+  in a pass runs a pass later. On a site with cron every 15 minutes that cost a pass, so the watch runs the sweep and
+  one drain batch itself when work is due and the job wasn't armed, and the sweep mails the first batch of what it
+  queued (`npmp_newsletter_queue_drain_now()`). We keep batches a minute apart: process_queue() writes
+  `npmp_newsletter_queue_last_batch`, and we never arm or run the drain sooner than a minute after it. Unit
+  `tests/test-email-cron-on-demand.php`, rigs `tests/rig/email-cron-on-demand.php` and `tests/rig/email-cron-passes.php`
+  (real `wp-cron.php` requests, no page loads, the second run on the released build too for a side-by-side count).
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant
   `NPMP_NEWSLETTER_QUEUE_DB_VERSION`, since the release after 2026.11.26). The old `npmp_newsletter_queue_table_created`
   flag ran dbDelta once, so an existing table never got a new column. We upgrade from the drain (inside its lock) and
