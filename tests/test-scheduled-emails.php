@@ -433,14 +433,12 @@ echo "The email watch re-arms itself on init, and the drain follows the queue\n"
 // update_option_npmp_enabled_features never fires. Since the release after
 // 2026.11.31 init arms the 5-minute watch, the watch arms the drain whenever
 // the queue has a pending row, and queue_newsletter() arms it at once.
-// Behavior: tests/test-email-cron-on-demand.php.
+// Behavior on the real code (the watch arming, queue_newsletter() arming the
+// drain, the drain's idle clear): tests/test-email-cron-writers.php, and
+// tests/test-email-cron-on-demand.php for the watch's decisions.
 $hooks_src = file_get_contents( dirname( __DIR__ ) . '/includes/activation-hooks.php' );
-$mgr_src   = file_get_contents( dirname( __DIR__ ) . '/includes/email-newsletter/class-newsletter-manager.php' );
 check( 'npmp_schedule_newsletter_cron runs on init', 1, substr_count( $hooks_src, "add_action( 'init', 'npmp_schedule_newsletter_cron' );" ) );
-check( 'which arms the watch', true, false !== strpos( $hooks_src, "wp_schedule_event( time(), 'npmp_five_minutes', 'npmp_email_cron_watch' );" ) );
 check( 'the watch runs npmp_email_cron_arm_if_needed', 1, substr_count( $hooks_src, "add_action( 'npmp_email_cron_watch', 'npmp_email_cron_arm_if_needed' );" ) );
-check( 'queue_newsletter() arms the drain when it queues readers', true, false !== strpos( $mgr_src, "if ( \$queued && function_exists( 'npmp_newsletter_queue_arm' ) ) {" ) );
-check( 'the drain clears itself only after its own idle check', true, false !== strpos( $mgr_src, 'npmp_newsletter_queue_disarm_if_idle();' ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

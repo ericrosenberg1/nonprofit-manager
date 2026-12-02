@@ -249,6 +249,83 @@ $rig_ok( 'due 7.5 minutes out: sent on pass 8, the first pass after its time', 8
 $rig_ok( 'first reader mailed within a minute of the send (pass 8 or 9)', in_array( $rig_mail, array( 8, 9 ), true ) );
 $rig_table_rows[] = sprintf( 'every minute  | row sent on pass %d, first reader on pass %d (due between passes 7 and 8)', $rig_sent, $rig_mail );
 
+// The next three cases leave the drain event's own time alone: they wait on
+// the real clock, since shifting the event with the clock hides hole A.
+/** Seconds between the first and last message to our readers, and the count. */
+$rig_spread = static function () use ( $rig_sink, $rig_readers ) {
+	$at = array();
+	clearstatcache();
+	foreach ( file_exists( $rig_sink ) ? file( $rig_sink, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES ) : array() as $line ) {
+		$msg = json_decode( $line, true );
+		foreach ( array_intersect( $rig_readers, (array) ( $msg['rcpt_to'] ?? array() ) ) as $unused ) {
+			$at[] = (float) ( $msg['at'] ?? 0 );
+		}
+	}
+	return $at ? round( max( $at ) - min( $at ), 1 ) : 0;
+};
+$rig_clean = static function () use ( $wpdb, $rig_table, $rig_queue, $rig_hooks, $rig_sink ) {
+	$wpdb->query( "DELETE FROM {$rig_table}" );
+	$wpdb->query( "DELETE FROM {$rig_queue}" );
+	delete_option( 'npmp_newsletter_queue_last_batch' );
+	foreach ( $rig_hooks as $hook ) {
+		wp_clear_scheduled_hook( $hook );
+	}
+	@unlink( $rig_sink ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	wp_cache_flush();
+};
+
+echo "Hole A: a late pass on the per-minute grid, then a pass 2 seconds later\n";
+// WordPress puts an overdue recurring event at now + (60 - (now - ts) % 60),
+// so a drain due 58 seconds ago runs again 2 seconds after this pass.
+$rig_clean();
+$rig_nl = (int) wp_insert_post( array( 'post_type' => 'npmp_newsletter', 'post_status' => 'publish', 'post_title' => 'Grid', 'post_content' => '<p>Grid</p>' ) );
+NPMP_Newsletter_Manager::queue_newsletter( $rig_nl );
+wp_clear_scheduled_hook( 'npmp_process_queued_newsletters' );
+wp_schedule_event( time() - 58, 'every_minute', 'npmp_process_queued_newsletters' );
+$rig_cron();
+sleep( 2 ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Real time: the event's own clock is the point.
+$rig_cron();
+$rig_ok( 'one batch, never two seconds apart', 2 === $rig_mailed() );
+$rig_table_rows[] = sprintf( 'hole A        | %d mailed over two passes 2 s apart, %.1f s between first and last', $rig_mailed(), $rig_spread() );
+
+echo "Hole B: the sweep's drain_now() against a stamp another runner just wrote\n";
+// Right after the sweep queues the newsletter (its arm read the stamp),
+// another cron runner mails a batch in its own process.
+$rig_clean();
+$rig_nl  = (int) wp_insert_post( array( 'post_type' => 'npmp_newsletter', 'post_status' => 'publish', 'post_title' => 'Stale', 'post_content' => '<p>Stale</p>' ) );
+$rig_row = npmp_scheduled_emails_insert_row( array( 'target_type' => 'list', 'target_id' => $rig_nl, 'rule_key' => 'send_later', 'send_at' => gmdate( 'Y-m-d H:i:s', time() + 3 * DAY_IN_SECONDS ), 'subject' => 'Stale' ) );
+$wpdb->query( $wpdb->prepare( "UPDATE {$rig_table} SET send_at = %s WHERE id = %d", gmdate( 'Y-m-d H:i:s', time() - 60 ), $rig_row ) );
+wp_cache_flush();
+$GLOBALS['rig_other_ran'] = false;
+$rig_other = static function ( $pre, $hook ) {
+	if ( 'npmp_scheduled_emails_sweep' === $hook && ! $GLOBALS['rig_other_ran'] ) {
+		$GLOBALS['rig_other_ran'] = true;
+		shell_exec( 'cd ' . escapeshellarg( ABSPATH ) . ' && wp eval "NPMP_Newsletter_Manager::process_queue();" 2>/dev/null' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- Throwaway rig: a second process.
+	}
+	return $pre;
+};
+add_filter( 'pre_clear_scheduled_hook', $rig_other, 10, 2 );
+npmp_scheduled_emails_sweep();
+remove_filter( 'pre_clear_scheduled_hook', $rig_other, 10 );
+$rig_ok( 'one batch in that second, not two', $rig_mailed() <= 2 );
+$rig_table_rows[] = sprintf( 'hole B        | other runner %s, %d mailed in all, %.1f s between first and last', $GLOBALS['rig_other_ran'] ? 'ran' : 'never ran', $rig_mailed(), $rig_spread() );
+
+echo "On-time per-minute passes still mail one batch each minute\n";
+$rig_clean();
+$rig_nl = (int) wp_insert_post( array( 'post_type' => 'npmp_newsletter', 'post_status' => 'publish', 'post_title' => 'Throughput', 'post_content' => '<p>Throughput</p>' ) );
+NPMP_Newsletter_Manager::queue_newsletter( $rig_nl );
+$rig_trail = array();
+for ( $rig_i = 0; $rig_i < 4 && $rig_mailed() < 6; $rig_i++ ) {
+	$rig_at = wp_next_scheduled( 'npmp_process_queued_newsletters' );
+	if ( $rig_at && $rig_at > time() ) {
+		sleep( $rig_at - time() ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Wait for the event's own time.
+	}
+	$rig_cron();
+	$rig_trail[] = $rig_mailed();
+}
+$rig_ok( 'passes 1, 2, and 3 mail 2, 4, and 6 readers', array( 2, 4, 6 ) === $rig_trail );
+$rig_table_rows[] = sprintf( 'on-time 1/min | mailed after each pass: %s', implode( ', ', $rig_trail ) );
+
 echo "\nTable ({$rig_build}):\n";
 foreach ( $rig_table_rows as $rig_line ) {
 	echo "  {$rig_build} | {$rig_line}\n";

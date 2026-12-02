@@ -19,6 +19,15 @@ class NPMP_Newsletter_Manager {
 	// rest of the queue waiting until the server answers again.
 	const FAILURES_IN_A_ROW = 3;
 
+	/**
+	 * Seconds a drain batch waits after the last one started. 55, not 60:
+	 * WordPress can run the next per-minute event a second or two before 60
+	 * seconds pass from our stamp (the stamp is the time we started, a moment
+	 * after the event's own time), and a strict 60 would skip every other
+	 * minute and halve the send rate.
+	 */
+	const BATCH_SPACING_SECONDS = 55;
+
 	const QUEUE_POST_TYPE       = 'npmp_nl_queue';
 	const EVENT_POST_TYPE       = 'npmp_nl_event';
 	const QUEUE_STATUS_META     = '_npmp_queue_status';
@@ -276,11 +285,14 @@ class NPMP_Newsletter_Manager {
 				npmp_maybe_create_newsletter_queue_table();
 			}
 			$started = time();
-			if ( self::drain_queue_batch() ) {
-				// The next batch waits a minute from this one's start, the
-				// spacing the per-minute schedule gave (npmp_newsletter_queue_arm()).
-				update_option( 'npmp_newsletter_queue_last_batch', $started, false );
+			// Batches stay about a minute apart. We check inside the lock and
+			// read the stamp fresh, since a late pass on the per-minute grid,
+			// or a stamp this request cached earlier, let two batches go out
+			// seconds apart. Too soon: leave the drain armed and mail nothing.
+			if ( function_exists( 'npmp_newsletter_queue_last_batch' ) && $started < npmp_newsletter_queue_last_batch() + self::BATCH_SPACING_SECONDS ) {
+				return;
 			}
+			self::drain_queue_batch( $started );
 			// Off the per-minute schedule once nothing waits. Inside the lock,
 			// so only the run that just drained decides.
 			if ( function_exists( 'npmp_newsletter_queue_disarm_if_idle' ) ) {
@@ -346,9 +358,11 @@ class NPMP_Newsletter_Manager {
 	 * server trouble cost that run's whole batch, and we called the newsletter
 	 * sent once nothing else waited.
 	 *
+	 * @param int $started_at Unix time the run began, stamped as the batch
+	 *                        start when rows wait. 0 stamps nothing.
 	 * @return bool Whether the batch had rows to work on.
 	 */
-	private static function drain_queue_batch() {
+	private static function drain_queue_batch( $started_at = 0 ) {
 		global $wpdb;
 		$table   = $wpdb->prefix . 'npmp_newsletter_queue';
 		$started = microtime( true );
@@ -385,6 +399,12 @@ class NPMP_Newsletter_Manager {
 
 		if ( empty( $batch ) ) {
 			return false;
+		}
+
+		// Stamp the batch before the first send, so a runner that looks while
+		// we mail (for up to 240 seconds) sees it (process_queue()).
+		if ( $started_at ) {
+			update_option( 'npmp_newsletter_queue_last_batch', (int) $started_at, false );
 		}
 
 		// newsletter_id => whether any of its rows sent successfully this run,

@@ -1087,9 +1087,10 @@ function npmp_newsletter_queue_work_waits() {
  * Mail one drain batch in this cron pass, through process_queue() and its
  * lock, when readers wait and the drain wasn't armed when the caller started
  * (an armed drain runs on its own). The watch and the sweep call this, since
- * a drain they arm would wait for the next pass. We skip it within a minute
- * of the last batch, then put the drain no sooner than a minute after the
- * batch we ran, so a pass seconds later never mails a second batch.
+ * a drain they arm would wait for the next pass. The spacing between batches
+ * is enforced inside process_queue()'s lock. The check here only saves a lock
+ * round trip, and afterwards we put the drain no sooner than a minute after
+ * the last batch.
  *
  * @param bool $was_armed Whether the drain was armed when the caller started.
  * @return void
@@ -1102,9 +1103,15 @@ function npmp_newsletter_queue_drain_now( $was_armed ) {
 		return;
 	}
 	NPMP_Newsletter_Manager::process_queue();
-	// queue_newsletter() may have armed the drain for now, before our batch.
-	$next = wp_next_scheduled( 'npmp_process_queued_newsletters' );
-	if ( $next && $next < npmp_newsletter_queue_earliest_batch() ) {
+	// queue_newsletter() may have armed the drain for now, before our batch,
+	// and a site can carry more than one drain event. Clear every one that
+	// would run before the next batch may start, then arm once.
+	$earliest = npmp_newsletter_queue_earliest_batch();
+	for ( $i = 0; $i < 20; $i++ ) {
+		$next = wp_next_scheduled( 'npmp_process_queued_newsletters' );
+		if ( ! $next || $next >= $earliest ) {
+			break;
+		}
 		wp_unschedule_event( $next, 'npmp_process_queued_newsletters' );
 	}
 	if ( npmp_newsletter_queue_work_waits() ) {
@@ -1113,16 +1120,34 @@ function npmp_newsletter_queue_drain_now( $was_armed ) {
 }
 
 /**
- * The earliest time the next drain batch may start: a minute after the last
- * batch began (option npmp_newsletter_queue_last_batch, written by
- * process_queue()). The rate limit is rows per batch, and through 2026.11.31
- * the drain sat on its per-minute schedule, so batches came about a minute
- * apart. A drain armed on demand keeps that spacing.
+ * When the last drain batch started (option npmp_newsletter_queue_last_batch,
+ * written by the drain inside its lock before it mails). Read past this
+ * request's option cache: another cron runner may have written it since this
+ * request first read it, and a stale copy let two batches go out in the same
+ * second (review of PR 113).
+ *
+ * @return int Unix time, 0 when no batch has run.
+ */
+function npmp_newsletter_queue_last_batch() {
+	$name = 'npmp_newsletter_queue_last_batch';
+	wp_cache_delete( $name, 'options' );
+	$missing = wp_cache_get( 'notoptions', 'options' );
+	if ( is_array( $missing ) && isset( $missing[ $name ] ) ) {
+		unset( $missing[ $name ] );
+		wp_cache_set( 'notoptions', $missing, 'options' );
+	}
+	return (int) get_option( $name, 0 );
+}
+
+/**
+ * The time to arm the drain for: a minute after the last batch began. The
+ * rate limit is rows per batch, and through 2026.11.31 the drain sat on its
+ * per-minute schedule, so batches came about a minute apart.
  *
  * @return int Unix time.
  */
 function npmp_newsletter_queue_earliest_batch() {
-	return (int) get_option( 'npmp_newsletter_queue_last_batch', 0 ) + 60;
+	return npmp_newsletter_queue_last_batch() + 60;
 }
 
 /**
@@ -1193,8 +1218,15 @@ function npmp_handle_feature_toggle( $old_value, $value ) {
 
 	if ( $new_enabled && ! $old_enabled ) {
 		npmp_schedule_newsletter_cron();
-		// Readers queued while newsletters were off start going out now.
-		npmp_email_cron_arm_if_needed();
+		// Readers queued while newsletters were off start going out on the
+		// next cron pass. Arm only: running the sweep or a drain batch here
+		// would mail for up to 240 seconds inside the admin's settings save.
+		if ( npmp_newsletter_queue_work_waits() ) {
+			npmp_newsletter_queue_arm();
+		}
+		if ( function_exists( 'npmp_scheduled_emails_work_waits' ) && npmp_scheduled_emails_work_waits() ) {
+			npmp_scheduled_emails_arm_sweep();
+		}
 	} elseif ( ! $new_enabled && $old_enabled ) {
 		npmp_clear_newsletter_cron();
 	}

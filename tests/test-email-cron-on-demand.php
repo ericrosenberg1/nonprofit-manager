@@ -48,8 +48,22 @@ function update_option( $name, $value, $autoload = null ) {
 	$GLOBALS['t_options'][ $name ] = $value;
 	return true;
 }
+$GLOBALS['t_cron_dups'] = array();
+/** Every time one hook is on the fake cron list, the main event and any duplicates. */
+function t_times( $hook ) {
+	$times = $GLOBALS['t_cron_dups'][ $hook ] ?? array();
+	if ( isset( $GLOBALS['t_cron'][ $hook ] ) ) {
+		$times[] = $GLOBALS['t_cron'][ $hook ]['time'];
+	}
+	sort( $times );
+	return $times;
+}
+function t_drain_times() {
+	return t_times( 'npmp_process_queued_newsletters' );
+}
 function wp_next_scheduled( $hook ) {
-	return isset( $GLOBALS['t_cron'][ $hook ] ) ? $GLOBALS['t_cron'][ $hook ]['time'] : false;
+	$times = t_times( $hook );
+	return $times ? $times[0] : false;
 }
 function wp_schedule_event( $time, $recurrence, $hook ) {
 	$GLOBALS['t_cron'][ $hook ] = array(
@@ -59,7 +73,7 @@ function wp_schedule_event( $time, $recurrence, $hook ) {
 	return true;
 }
 function wp_clear_scheduled_hook( $hook ) {
-	unset( $GLOBALS['t_cron'][ $hook ] );
+	unset( $GLOBALS['t_cron'][ $hook ], $GLOBALS['t_cron_dups'][ $hook ] );
 	return 1;
 }
 function wp_unschedule_hook( $hook ) {
@@ -68,7 +82,28 @@ function wp_unschedule_hook( $hook ) {
 function wp_unschedule_event( $time, $hook ) {
 	if ( isset( $GLOBALS['t_cron'][ $hook ] ) && $GLOBALS['t_cron'][ $hook ]['time'] === $time ) {
 		unset( $GLOBALS['t_cron'][ $hook ] );
+	} elseif ( isset( $GLOBALS['t_cron_dups'][ $hook ] ) ) {
+		$at = array_search( $time, $GLOBALS['t_cron_dups'][ $hook ], true );
+		if ( false !== $at ) {
+			array_splice( $GLOBALS['t_cron_dups'][ $hook ], $at, 1 );
+		}
 	}
+	return true;
+}
+function wp_cache_delete( $key, $group = '' ) {
+	return true;
+}
+function wp_cache_get( $key, $group = '' ) {
+	return false;
+}
+function wp_cache_set( $key, $value, $group = '', $ttl = 0 ) {
+	return true;
+}
+function get_post_meta( $id, $key, $single = false ) {
+	return $GLOBALS['t_meta'][ $id ][ $key ] ?? '';
+}
+function update_post_meta( $id, $key, $value ) {
+	$GLOBALS['t_meta'][ $id ][ $key ] = $value;
 	return true;
 }
 function wp_list_pluck( $list, $field ) {
@@ -100,6 +135,9 @@ class T_Wpdb {
 	public $insert_id = 0;
 	public $reads     = 0;
 	public $results   = array();
+	public $stuck_snapshot = array();
+	public $released  = 0;
+	public $queued_count = 0;
 
 	public function prepare( $sql, ...$args ) {
 		return new T_Query( $sql, $args );
@@ -133,12 +171,42 @@ class T_Wpdb {
 			}
 			return null;
 		}
+		if ( false !== strpos( $sql, 'SELECT COUNT(*) FROM wp_npmp_newsletter_queue WHERE newsletter_id = %d' ) ) {
+			return (string) $this->queued_count;
+		}
 		throw new Exception( 'Unexpected get_var: ' . $sql );
+	}
+
+	/** The stuck-row claim (compare-and-swap on updated_at) and the release. */
+	public function query( $q ) {
+		$sql  = $q instanceof T_Query ? $q->sql : (string) $q;
+		$args = $q instanceof T_Query ? $q->args : array();
+		if ( false !== strpos( $sql, "SET updated_at = %s WHERE id = %d AND status = 'sending' AND updated_at = %s" ) ) {
+			$row = &$this->sched[ $args[1] ];
+			if ( isset( $row ) && 'sending' === $row['status'] && $row['updated_at'] === $args[2] ) {
+				$row['updated_at'] = $args[0];
+				return 1;
+			}
+			return 0;
+		}
+		if ( false !== strpos( $sql, "SET status = 'pending', note = %s" ) ) {
+			++$this->released;
+			if ( isset( $this->sched[ $args[2] ] ) && 'sending' === $this->sched[ $args[2] ]['status'] ) {
+				$this->sched[ $args[2] ]['status'] = 'pending';
+				return 1;
+			}
+			return 0;
+		}
+		throw new Exception( 'Unexpected query: ' . $sql );
 	}
 
 	/** The sweep's reads: logged, and answered with no rows. */
 	public function get_results( $q ) {
 		$this->results[] = $q instanceof T_Query ? $q->sql : (string) $q;
+		if ( false !== strpos( end( $this->results ), "WHERE status = 'sending' AND updated_at <= %s LIMIT 20" ) ) {
+			// Each overlapping run read the same snapshot before either claimed.
+			return array_map( static fn( $r ) => (object) $r, $this->stuck_snapshot );
+		}
 		if ( isset( $GLOBALS['t_on_sweep'] ) && false !== strpos( end( $this->results ), 'ORDER BY send_at' ) ) {
 			( $GLOBALS['t_on_sweep'] )();
 		}
@@ -155,7 +223,7 @@ class T_Wpdb {
 	}
 
 	public function update( $table, $fields, $where ) {
-		foreach ( array( 'status', 'send_at' ) as $col ) {
+		foreach ( array( 'status', 'send_at', 'updated_at', 'recipient_count' ) as $col ) {
 			if ( isset( $fields[ $col ] ) ) {
 				$this->sched[ $where['id'] ][ $col ] = $fields[ $col ];
 			}
@@ -176,6 +244,7 @@ require_once dirname( __DIR__ ) . '/includes/npmp-scheduled-emails.php';
  */
 function t_reset( $features = array( 'members' => true, 'newsletters' => true ) ) {
 	$GLOBALS['t_cron']    = array();
+	$GLOBALS['t_cron_dups'] = array();
 	$GLOBALS['t_options'] = null === $features ? array() : array( 'npmp_enabled_features' => $features );
 	$GLOBALS['wpdb']->queue = array();
 	$GLOBALS['wpdb']->sched = array();
@@ -326,8 +395,15 @@ echo "The watch runs work that is due now, once, when its job wasn't armed\n";
 // way process_queue() does.
 if ( ! class_exists( 'NPMP_Newsletter_Manager' ) ) {
 	class NPMP_Newsletter_Manager { // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound
+		public static function queue_newsletter( $id ) {
+			++$GLOBALS['t_queued_calls'];
+			return 2;
+		}
 		public static function process_queue() {
 			++$GLOBALS['t_drains'];
+			if ( isset( $GLOBALS['t_on_drain'] ) ) {
+				( $GLOBALS['t_on_drain'] )();
+			}
 			foreach ( $GLOBALS['wpdb']->queue as $id => $status ) {
 				if ( 'pending' === $status ) {
 					$GLOBALS['wpdb']->queue[ $id ] = 'sent';
@@ -423,8 +499,28 @@ t_reset( array( 'members' => true, 'newsletters' => true ) );
 $GLOBALS['wpdb']->queue = array( 1 => 'pending', 2 => 'pending' );
 npmp_handle_feature_toggle( array( 'members' => true, 'newsletters' => false ), array( 'members' => true, 'newsletters' => true ) );
 check( 'watch armed', true, t_armed( 'npmp_email_cron_watch' ) );
-check( 'readers queued while off: the watch mails one batch at once', 1, $GLOBALS['t_drains'] );
-check( 'and arms the drain for the rest', true, t_armed( 'npmp_process_queued_newsletters' ) );
+check( 'readers queued while off: no mail inside the settings save', 0, $GLOBALS['t_drains'] );
+check( 'the drain is armed for the next cron pass', true, t_armed( 'npmp_process_queued_newsletters' ) );
+t_reset( array( 'members' => true, 'newsletters' => true ) );
+$GLOBALS['wpdb']->sched = array( 1 => array( 'status' => 'pending', 'send_at' => t_utc( -300 ) ) );
+npmp_handle_feature_toggle( array( 'members' => false, 'newsletters' => true ), array( 'members' => true, 'newsletters' => true ) );
+check( 'a due scheduled email: the save runs no sweep', 0, $t_sweeps() );
+check( 'it arms the sweep instead', true, t_armed( 'npmp_scheduled_emails_sweep' ) );
+
+echo "drain_now() clears every drain event that would run too soon\n";
+t_reset();
+$GLOBALS['wpdb']->queue = array( 1 => 'pending', 2 => 'pending', 3 => 'pending' );
+// Two early duplicates, as a site with a race in its past can carry.
+$GLOBALS['t_cron']['npmp_process_queued_newsletters'] = array( 'time' => time() - 5, 'recurrence' => 'every_minute' );
+$GLOBALS['t_cron_dups']['npmp_process_queued_newsletters'] = array( time() + 10 );
+$GLOBALS['t_on_drain'] = static function () {
+	$GLOBALS['t_cron_dups']['npmp_process_queued_newsletters'][] = time();
+};
+npmp_newsletter_queue_drain_now( false );
+unset( $GLOBALS['t_on_drain'] );
+check( 'one batch', 1, $GLOBALS['t_drains'] );
+check( 'one drain event left', 1, count( t_drain_times() ) );
+check( 'a minute after the batch', true, abs( time() + 60 - ( t_drain_times()[0] ?? 0 ) ) <= 2 );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );
