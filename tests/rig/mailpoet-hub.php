@@ -197,10 +197,17 @@ if ( 'main' === $phase ) {
 	$ok( 'deactivate out of order', 'npmp_hub_order' === $code( npmp_import_hub_run_step( $slug, 'deactivate' ) ) );
 	$ok( 'remove data out of order', 'npmp_hub_order' === $code( npmp_import_hub_run_step( $slug, 'remove_data', array( 'confirm' => 'DELETE' ) ) ) );
 	$sub = wp_insert_user( array( 'user_login' => 'mphubsub' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'subscriber' ) );
+	if ( is_wp_error( $sub ) ) {
+		echo '  FAIL  could not create a rig user: ' . $sub->get_error_message() . "\n";
+		exit( 1 );
+	}
 	wp_set_current_user( $sub );
 	$ok( 'a subscriber gets the capability refusal', 'npmp_hub_cap' === $code( npmp_import_hub_run_step( $slug, 'import' ) ) );
 	wp_set_current_user( $admin );
-	wp_delete_user( $sub );
+	if ( (int) $sub > 1 ) {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( (int) $sub );
+	}
 
 	echo "Step 1: import through the MailPoet importer, with 2 free places left\n";
 	$res = npmp_import_hub_run_step( $slug, 'import' );
@@ -300,10 +307,17 @@ if ( 'main' === $phase ) {
 	echo "Step 3: deactivate\n";
 	add_role( 'npmp_rig_manager', 'Rig manager', array( 'read' => true, 'manage_options' => true ) );
 	$mgr = wp_insert_user( array( 'user_login' => 'mphubmgr' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'npmp_rig_manager' ) );
+	if ( is_wp_error( $mgr ) ) {
+		echo '  FAIL  could not create a rig user: ' . $mgr->get_error_message() . "\n";
+		exit( 1 );
+	}
 	wp_set_current_user( $mgr );
 	$ok( 'without activate_plugins, refused', 'npmp_hub_cap' === $code( npmp_import_hub_run_step( $slug, 'deactivate' ) ) );
 	wp_set_current_user( $admin );
-	wp_delete_user( $mgr );
+	if ( (int) $mgr > 1 ) {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( (int) $mgr );
+	}
 	remove_role( 'npmp_rig_manager' );
 	$ok( 'MailPoet still on', is_plugin_active( npmp_mailpoet_plugin_file() ) );
 	$ok( 'deactivated', 'deactivated' === $code( npmp_import_hub_run_step( $slug, 'deactivate' ) ) );

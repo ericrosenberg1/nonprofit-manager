@@ -116,8 +116,8 @@ $sweep  = function () use ( $mm, $emails ) {
 			$mm->delete_member( (int) $m->id );
 		}
 		$u = get_user_by( 'email', $e );
-		if ( $u ) {
-			wp_delete_user( $u->ID );
+		if ( $u && (int) $u->ID > 1 ) {
+			wp_delete_user( $u->ID ); // Never the admin, whatever email it has.
 		}
 	}
 	rig_clear_limits();
@@ -188,6 +188,10 @@ echo "Signed-in user, own address\n";
 $GLOBALS['rig_doi'] = false;
 rig_clear_limits();
 $uid = wp_insert_user( array( 'user_login' => 'rig-resub-own', 'user_email' => 'rig-resub-own@example.org', 'user_pass' => wp_generate_password( 24 ), 'role' => 'subscriber' ) );
+if ( is_wp_error( $uid ) ) {
+	echo '  FAIL  could not create rig-resub-own: ' . $uid->get_error_message() . "\n";
+	exit( 1 );
+}
 $mm->add_member( array( 'name' => 'Rig Own', 'email' => 'rig-resub-own@example.org', 'status' => 'inactive', 'source' => 'manual' ) );
 $GLOBALS['rig_mails'] = array();
 rig_check( 'Usual answer', 'success', rig_signup( 'rig-resub-own@example.org', (int) $uid ) );

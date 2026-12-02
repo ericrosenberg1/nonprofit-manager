@@ -102,7 +102,16 @@ $ok( 'the list row links to the new preview', false !== strpos( file_get_content
 
 $bad = $rig_get( add_query_arg( array( 'action' => 'npmp_preview_newsletter', 'newsletter_id' => $draft, '_wpnonce' => 'nope' ), admin_url( 'admin.php' ) ), $admin->ID );
 $ok( 'a bad nonce is refused', 403 === (int) wp_remote_retrieve_response_code( $bad ) && false === strpos( (string) wp_remote_retrieve_body( $bad ), 'Rig body text' ) );
-$sub  = (int) wp_insert_user( array( 'user_login' => 'rigsub' . wp_rand(), 'user_pass' => wp_generate_password(), 'user_email' => 'rigsub' . wp_rand() . '@example.org', 'role' => 'subscriber' ) );
+// A new subscriber this run owns. A failed insert stops the rig, so a WP_Error never becomes user 1.
+$rig_new_sub = function () {
+	$id = wp_insert_user( array( 'user_login' => 'rigsub' . wp_rand(), 'user_pass' => wp_generate_password(), 'user_email' => 'rigsub' . wp_rand() . '@example.org', 'role' => 'subscriber' ) );
+	if ( is_wp_error( $id ) ) {
+		echo '  FAIL  could not create a rig user: ' . $id->get_error_message() . "\n";
+		exit( 1 );
+	}
+	return (int) $id;
+};
+$sub  = $rig_new_sub();
 $rig_login( $admin->ID );
 $res  = $rig_get( npmp_newsletter_preview_url( $draft ), $sub );
 $ok( 'a nonce from another user is refused', 403 === (int) wp_remote_retrieve_response_code( $res ) );
@@ -111,7 +120,9 @@ $rig_login( $sub );
 $url = npmp_newsletter_preview_url( $draft );
 $res = $rig_get( $url, $sub );
 $ok( 'a subscriber with a valid nonce cannot read it', in_array( (int) wp_remote_retrieve_response_code( $res ), array( 403 ), true ) && false === strpos( (string) wp_remote_retrieve_body( $res ), 'Rig body text' ) );
-wp_delete_user( $sub );
+if ( $sub > 1 ) {
+	wp_delete_user( $sub );
+}
 $rig_login( $admin->ID );
 $res = $rig_get( npmp_newsletter_preview_url( 999999 ), $admin->ID );
 $ok( 'a missing newsletter answers 404', 404 === (int) wp_remote_retrieve_response_code( $res ) );
@@ -145,7 +156,7 @@ $html = $render( '' );
 $ok( 'picked Use Default: the site default wraps it', false !== strpos( $html, 'rig-default' ) && false === strpos( $html, 'rig-wrap' ) );
 $ok( 'and the saved choice is untouched', (int) $wrapper === (int) get_post_meta( $event, '_npmp_event_email_template', true ) );
 
-$sub = (int) wp_insert_user( array( 'user_login' => 'rigsub' . wp_rand(), 'user_pass' => wp_generate_password(), 'user_email' => 'rigsub' . wp_rand() . '@example.org', 'role' => 'subscriber' ) );
+$sub = $rig_new_sub();
 $ok( 'readable: a live template ID passes', (string) $other === npmp_scheduled_emails_readable_template_choice( (string) $other ) );
 $ok( 'readable: "" and "none" pass', '' === npmp_scheduled_emails_readable_template_choice( '' ) && 'none' === npmp_scheduled_emails_readable_template_choice( 'none' ) );
 $ok( 'readable: a trashed template is refused', null === npmp_scheduled_emails_readable_template_choice( (string) $trashed ) );
@@ -157,7 +168,9 @@ wp_set_current_user( $sub );
 $ok( 'readable: a user who cannot read a private template is refused', null === npmp_scheduled_emails_readable_template_choice( (string) $private_tpl ) );
 wp_set_current_user( $admin->ID );
 $ok( 'readable: an admin can pick the private one', (string) $private_tpl === npmp_scheduled_emails_readable_template_choice( (string) $private_tpl ) );
-wp_delete_user( $sub );
+if ( $sub > 1 ) {
+	wp_delete_user( $sub );
+}
 
 // The real AJAX handler, over HTTP, posting the unsaved choice.
 $js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/js/npmp-scheduled-emails.js' );

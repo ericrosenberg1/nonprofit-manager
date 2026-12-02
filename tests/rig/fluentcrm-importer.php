@@ -129,7 +129,18 @@ $fields->saveGlobalFields(
 		)
 	)
 );
-$user_id = wp_insert_user( array( 'user_login' => 'rig_fcrm_user', 'user_email' => 'wpu@' . $domain, 'user_pass' => wp_generate_password( 24 ), 'role' => 'subscriber' ) );
+// Reuse the user a crashed run left behind (and keep it), else create one. A WP_Error stops the rig.
+$user_made = false;
+$user_id   = (int) username_exists( 'rig_fcrm_user' );
+if ( ! $user_id ) {
+	$user_new = wp_insert_user( array( 'user_login' => 'rig_fcrm_user', 'user_email' => 'wpu@' . $domain, 'user_pass' => wp_generate_password( 24 ), 'role' => 'subscriber' ) );
+	if ( is_wp_error( $user_new ) ) {
+		echo '  FAIL  could not create rig_fcrm_user: ' . $user_new->get_error_message() . "\n";
+		exit( 1 );
+	}
+	$user_id   = (int) $user_new;
+	$user_made = true;
+}
 $user_before = get_userdata( $user_id );
 
 $api  = FluentCrmApi( 'contacts' );
@@ -352,7 +363,9 @@ if ( null === $saved_defs ) {
 	$wpdb->update( $fc_meta, array( 'value' => $saved_defs ), array( 'object_type' => 'option', 'key' => 'contact_custom_fields' ) );
 }
 require_once ABSPATH . 'wp-admin/includes/user.php';
-wp_delete_user( $user_id );
+if ( $user_made && $user_id > 1 ) {
+	wp_delete_user( $user_id );
+}
 foreach ( array_diff( array_map( 'intval', $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'npmp_contact'" ) ), $contacts_before ) as $id ) {
 	wp_delete_post( $id, true );
 }
