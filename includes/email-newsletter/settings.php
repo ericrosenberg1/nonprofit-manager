@@ -16,6 +16,11 @@ function npmp_render_newsletter_settings() {
         __('Newsletter Settings', 'nonprofit-manager'),
         __('Configure newsletter delivery and tracking settings.', 'nonprofit-manager')
     );
+
+    // options.php keeps "Settings saved." under the slug "general", and WordPress prints it
+    // only on pages under Settings. Print that slug and no other, so a section that adds its
+    // own errors (Pro's) prints them itself and they never show twice.
+    settings_errors('general');
     ?>
     <form method="post" action="options.php">
         <?php
