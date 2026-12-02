@@ -121,10 +121,19 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   the first save of the Features screen and the setup wizard both took that path, and the newsletter queue
   drain (`npmp_process_queued_newsletters`), scheduled only from activation and `update_option_npmp_enabled_features`,
   was never scheduled: every newsletter queued, none sent, and the Scheduled Emails screen read "Sent to 2
-  members" with an empty mail log (plord12 on wordpress.org, 2026-11-19, ROS-4612). Every per-minute job now
-  re-arms itself on `init`, the way the weekly digest and the scheduled-email sweep always did. Hook a cron
+  members" with an empty mail log (plord12 on wordpress.org, 2026-11-19, ROS-4612). Hook a cron
   schedule to `init`, never to a settings write alone. Unit `tests/test-scheduled-emails.php`, rig
   `tests/rig/newsletter-queue-cron.php`.
+- **The email jobs run every minute only while work waits** (since the release after 2026.11.31). Armed forever,
+  the drain and the sweep were 2,880 targets a day for overlapping cron runs, and WordPress logged "Cron reschedule
+  event error ... could_not_set" when a slower run saved the cron list a faster run had just saved (reproduced with two
+  processes on WordPress 7.1.5, no email lost). Now `init` arms only `npmp_email_cron_watch` (5 minutes,
+  `npmp_five_minutes`, while newsletters are on). The watch, `queue_newsletter()`, the legacy queue migration,
+  `recover_stuck()`, and `npmp_scheduled_emails_insert_row()`/`_update_row()` arm the jobs, and each job clears
+  itself at the end of an idle run on the same test the watch uses (`npmp_newsletter_queue_work_waits()`: any pending
+  row, `npmp_scheduled_emails_work_waits()`: pending within 10 minutes or any `sending`). A new writer of either table
+  arms its job, or waits up to 5 minutes for the watch. Unit `tests/test-email-cron-on-demand.php`, rig
+  `tests/rig/email-cron-on-demand.php` (real `wp-cron.php` requests, no page loads).
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant
   `NPMP_NEWSLETTER_QUEUE_DB_VERSION`, since the release after 2026.11.26). The old `npmp_newsletter_queue_table_created`
   flag ran dbDelta once, so an existing table never got a new column. We upgrade from the drain (inside its lock) and

@@ -297,6 +297,15 @@ class T_Wpdb {
 				)
 			);
 		}
+		// The drain's idle check (npmp_newsletter_queue_work_waits()).
+		if ( "SELECT id FROM wp_npmp_newsletter_queue WHERE status = 'pending' LIMIT 1" === $sql ) {
+			foreach ( $this->rows as $r ) {
+				if ( 'pending' === $r->status ) {
+					return (string) $r->id;
+				}
+			}
+			return null;
+		}
 		throw new Exception( 'Unexpected get_var: ' . $sql );
 	}
 

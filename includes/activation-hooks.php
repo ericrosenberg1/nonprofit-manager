@@ -442,6 +442,11 @@ function npmp_maybe_migrate_newsletter_queue() {
 		}
 	}
 
+	// A send the upgrade interrupted finishes on the drain.
+	if ( in_array( 'pending', wp_list_pluck( $rows, 'status' ), true ) || in_array( null, wp_list_pluck( $rows, 'status' ), true ) ) {
+		npmp_newsletter_queue_arm();
+	}
+
 	$last_id = (int) $rows[ count( $rows ) - 1 ]->ID;
 	update_option( 'npmp_newsletter_queue_migration_cursor', $last_id );
 
@@ -973,33 +978,118 @@ function npmp_newsletters_enabled() {
 }
 
 /**
- * Schedule the newsletter processing cron (if enabled).
+ * Whether the email jobs need the watch: the newsletters module is on. The
+ * scheduled-email sweep loads only with that module, and the queue drain
+ * also needs members (npmp_newsletters_enabled()).
+ *
+ * @return bool
+ */
+function npmp_email_cron_watch_wanted() {
+	$features = get_option( 'npmp_enabled_features', array( 'newsletters' => false ) );
+	return is_array( $features ) && ! empty( $features['newsletters'] );
+}
+
+/**
+ * Keep the email watch on its 5-minute schedule.
+ *
+ * Through 2026.11.31 the queue drain and the scheduled-email sweep sat on the
+ * per-minute schedule forever, 2,880 runs a day with nothing to send on most
+ * of them. When two cron runs overlap (a system cron plus page loads, or a run
+ * that outlives WordPress's 60-second lock), the slower run writes the same
+ * event list the faster one just saved, MySQL changes no row, and WordPress
+ * logs "Cron reschedule event error ... could_not_set". No email goes missing,
+ * but site owners see the line. Now each job runs only while it has work:
+ * we arm it where the work starts (npmp_newsletter_queue_arm(),
+ * npmp_scheduled_emails_arm_sweep()), it clears itself on its first idle run,
+ * and this watch looks every 5 minutes for work any other path left waiting.
  *
  * Hooked to init as well as activation, because neither of those alone puts
- * the queue on a schedule. A new install has no npmp_enabled_features row, so
- * the first save of the Features screen, and the setup wizard, reach
+ * the email jobs on a schedule. A new install has no npmp_enabled_features
+ * row, so the first save of the Features screen, and the setup wizard, reach
  * update_option() while the option is still missing. WordPress then writes it
  * with add_option() and fires add_option_npmp_enabled_features, never the
  * update_option_ hook npmp_handle_feature_toggle() listens on. Newsletters
  * came on and the queue drain was never scheduled, so every newsletter queued
  * and none sent: the Scheduled Emails tab read "Sent to 2 members" while
  * nothing reached the mail server (plord12 on wordpress.org, 2026-11-19).
- * Re-arming here also brings the drain back on a site that lost the event some
- * other way. The weekly digest and the scheduled-email sweep already do this,
- * and it costs what they cost: one wp_next_scheduled() read per request.
+ * The init check costs one wp_next_scheduled() read per request and no query.
+ * wp-cron.php fires init too, so a site that runs cron from a system job and
+ * never serves a page still gets the watch.
  *
  * @return void
  */
 function npmp_schedule_newsletter_cron() {
-	if ( ! npmp_newsletters_enabled() ) {
+	if ( ! npmp_email_cron_watch_wanted() ) {
 		return;
 	}
 
-	if ( ! wp_next_scheduled( 'npmp_process_queued_newsletters' ) ) {
-		wp_schedule_event( time(), 'every_minute', 'npmp_process_queued_newsletters' );
+	if ( ! wp_next_scheduled( 'npmp_email_cron_watch' ) ) {
+		wp_schedule_event( time(), 'npmp_five_minutes', 'npmp_email_cron_watch' );
 	}
 }
 add_action( 'init', 'npmp_schedule_newsletter_cron' );
+
+/**
+ * The watch: arm each email job that has work waiting. Same tests the jobs use
+ * to clear themselves, so the two can never disagree.
+ *
+ * @return void
+ */
+function npmp_email_cron_arm_if_needed() {
+	if ( ! npmp_email_cron_watch_wanted() ) {
+		wp_clear_scheduled_hook( 'npmp_email_cron_watch' );
+		return;
+	}
+	if ( npmp_newsletter_queue_work_waits() ) {
+		npmp_newsletter_queue_arm();
+	}
+	if ( function_exists( 'npmp_scheduled_emails_work_waits' ) && npmp_scheduled_emails_work_waits() ) {
+		npmp_scheduled_emails_arm_sweep();
+	}
+}
+add_action( 'npmp_email_cron_watch', 'npmp_email_cron_arm_if_needed' );
+
+/**
+ * Whether the newsletter queue has a reader still to mail: any pending row,
+ * a row waiting for its next try included.
+ *
+ * @return bool
+ */
+function npmp_newsletter_queue_work_waits() {
+	global $wpdb;
+	$table = $wpdb->prefix . 'npmp_newsletter_queue';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Dedicated queue table, fixed name, read fresh for the cron decision.
+	return null !== $wpdb->get_var( "SELECT id FROM {$table} WHERE status = 'pending' LIMIT 1" );
+}
+
+/**
+ * Put the queue drain on the per-minute schedule, while newsletters are on.
+ *
+ * @return void
+ */
+function npmp_newsletter_queue_arm() {
+	if ( npmp_newsletters_enabled() && ! wp_next_scheduled( 'npmp_process_queued_newsletters' ) ) {
+		wp_schedule_event( time(), 'every_minute', 'npmp_process_queued_newsletters' );
+	}
+}
+
+/**
+ * End of a drain run: clear the per-minute drain once the queue is empty.
+ * We look again after the clear, so a newsletter queued in between (its
+ * writer saw the drain still armed and armed nothing) gets the drain back
+ * right away instead of waiting for the watch.
+ *
+ * @return void
+ */
+function npmp_newsletter_queue_disarm_if_idle() {
+	if ( npmp_newsletter_queue_work_waits() ) {
+		return;
+	}
+	wp_clear_scheduled_hook( 'npmp_process_queued_newsletters' );
+	if ( npmp_newsletter_queue_work_waits() ) {
+		npmp_newsletter_queue_arm();
+	}
+}
 
 /**
  * Clear the newsletter processing cron hook.
@@ -1007,6 +1097,7 @@ add_action( 'init', 'npmp_schedule_newsletter_cron' );
  * @return void
  */
 function npmp_clear_newsletter_cron() {
+	wp_clear_scheduled_hook( 'npmp_email_cron_watch' );
 	wp_clear_scheduled_hook( 'npmp_process_queued_newsletters' );
 	wp_clear_scheduled_hook( 'npmp_send_weekly_digest' );
 	wp_clear_scheduled_hook( 'npmp_process_digest_queue' );
@@ -1033,6 +1124,8 @@ function npmp_handle_feature_toggle( $old_value, $value ) {
 
 	if ( $new_enabled && ! $old_enabled ) {
 		npmp_schedule_newsletter_cron();
+		// Readers queued while newsletters were off start going out now.
+		npmp_email_cron_arm_if_needed();
 	} elseif ( ! $new_enabled && $old_enabled ) {
 		npmp_clear_newsletter_cron();
 	}
@@ -1071,15 +1164,20 @@ function npmp_register_newsletter_cron_handler() {
 add_action( 'plugins_loaded', 'npmp_register_newsletter_cron_handler' );
 
 /**
- * Add a 60-second cron interval for queue processing.
+ * Add a 60-second cron interval for the email jobs while they have work, and
+ * a 5-minute one for the watch that arms them.
  *
  * @param array $schedules Existing schedules.
  * @return array
  */
 function npmp_register_minutely_schedule( $schedules ) {
-	$schedules['every_minute'] = array(
+	$schedules['every_minute']      = array(
 		'interval' => 60,
 		'display'  => __( 'Every Minute', 'nonprofit-manager' ),
+	);
+	$schedules['npmp_five_minutes'] = array(
+		'interval' => 300,
+		'display'  => __( 'Every 5 Minutes', 'nonprofit-manager' ),
 	);
 	return $schedules;
 }

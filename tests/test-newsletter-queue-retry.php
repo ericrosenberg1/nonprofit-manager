@@ -56,6 +56,15 @@ $GLOBALS['t_can']        = true;     // current_user_can().
 function add_action( $hook, $cb, $priority = 10, $args = 1 ) {
 	$GLOBALS['t_actions'][ $hook ][] = $cb;
 }
+function wp_clear_scheduled_hook( $hook ) {
+	$GLOBALS['t_cleared'][] = $hook;
+}
+function wp_next_scheduled( $hook ) {
+	return false;
+}
+function wp_schedule_event( $time, $recurrence, $hook ) {
+	$GLOBALS['t_armed'][] = $hook;
+}
 function wp_doing_ajax() {
 	return $GLOBALS['t_ajax'];
 }
@@ -230,6 +239,15 @@ class T_Wpdb {
 					static fn( $r ) => (int) $r->newsletter_id === (int) $args[0] && 'pending' === $r->status
 				)
 			);
+		}
+		// The drain's idle check (npmp_newsletter_queue_work_waits()).
+		if ( "SELECT id FROM wp_npmp_newsletter_queue WHERE status = 'pending' LIMIT 1" === $sql ) {
+			foreach ( $this->rows as $r ) {
+				if ( 'pending' === $r->status ) {
+					return (string) $r->id;
+				}
+			}
+			return null;
 		}
 		throw new Exception( 'Unexpected get_var: ' . $sql );
 	}

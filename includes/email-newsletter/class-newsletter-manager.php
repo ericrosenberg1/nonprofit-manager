@@ -211,6 +211,12 @@ class NPMP_Newsletter_Manager {
 
 		update_post_meta( $newsletter_id, '_npmp_newsletter_audience_label', self::audience_label( $newsletter_id ) );
 
+		// Readers wait in the queue, so the drain goes on the per-minute
+		// schedule now, not when the 5-minute watch next looks.
+		if ( $queued && function_exists( 'npmp_newsletter_queue_arm' ) ) {
+			npmp_newsletter_queue_arm();
+		}
+
 		return $queued;
 	}
 
@@ -270,6 +276,11 @@ class NPMP_Newsletter_Manager {
 				npmp_maybe_create_newsletter_queue_table();
 			}
 			self::drain_queue_batch();
+			// Off the per-minute schedule once nothing waits. Inside the lock,
+			// so only the run that just drained decides.
+			if ( function_exists( 'npmp_newsletter_queue_disarm_if_idle' ) ) {
+				npmp_newsletter_queue_disarm_if_idle();
+			}
 		} finally {
 			npmp_mail_queue_unlock( 'newsletter' );
 		}
