@@ -808,6 +808,10 @@ $ok( 'and Hide from it works', false !== strpos( $redir, 'npmp_public_n=1' ) && 
 
 // Someone who can't send sees no bulk actions and gets refused.
 $author = wp_insert_user( array( 'user_login' => 'rigpnauthor', 'user_pass' => wp_generate_password(), 'user_email' => 'author@' . $domain, 'role' => 'author' ) );
+if ( is_wp_error( $author ) ) {
+	echo '  FAIL  could not create rigpnauthor: ' . $author->get_error_message() . "\n";
+	exit( 1 );
+}
 wp_set_current_user( $author );
 $ok( 'an author gets no bulk actions', ! isset( apply_filters( 'bulk_actions-edit-npmp_newsletter', array() )['npmp_public_show'] ) );
 $_POST = array(
@@ -820,7 +824,9 @@ $_REQUEST = $_POST;
 $r        = $catch( 'npmp_newsletter_public_bulk_post' );
 $ok( 'and the handler refuses an author', ! npmp_newsletter_archive_is_public( $pa ) && false !== strpos( (string) $r['data'], 'permission' ), $r['data'] );
 wp_set_current_user( (int) $admins[0]->ID );
-wp_delete_user( $author );
+if ( (int) $author > 1 ) {
+	wp_delete_user( (int) $author );
+}
 $_POST    = array();
 $_REQUEST = array();
 

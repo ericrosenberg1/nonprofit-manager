@@ -85,8 +85,22 @@ $ok( 'newsletter body has no form', false === stripos( $nl_html, '<form' ) );
 $ok( 'leftover tag is stripped from plugin mail', 'x?npmp_donor=' === npmp_donation_strip_unfilled_key( 'x?npmp_donor=[npmp_donor_key]' ) );
 
 echo "\nPayment link settings save\n";
-$admin_id     = wp_insert_user( array( 'user_login' => 'rig_admin_' . wp_rand(), 'user_pass' => wp_generate_password(), 'user_email' => 'rig.admin@example.org', 'role' => 'administrator' ) );
-$made_users[] = $admin_id;
+// A rig user: reuse one a crashed run left behind (found by its fixed email, and kept), else create it.
+// A WP_Error stops the rig, so it never reaches wp_delete_user() as user 1.
+$rig_user = function ( $login, $email, $args ) use ( &$made_users ) {
+	$have = get_user_by( 'email', $email );
+	if ( $have ) {
+		return (int) $have->ID;
+	}
+	$id = wp_insert_user( array_merge( array( 'user_login' => $login, 'user_pass' => wp_generate_password(), 'user_email' => $email ), $args ) );
+	if ( is_wp_error( $id ) ) {
+		echo '  FAIL  could not create ' . $login . ': ' . $id->get_error_message() . "\n";
+		exit( 1 );
+	}
+	$made_users[] = (int) $id;
+	return (int) $id;
+};
+$admin_id     = $rig_user( 'rig_admin_' . wp_rand(), 'rig.admin@example.org', array( 'role' => 'administrator' ) );
 wp_set_current_user( $admin_id );
 $post_settings = function ( $urls, $labels, $notes ) {
 	$_SERVER['REQUEST_METHOD'] = 'POST';
@@ -186,8 +200,7 @@ if ( ! $base ) {
 	$bare = $get( add_query_arg( array( 'npmp_donor' => 'pete.rig@example.org', 'email' => 'pete.rig@example.org' ), $page_url ) );
 	$ok( 'bare address in the URL: email empty', '' === $email_value( $bare ) );
 
-	$donor_id     = wp_insert_user( array( 'user_login' => 'rig_donor_' . wp_rand(), 'user_pass' => wp_generate_password(), 'user_email' => 'logged.in@example.org', 'first_name' => 'Lou', 'last_name' => 'Gin', 'role' => 'subscriber' ) );
-	$made_users[] = $donor_id;
+	$donor_id     = $rig_user( 'rig_donor_' . wp_rand(), 'logged.in@example.org', array( 'first_name' => 'Lou', 'last_name' => 'Gin', 'role' => 'subscriber' ) );
 	$expire       = time() + HOUR_IN_SECONDS;
 	$cookie       = new WP_Http_Cookie( array( 'name' => LOGGED_IN_COOKIE, 'value' => wp_generate_auth_cookie( $donor_id, $expire, 'logged_in' ) ) );
 	$logged       = $get( $page_url, array( $cookie ) );
@@ -206,7 +219,9 @@ foreach ( $made_posts as $id ) {
 }
 require_once ABSPATH . 'wp-admin/includes/user.php';
 foreach ( $made_users as $id ) {
-	wp_delete_user( $id );
+	if ( (int) $id > 1 ) {
+		wp_delete_user( (int) $id );
+	}
 }
 foreach ( $old_options as $name => $value ) {
 	null === $value ? delete_option( $name ) : update_option( $name, $value );
