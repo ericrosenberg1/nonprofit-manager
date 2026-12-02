@@ -522,5 +522,36 @@ check( 'one batch', 1, $GLOBALS['t_drains'] );
 check( 'one drain event left', 1, count( t_drain_times() ) );
 check( 'a minute after the batch', true, abs( time() + 60 - ( t_drain_times()[0] ?? 0 ) ) <= 2 );
 
+echo "Two overlapping recoveries of one stuck row queue its newsletter once\n";
+t_reset();
+$GLOBALS['t_meta']         = array();
+$GLOBALS['t_queued_calls'] = 0;
+$stuck_at                  = t_utc( -20 * 60 );
+$GLOBALS['wpdb']->sched    = array( 4 => array( 'status' => 'sending', 'send_at' => $stuck_at, 'updated_at' => $stuck_at ) );
+$GLOBALS['wpdb']->stuck_snapshot = array( array( 'id' => 4, 'newsletter_id' => 9, 'status' => 'sending', 'updated_at' => $stuck_at ) );
+npmp_scheduled_emails_recover_stuck( $GLOBALS['t_now'] );
+npmp_scheduled_emails_recover_stuck( $GLOBALS['t_now'] );
+check( 'queue_newsletter() ran once, not twice', 1, $GLOBALS['t_queued_calls'] );
+check( 'the row reads sent', 'sent', $GLOBALS['wpdb']->sched[4]['status'] );
+t_reset();
+$GLOBALS['wpdb']->sched          = array( 5 => array( 'status' => 'sending', 'send_at' => $stuck_at, 'updated_at' => $stuck_at ) );
+$GLOBALS['wpdb']->stuck_snapshot = array( array( 'id' => 5, 'newsletter_id' => 0, 'status' => 'sending', 'updated_at' => $stuck_at ) );
+npmp_scheduled_emails_recover_stuck( $GLOBALS['t_now'] );
+npmp_scheduled_emails_recover_stuck( $GLOBALS['t_now'] );
+check( 'no newsletter yet: one release, not two', 1, $GLOBALS['wpdb']->released );
+
+echo "A run that dies after its claim leaves the row for the next recovery\n";
+t_reset();
+$GLOBALS['t_queued_calls'] = 0;
+$GLOBALS['wpdb']->sched    = array( 6 => array( 'status' => 'sending', 'send_at' => $stuck_at, 'updated_at' => $stuck_at ) );
+// The dead run claimed it: updated_at moved to its now, status still sending.
+$GLOBALS['wpdb']->sched[6]['updated_at'] = t_utc( 0 );
+check( 'right after: not stuck long enough to take', false, npmp_scheduled_emails_due_now() );
+$GLOBALS['wpdb']->sched[6]['updated_at'] = t_utc( -16 * 60 );
+check( '16 minutes later the watch sees it due', true, npmp_scheduled_emails_due_now() );
+$GLOBALS['wpdb']->stuck_snapshot = array( array( 'id' => 6, 'newsletter_id' => 9, 'status' => 'sending', 'updated_at' => $GLOBALS['wpdb']->sched[6]['updated_at'] ) );
+npmp_scheduled_emails_recover_stuck( $GLOBALS['t_now'] );
+check( 'and the next recovery takes it', array( 1, 'sent' ), array( $GLOBALS['t_queued_calls'], $GLOBALS['wpdb']->sched[6]['status'] ) );
+
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

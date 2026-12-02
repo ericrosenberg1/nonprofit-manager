@@ -2135,6 +2135,24 @@ function npmp_scheduled_emails_recover_stuck( $now ) {
 		)
 	);
 	foreach ( (array) $stuck as $row ) {
+		// Two overlapping runs can read the same stuck row. Claim it first by
+		// moving updated_at from the value we read, and go on only when our
+		// UPDATE changed the row. Without this both runs called
+		// queue_newsletter() and every reader got two rows and two emails.
+		// A run that dies after the claim leaves the row in 'sending' with a
+		// fresh updated_at, so a run 15 minutes later takes it again.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated table, compare-and-swap claim.
+		$claimed = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET updated_at = %s WHERE id = %d AND status = 'sending' AND updated_at = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+				gmdate( 'Y-m-d H:i:s', $now ),
+				(int) $row->id,
+				(string) $row->updated_at
+			)
+		);
+		if ( 1 !== (int) $claimed ) {
+			continue;
+		}
 		if ( ! (int) $row->newsletter_id ) {
 			npmp_scheduled_emails_release( $row->id );
 			continue;
