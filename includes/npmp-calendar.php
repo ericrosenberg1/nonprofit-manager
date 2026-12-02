@@ -1687,6 +1687,45 @@ function npmp_append_event_details_to_content( $content ) {
 add_filter( 'the_content', 'npmp_append_event_details_to_content' );
 
 /**
+ * Show an event's featured image uncropped on its own page.
+ *
+ * Themes print the featured image at the default `post-thumbnail` size, and
+ * many hard-crop that size (840x560, say). On the single page of an event we
+ * swap the default for the original upload (`full`), so the theme prints the
+ * whole image with a srcset. A size the theme named itself stays, and so does
+ * every list, calendar, email, other post type, and thumbnail of another post
+ * printed on the same page. No size is registered and nothing is regenerated.
+ *
+ * @param string|int[] $size    Size the theme asked for.
+ * @param int          $post_id Post the thumbnail belongs to.
+ * @return string|int[]
+ */
+function npmp_event_featured_image_size( $size, $post_id = 0 ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 || is_admin() || is_feed() || 'npmp_event' !== get_post_type( $post_id ) ) {
+		return $size;
+	}
+	if ( ! is_singular( 'npmp_event' ) || (int) get_queried_object_id() !== $post_id ) {
+		return $size;
+	}
+
+	$picked = ( 'post-thumbnail' === $size ) ? 'full' : $size;
+
+	/**
+	 * Filter the featured image size on a single event page.
+	 *
+	 * Return the theme's size to keep it, or any registered size to force it.
+	 *
+	 * @param string|int[] $picked  Size we picked: `full` when the theme asked for
+	 *                              `post-thumbnail`, otherwise the theme's own size.
+	 * @param int          $post_id Event ID.
+	 * @param string|int[] $size    Size the theme asked for.
+	 */
+	return apply_filters( 'npmp_event_featured_image_size', $picked, $post_id, $size );
+}
+add_filter( 'post_thumbnail_size', 'npmp_event_featured_image_size', 10, 2 );
+
+/**
  * Output an iCal feed when requested via ?npmp-ical=1.
  *
  * @return void
