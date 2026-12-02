@@ -145,6 +145,9 @@ foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta}
 	wp_delete_post( (int) $old_id, true );
 }
 foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE user_email LIKE %s", '%@' . $wpdb->esc_like( $domain ) ) ) as $uid ) {
+	if ( (int) $uid <= 1 ) {
+		continue; // Never the admin, whatever email it has.
+	}
 	$wpdb->delete( $wpdb->prefix . 'pmpro_memberships_users', array( 'user_id' => (int) $uid ) );
 	wp_delete_user( (int) $uid );
 }
@@ -222,6 +225,10 @@ foreach ( $seed as $key => $s ) {
 			'role'         => 'subscriber',
 		)
 	);
+	if ( is_wp_error( $users[ $key ] ) ) {
+		echo '  FAIL  could not create rigpmpro_' . $key . ': ' . $users[ $key ]->get_error_message() . "\n";
+		exit( 1 );
+	}
 }
 $ok( 'seven users', 7 === count( array_filter( $users, 'is_int' ) ), $users );
 update_user_meta( $users['ada'], 'pmpro_bcity', 'Ventura' );

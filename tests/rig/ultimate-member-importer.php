@@ -198,7 +198,9 @@ $clean = function () use ( $wpdb, $domain ) {
 		wp_delete_post( (int) $old_id, true );
 	}
 	foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE user_email LIKE %s OR user_email LIKE %s", '%@' . $wpdb->esc_like( $domain ), '%@bulk.' . $wpdb->esc_like( $domain ) ) ) as $uid ) {
-		wp_delete_user( (int) $uid );
+		if ( (int) $uid > 1 ) {
+			wp_delete_user( (int) $uid ); // Never the admin, whatever email it has.
+		}
 	}
 	foreach ( get_posts( array( 'post_type' => array( 'page', 'post' ), 'post_status' => 'any', 'numberposts' => -1, 's' => 'Rig UM' ) ) as $p ) {
 		wp_delete_post( $p->ID, true );
@@ -402,11 +404,19 @@ $wpdb->update( $wpdb->users, array( 'user_registered' => '2023-03-01 20:00:00' )
 clean_user_cache( $users['kim'] );
 // jon predates Ultimate Member: a WordPress user with no account status.
 $users['jon'] = wp_insert_user( array( 'user_login' => 'rigum_jon', 'user_email' => 'jon@' . $domain, 'user_pass' => wp_generate_password( 24 ), 'first_name' => 'Jon', 'last_name' => 'Early', 'role' => 'subscriber' ) );
+if ( is_wp_error( $users['jon'] ) ) {
+	echo '  FAIL  could not create rigum_jon: ' . $users['jon']->get_error_message() . "\n";
+	exit( 1 );
+}
 $wpdb->delete( $wpdb->usermeta, array( 'user_id' => $users['jon'], 'meta_key' => 'account_status' ) );
 clean_user_cache( $users['jon'] );
 // People who stay behind.
 foreach ( array( 'adm' => 'administrator', 'edi' => 'editor', 'aut' => 'author', 'cus' => 'customer_rig', 'mod' => $r_mod ) as $key => $role ) {
 	$users[ $key ] = wp_insert_user( array( 'user_login' => 'rigum_' . $key, 'user_email' => $key . '@' . $domain, 'user_pass' => wp_generate_password( 24 ), 'first_name' => ucfirst( $key ), 'role' => $role ) );
+	if ( is_wp_error( $users[ $key ] ) ) {
+		echo '  FAIL  could not create rigum_' . $key . ': ' . $users[ $key ]->get_error_message() . "\n";
+		exit( 1 );
+	}
 }
 $ok( 'sixteen users', 16 === count( array_filter( $users ) ), $users );
 $status = function ( $key ) use ( $users ) {

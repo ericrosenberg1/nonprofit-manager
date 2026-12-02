@@ -151,6 +151,10 @@ npmp_newsletter_archive_save( $a );
 $ok( 'an administrator ticks it', '1' === get_post_meta( $a, '_npmp_newsletter_public', true ) );
 $ok( 'now it is public', npmp_newsletter_archive_is_public( $a ) );
 $author = wp_insert_user( array( 'user_login' => 'rigauthor' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'author', 'user_email' => 'author' . wp_rand() . '@example.org' ) );
+if ( is_wp_error( $author ) ) {
+	echo '  FAIL  could not create a rig author: ' . $author->get_error_message() . "\n";
+	exit( 1 );
+}
 wp_set_current_user( $author );
 $_POST = array( 'npmp_newsletter_public_nonce' => wp_create_nonce( 'npmp_newsletter_public_' . $a ) );
 npmp_newsletter_archive_save( $a );

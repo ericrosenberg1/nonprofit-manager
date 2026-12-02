@@ -158,10 +158,17 @@ if ( 'main' === $phase ) {
 	$ok( 'remove data out of order', 'npmp_hub_order' === $code( npmp_import_hub_run_step( $slug, 'remove_data', array( 'confirm' => 'DELETE' ) ) ) );
 	$ok( 'unknown source', 'npmp_hub_unknown' === $code( npmp_import_hub_run_step( 'nope', 'import' ) ) );
 	$sub = wp_insert_user( array( 'user_login' => 'hubrigsub' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'subscriber' ) );
+	if ( is_wp_error( $sub ) ) {
+		echo '  FAIL  could not create a rig user: ' . $sub->get_error_message() . "\n";
+		exit( 1 );
+	}
 	wp_set_current_user( $sub );
 	$ok( 'a subscriber gets the capability refusal', 'npmp_hub_cap' === $code( npmp_import_hub_run_step( $slug, 'import' ) ) );
 	wp_set_current_user( $admin );
-	wp_delete_user( $sub );
+	if ( (int) $sub > 1 ) {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( (int) $sub );
+	}
 
 	echo "Step 1: import through TEC's own importer\n";
 	$res = npmp_import_hub_run_step( $slug, 'import' );
@@ -216,11 +223,18 @@ if ( 'main' === $phase ) {
 	echo "Step 3: deactivate\n";
 	$role = add_role( 'npmp_rig_manager', 'Rig manager', array( 'read' => true, 'manage_options' => true ) );
 	$mgr  = wp_insert_user( array( 'user_login' => 'hubrigmgr' . wp_rand(), 'user_pass' => wp_generate_password(), 'role' => 'npmp_rig_manager' ) );
+	if ( is_wp_error( $mgr ) ) {
+		echo '  FAIL  could not create a rig user: ' . $mgr->get_error_message() . "\n";
+		exit( 1 );
+	}
 	wp_set_current_user( $mgr );
 	$ok( 'without activate_plugins, refused', 'npmp_hub_cap' === $code( npmp_import_hub_run_step( $slug, 'deactivate' ) ) );
 	$ok( 'TEC still on', is_plugin_active( npmp_tec_plugin_file() ) );
 	wp_set_current_user( $admin );
-	wp_delete_user( $mgr );
+	if ( (int) $mgr > 1 ) {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( (int) $mgr );
+	}
 	remove_role( 'npmp_rig_manager' );
 	$ok( 'deactivated', 'deactivated' === $code( npmp_import_hub_run_step( $slug, 'deactivate' ) ) );
 	$ok( 'TEC off', ! is_plugin_active( npmp_tec_plugin_file() ) );
