@@ -153,6 +153,15 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `tests/test-email-cron-writers.php`, and `tests/test-newsletter-queue-retry.php`, rigs `tests/rig/email-cron-on-demand.php`,
   `tests/rig/email-cron-passes.php`, and `tests/rig/recover-stuck-race.php` (real `wp-cron.php` requests and processes,
   run on the released build too for a side-by-side count).
+- **Every `npmp_` cron hook goes through `includes/npmp-cron-guard.php`** (since the release after 2026.11.31). On
+  `pre_reschedule_event` and `pre_unschedule_event` we read the `cron` row past the request's option cache, drop the
+  cached copy when it differs, and answer true without a write when another run already moved the event on, removed it,
+  or took the old entry off. Two overlapping cron runs otherwise logged "could_not_set" (plord12 on wordpress.org,
+  2026-11-29), and the slower run's stale copy then saved a list with no sweep at all (reproduced on WordPress 7.1.5 and
+  MySQL 8.0.35, 3 of 3 runs). On-demand arming above makes the overlap rarer, and the guard covers the watch and any armed
+  job. We never write a cached value, so a stale copy of another option can't reach a shared object cache. Unit
+  `tests/test-cron-guard.php` (core's cron paths ported, with and without the guard), rig `tests/rig/cron-guard-race.php`
+  (two real processes, `NPMP_RIG_NO_GUARD=1` for core alone).
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant
   `NPMP_NEWSLETTER_QUEUE_DB_VERSION`, since the release after 2026.11.26). The old `npmp_newsletter_queue_table_created`
   flag ran dbDelta once, so an existing table never got a new column. We upgrade from the drain (inside its lock) and
@@ -672,7 +681,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- (none)
+- Fixed cron save errors when two cron runs overlap.
 
 Pro (licence server changelog):
 - (none)
