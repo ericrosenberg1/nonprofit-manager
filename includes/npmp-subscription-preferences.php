@@ -9,6 +9,61 @@
  *
  * Admins can toggle which preference options are available.
  */
+
+// Inline styles for the HTML the plugin builds for post, event, and digest
+// emails. Literal hex only: mail clients drop var(). Links are #0f766e (5.47:1
+// on white), headings #111827, text #1f2937.
+if ( ! defined( 'NPMP_EMAIL_P_STYLE' ) ) {
+	define( 'NPMP_EMAIL_P_STYLE', 'margin:0 0 16px;color:#1f2937;' );
+	define( 'NPMP_EMAIL_H_STYLE', "margin:0 0 12px;color:#111827;font-family:'Playfair Display',Georgia,serif;line-height:1.3;" );
+	define( 'NPMP_EMAIL_A_STYLE', 'color:#0f766e;text-decoration:underline;' );
+}
+
+if ( ! function_exists( 'npmp_notification_email_html' ) ) {
+	/**
+	 * Wrap a post notification, event notification, or digest in one table.
+	 *
+	 * Only the HTML the plugin builds goes in here. A site owner's newsletter
+	 * body never does. The wrapper carries literal hex, the color-scheme
+	 * metas, a dark block, and the [data-ogsc] and [data-ogsb] rules that
+	 * Outlook and Gmail apps read.
+	 *
+	 * @param string $inner  Plugin-built body HTML.
+	 * @param string $footer The reader's footer HTML (address and links).
+	 * @return string A full HTML document.
+	 */
+	function npmp_notification_email_html( $inner, $footer ) {
+		// Footer links the plugin adds have no color of their own, so give
+		// each anchor without a style the brand link color.
+		$footer = (string) preg_replace( '#<a(?=\s)(?![^>]*\sstyle=)#i', '<a style="' . NPMP_EMAIL_A_STYLE . '"', (string) $footer );
+
+		$css  = '@media (prefers-color-scheme: dark){'
+			. 'body,.npmp-email-bg,.npmp-email-cell{background-color:#111827 !important;}'
+			. '.npmp-email-text,.npmp-email-text p,.npmp-email-text li,.npmp-email-footer,.npmp-email-footer p{color:#e5e7eb !important;}'
+			. '.npmp-email-heading{color:#f9fafb !important;}'
+			. '.npmp-email-text a,.npmp-email-footer a{color:#34D399 !important;}'
+			. '.npmp-email-footer{border-top-color:#6b7280 !important;}'
+			. '}'
+			. '[data-ogsb] body,[data-ogsb] .npmp-email-bg,[data-ogsb] .npmp-email-cell{background-color:#111827 !important;}'
+			. '[data-ogsc] .npmp-email-text,[data-ogsc] .npmp-email-text p,[data-ogsc] .npmp-email-text li,[data-ogsc] .npmp-email-footer,[data-ogsc] .npmp-email-footer p{color:#e5e7eb !important;}'
+			. '[data-ogsc] .npmp-email-heading{color:#f9fafb !important;}'
+			. '[data-ogsc] .npmp-email-text a,[data-ogsc] .npmp-email-footer a{color:#34D399 !important;}';
+
+		return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
+			. '<meta name="viewport" content="width=device-width, initial-scale=1">'
+			. '<meta name="color-scheme" content="light dark">'
+			. '<meta name="supported-color-schemes" content="light dark">'
+			. '<style>:root{color-scheme:light dark;supported-color-schemes:light dark;}' . $css . '</style></head>'
+			. '<body style="margin:0;padding:0;background-color:#ffffff;">'
+			. '<table role="presentation" class="npmp-email-bg" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;"><tr>'
+			. '<td align="center" class="npmp-email-cell" style="padding:24px 12px;background-color:#ffffff;">'
+			. '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;">'
+			. '<tr><td class="npmp-email-text" style="font-family:Inter,Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#1f2937;">' . $inner . '</td></tr>'
+			. '<tr><td class="npmp-email-footer" style="padding-top:16px;border-top:1px solid #e5e7eb;font-family:Inter,Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#6b7280;">' . $footer . '</td></tr>'
+			. '</table></td></tr></table></body></html>';
+	}
+}
+
 defined( 'ABSPATH' ) || exit;
 
 /* =====================================================================
@@ -110,7 +165,7 @@ function npmp_render_preference_checkboxes( $html ) {
 		return $html;
 	}
 
-	$prefs_html = '<fieldset class="npmp-notification-prefs" style="margin:12px 0;padding:12px;border:1px solid #ddd;border-radius:4px;">';
+	$prefs_html = '<fieldset class="npmp-notification-prefs" style="margin:12px 0;padding:12px;border:1px solid #6b7280;border-radius:8px;">';
 	$prefs_html .= '<legend style="font-weight:600;padding:0 4px;">' . esc_html__( 'Email notifications', 'nonprofit-manager' ) . '</legend>';
 
 	if ( $show_posts ) {
@@ -219,7 +274,7 @@ function npmp_manage_preferences_shortcode() {
 		 * @param string $email      The member's address from the signed link.
 		 */
 		do_action( 'npmp_preferences_saved', (int) $contact_id, wp_unslash( $_POST ), $email ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Listeners sanitize the fields they read.
-		return '<div style="background:#d4edda;border:1px solid #c3e6cb;padding:12px;border-radius:4px;margin-bottom:16px;"><p style="color:#155724;margin:0;">' . esc_html__( 'Preferences saved!', 'nonprofit-manager' ) . '</p></div>';
+		return '<div style="background:#d4edda;border:1px solid #c3e6cb;padding:12px;border-radius:8px;margin-bottom:16px;"><p style="color:#155724;margin:0;">' . esc_html__( 'Preferences saved!', 'nonprofit-manager' ) . '</p></div>';
 	}
 
 	$prefs       = npmp_get_subscriber_preferences( $contact_id );
@@ -243,7 +298,7 @@ function npmp_manage_preferences_shortcode() {
 	?>
 	<form method="post" class="npmp-manage-preferences" style="max-width:500px;">
 		<h3><?php esc_html_e( 'Email Notification Preferences', 'nonprofit-manager' ); ?></h3>
-		<p style="color:#666;"><?php /* translators: %s: subscriber's email address */ echo esc_html( sprintf( __( 'Choices for %s', 'nonprofit-manager' ), $email ) ); ?></p>
+		<p style="color:#6b7280;"><?php /* translators: %s: subscriber's email address */ echo esc_html( sprintf( __( 'Choices for %s', 'nonprofit-manager' ), $email ) ); ?></p>
 
 		<?php if ( $show_posts ) : ?>
 		<label style="display:block;margin:12px 0;"><input type="checkbox" name="npmp_notify_posts" value="1" <?php checked( $prefs['notify_posts'] ); ?> /> <?php esc_html_e( 'Email me when new posts are published', 'nonprofit-manager' ); ?></label>
@@ -539,15 +594,14 @@ function npmp_process_post_notification( $post_id, $meta_key, $after_id = 0 ) {
 			/* translators: %s: subscriber's name */
 			: sprintf( esc_html__( 'Hi %s,', 'nonprofit-manager' ), esc_html( $name ) );
 
-		$body  = '<p>' . $greeting . '</p>';
-		$body .= '<h2>' . esc_html( $post->post_title ) . '</h2>';
-		$body .= '<p>' . esc_html( $excerpt ) . '</p>';
-		$body .= '<p><a href="' . esc_url( $url ) . '">' . esc_html__( 'Read more', 'nonprofit-manager' ) . '</a></p>';
-		$body .= '<hr style="margin:20px 0;border:none;border-top:1px solid #eee;">';
+		$body  = '<p style="' . NPMP_EMAIL_P_STYLE . '">' . $greeting . '</p>';
+		$body .= '<h2 class="npmp-email-heading" style="' . NPMP_EMAIL_H_STYLE . '">' . esc_html( $post->post_title ) . '</h2>';
+		$body .= '<p style="' . NPMP_EMAIL_P_STYLE . '">' . esc_html( $excerpt ) . '</p>';
+		$body .= '<p style="' . NPMP_EMAIL_P_STYLE . '"><a href="' . esc_url( $url ) . '" style="' . NPMP_EMAIL_A_STYLE . '">' . esc_html__( 'Read more', 'nonprofit-manager' ) . '</a></p>';
 		// The newsletter footer with this reader's own links: postal address,
 		// unsubscribe, and preferences. Until the release after 2026.11.8 a
 		// notification carried only the preferences link.
-		$body .= '<div style="font-size:12px;color:#6b7280;">' . npmp_email_recipient_footer( $email ) . '</div>';
+		$body = npmp_notification_email_html( $body, npmp_email_recipient_footer( $email ) );
 
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 		if ( function_exists( 'npmp_get_list_unsubscribe_headers' ) ) {
@@ -665,12 +719,12 @@ function npmp_process_weekly_digest() {
 	);
 
 	// Build digest content.
-	$content = '<h2>' . esc_html( $subject ) . '</h2>';
+	$content = '<h2 class="npmp-email-heading" style="' . NPMP_EMAIL_H_STYLE . '">' . esc_html( $subject ) . '</h2>';
 
 	if ( ! empty( $recent_posts ) ) {
-		$content .= '<h3>' . esc_html__( 'New Posts', 'nonprofit-manager' ) . '</h3><ul>';
+		$content .= '<h3 class="npmp-email-heading" style="' . NPMP_EMAIL_H_STYLE . '">' . esc_html__( 'New Posts', 'nonprofit-manager' ) . '</h3><ul style="' . NPMP_EMAIL_P_STYLE . '">';
 		foreach ( $recent_posts as $p ) {
-			$content .= '<li><a href="' . esc_url( get_permalink( $p ) ) . '">' . esc_html( $p->post_title ) . '</a>';
+			$content .= '<li><a href="' . esc_url( get_permalink( $p ) ) . '" style="' . NPMP_EMAIL_A_STYLE . '">' . esc_html( $p->post_title ) . '</a>';
 			$content .= ': ' . esc_html( wp_trim_words( wp_strip_all_tags( strip_shortcodes( $p->post_content ) ), 20 ) ) . '</li>';
 		}
 		$content .= '</ul>';
@@ -679,10 +733,10 @@ function npmp_process_weekly_digest() {
 	if ( ! empty( $recent_events ) ) {
 		// These are events added this week, not events coming up, so the
 		// heading says so.
-		$content .= '<h3>' . esc_html__( 'New Events', 'nonprofit-manager' ) . '</h3><ul>';
+		$content .= '<h3 class="npmp-email-heading" style="' . NPMP_EMAIL_H_STYLE . '">' . esc_html__( 'New Events', 'nonprofit-manager' ) . '</h3><ul style="' . NPMP_EMAIL_P_STYLE . '">';
 		foreach ( $recent_events as $e ) {
 			$start = get_post_meta( $e->ID, '_npmp_event_start', true );
-			$content .= '<li><a href="' . esc_url( get_permalink( $e ) ) . '">' . esc_html( $e->post_title ) . '</a>';
+			$content .= '<li><a href="' . esc_url( get_permalink( $e ) ) . '" style="' . NPMP_EMAIL_A_STYLE . '">' . esc_html( $e->post_title ) . '</a>';
 			if ( $start ) {
 				// _npmp_event_start is a naive "Y-m-d H:i:s" string entered
 				// as site-local wall-clock time. WordPress forces PHP's
@@ -886,9 +940,7 @@ function npmp_drain_digest_batch() {
 			continue;
 		}
 
-		$personal_body = $content;
-		$personal_body .= '<hr style="margin:20px 0;border:none;border-top:1px solid #eee;">';
-		$personal_body .= '<div style="font-size:12px;color:#6b7280;">' . npmp_email_recipient_footer( $email ) . '</div>';
+		$personal_body = npmp_notification_email_html( $content, npmp_email_recipient_footer( $email ) );
 
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 		if ( function_exists( 'npmp_get_list_unsubscribe_headers' ) ) {

@@ -40,8 +40,8 @@ function npmp_swe_section( $src, $start, $end ) {
 echo "Footer on notifications and the digest\n";
 $prefs  = file_get_contents( $root . '/includes/npmp-subscription-preferences.php' );
 $spam   = file_get_contents( $root . '/includes/email-newsletter/can-spam-shortcode.php' );
-check( 'Notification body ends with the shared footer', 1, substr_count( $prefs, "\$body .= '<div style=\"font-size:12px;color:#6b7280;\">' . npmp_email_recipient_footer( \$email ) . '</div>';" ) );
-check( 'Digest body ends with the shared footer', 1, substr_count( $prefs, "\$personal_body .= '<div style=\"font-size:12px;color:#6b7280;\">' . npmp_email_recipient_footer( \$email ) . '</div>';" ) );
+check( 'Notification body ends with the shared footer', 1, substr_count( $prefs, '$body = npmp_notification_email_html( $body, npmp_email_recipient_footer( $email ) );' ) );
+check( 'Digest body ends with the shared footer', 1, substr_count( $prefs, '$personal_body = npmp_notification_email_html( $content, npmp_email_recipient_footer( $email ) );' ) );
 check( 'No preferences-only footer left behind', 0, substr_count( $prefs, "<p style=\"font-size:12px;color:#999;\"><a href=\"' . esc_url( \$prefs_url )" ) );
 $footer = npmp_swe_section( $spam, 'function npmp_email_recipient_footer', "\n\t}\n}" );
 check( 'Footer helper uses the newsletter footer with the reader\'s address', 1, substr_count( $footer, "npmp_can_spam_shortcode( array( 'email' => \$email ) )" ) );
@@ -116,7 +116,7 @@ for ( $r = 0; $r < 256; $r += 17 ) {
 check( 'Across 4,096 colors the label never drops below 4.5:1', true, $worst >= 4.5 );
 
 $css_file = file_get_contents( $root . '/assets/css/npmp-forms.css' );
-check( 'Both filled buttons read the label variable, white by default', 2, substr_count( $css_file, 'color: var(--npmp-accent-text, #fff);' ) );
+check( 'Signup, join, and contact buttons read the label variable, white by default', 3, substr_count( $css_file, 'color: var(--npmp-accent-text, #fff);' ) );
 check( 'Settings screen has the color field', 1, substr_count( $forms, 'name="npmp_forms_accent"' ) );
 check( 'Save goes through the normalizer', 1, substr_count( $forms, "npmp_forms_accent_normalize( sanitize_text_field( wp_unslash( \$_POST['npmp_forms_accent'] ) ) )" ) );
 check( 'Module loads', 1, substr_count( file_get_contents( $root . '/nonprofit-manager.php' ), "includes/npmp-forms-accent.php'" ) );
