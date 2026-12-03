@@ -109,7 +109,8 @@ check( 'newsletter card text #1f2937', true, brand_has( $nl, ":where(.npmp-newsl
 check( 'newsletter card yields to a block color', true, brand_has( $nl, '.wp-block-nonprofit-manager-newsletters.has-text-color .npmp-newsletter-item' ) );
 
 echo "FF8 FF15 FF16 calendar:\n";
-check( 'weekday text #1f2937', true, brand_has( brand_rule( $cal, '.npmp-calendar-table th' ), 'color: #1f2937;' ) );
+check( 'weekday text reads --npmp-cal-weekday, falls back to --npmp-cal-muted', true, brand_has( brand_rule( $cal, '.npmp-calendar-table th' ), 'color: var(--npmp-cal-weekday, var(--npmp-cal-muted));' ) );
+check( '--npmp-cal-weekday is #1f2937', true, brand_has( $cal, '--npmp-cal-weekday: #1f2937;' ) );
 check( '--npmp-cal-accent still declared with its teal fallback', true, brand_has( $cal, '--npmp-cal-accent: #0f766e;' ) );
 check( 'phone font 0.75rem, none at 0.7rem', false, brand_has( $cal, 'font-size: 0.7rem;' ) );
 check( 'phone font 0.75rem present', 2, substr_count( $cal, 'font-size: 0.75rem;' ) );
