@@ -35,6 +35,17 @@
 	overflow-wrap: anywhere;
 }
 
+/* Text on the card we paint white. A block color or background the site
+   owner picks goes back to the inherited one. */
+:where(.npmp-newsletter-item) {
+	color: #1f2937;
+}
+
+.wp-block-nonprofit-manager-newsletters.has-text-color .npmp-newsletter-item,
+.wp-block-nonprofit-manager-newsletters.has-background .npmp-newsletter-item {
+	color: inherit;
+}
+
 .wp-block-nonprofit-manager-newsletters.has-background .npmp-newsletter-item {
 	background: transparent;
 }

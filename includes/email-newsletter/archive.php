@@ -290,6 +290,8 @@ function npmp_newsletter_archive_page_html( $id, $admin_preview = false ) {
 	$out  = '<!DOCTYPE html><html ' . get_language_attributes() . '><head>';
 	$out .= '<meta charset="' . esc_attr( get_bloginfo( 'charset' ) ) . '">';
 	$out .= '<meta name="viewport" content="width=device-width, initial-scale=1">';
+	$out .= '<meta name="color-scheme" content="light">';
+	$out .= '<meta name="theme-color" content="#ffffff">';
 	$out .= '<meta name="robots" content="' . esc_attr( $robots ) . '">';
 	$out .= '<title>' . esc_html( $title . ' | ' . get_bloginfo( 'name' ) ) . '</title>';
 	if ( ! $admin_preview ) {
@@ -365,7 +367,7 @@ function npmp_newsletter_archive_share_meta( $id ) {
  * @return string
  */
 function npmp_newsletter_archive_page_css() {
-	return 'body.npmp-newsletter-view{margin:0;background:#f6f7f7;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6}'
+	return ':root{color-scheme:light}body.npmp-newsletter-view{margin:0;background:#f6f7f7;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6}'
 		. '.npmp-nlv-bar{max-width:680px;margin:0 auto;padding:16px}'
 		. '.npmp-nlv-bar a{color:#0f766e;font-weight:600;text-decoration:none}'
 		. '.npmp-nlv-bar a:hover,.npmp-nlv-bar a:focus{color:#115e59;text-decoration:underline}'

@@ -15,7 +15,7 @@
 	--npmp-t-text-muted: #6b7280;
 	--npmp-t-border: #e5e7eb;
 	--npmp-t-card-bg: #ffffff;
-	--npmp-t-radius: 10px;
+	--npmp-t-radius: 8px;
 	--npmp-t-shadow: 0 10px 25px rgba(0, 0, 0, 0.18), 0 4px 6px rgba(0, 0, 0, 0.08);
 }
 
@@ -23,7 +23,7 @@
 .npmp-tour-backdrop {
 	position: fixed;
 	inset: 0;
-	background: rgba(15, 23, 42, 0.65);
+	background: rgba(17, 24, 39, 0.65);
 	z-index: 99998;
 	opacity: 0;
 	transition: opacity 0.18s ease;
@@ -43,7 +43,7 @@
 	border-radius: 8px;
 	background: transparent;
 	box-shadow:
-		0 0 0 9999px rgba(15, 23, 42, 0.65),
+		0 0 0 9999px rgba(17, 24, 39, 0.65),
 		0 0 0 2px var(--npmp-t-accent),
 		0 0 0 6px rgba(16, 185, 129, 0.3);
 	transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
@@ -53,7 +53,7 @@
 /* When no target is set, the backdrop alone covers everything and the
  * tooltip renders centered on its own. */
 .npmp-tour-backdrop.is-fullscreen {
-	background: rgba(15, 23, 42, 0.72);
+	background: rgba(17, 24, 39, 0.72);
 }
 
 /* Tooltip card. Positioned by JS based on the spotlight rect. */
@@ -127,7 +127,7 @@
 	padding: 0.45rem 0.9rem;
 	min-height: 32px;
 	border: 1px solid var(--npmp-t-border);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--npmp-t-card-bg);
 	color: var(--npmp-t-text);
 	font-size: 13px;
@@ -142,7 +142,7 @@
 .npmp-tour-btn:hover,
 .npmp-tour-btn:focus-visible {
 	background: #f9fafb;
-	border-color: #d1d5db;
+	border-color: #e5e7eb;
 	color: var(--npmp-t-text);
 }
 
@@ -247,7 +247,7 @@
 .npmp-tour-modal-overlay {
 	position: fixed;
 	inset: 0;
-	background: rgba(15, 23, 42, 0.65);
+	background: rgba(17, 24, 39, 0.65);
 	z-index: 99997;
 	display: flex;
 	align-items: center;
@@ -339,14 +339,14 @@
 .npmp-tour-banner .npmp-tour-banner__body {
 	margin: 0;
 	padding: 0;
-	color: #475569;
+	color: #6b7280;
 	font-size: 13px;
 }
 .npmp-tour-banner__start {
 	white-space: nowrap;
 }
 .npmp-tour-banner .npmp-tour-banner__dismiss {
-	color: #64748b;
+	color: #6b7280;
 	text-decoration: none;
 	font-size: 18px;
 }

@@ -423,7 +423,7 @@ function npmp_render_setup_wizard() {
 			.npmp-setup-wizard .subtitle {
 				text-align: center;
 				font-size: 16px;
-				color: #666;
+				color: #6b7280;
 				margin-bottom: 40px;
 			}
 			.npmp-setup-wizard .feature-grid {
@@ -433,9 +433,9 @@ function npmp_render_setup_wizard() {
 				margin: 30px 0;
 			}
 			.npmp-setup-wizard .feature-card {
-				border: 2px solid #ddd;
+				border: 2px solid #6b7280;
 				padding: 20px;
-				border-radius: 4px;
+				border-radius: 8px;
 				transition: all 0.2s;
 			}
 			.npmp-setup-wizard .feature-card:hover {
@@ -465,7 +465,7 @@ function npmp_render_setup_wizard() {
 			}
 			.npmp-setup-wizard .feature-card p {
 				margin: 0;
-				color: #666;
+				color: #6b7280;
 			}
 			.npmp-setup-wizard .button-primary {
 				display: block;
