@@ -42,6 +42,20 @@ function remove_query_arg( $keys ) {
 function add_query_arg( $args, $base ) {
 	return $base . '?' . http_build_query( $args );
 }
+function wp_timezone() {
+	return new DateTimeZone( 'America/Los_Angeles' );
+}
+function get_transient() {
+	return array( 'first' => '2026-01', 'last' => '2027-12' );
+}
+function apply_filters( $hook, $value ) {
+	return $value;
+}
+if ( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( $text ) {
+		return $text;
+	}
+}
 function wp_date( $format, $ts, $tz = null ) {
 	return ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz ? $tz : new DateTimeZone( 'UTC' ) )->format( $format );
 }
