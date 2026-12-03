@@ -8,42 +8,102 @@
 # This is that check. Run by .githooks/pre-push in each repo, or by hand:
 #   scripts/check-lockstep.sh
 #
-# A sibling repo that is not checked out is skipped with a note, never failed,
-# so this stays usable on a machine that only has one of them.
+# It compares the working tree of each checkout. FREE_DIR, PRO_DIR, and
+# SITE_DIR pick the checkouts. An unset variable falls back to the sibling path
+# (Pro next to free, the site inside free), then to the standard checkout on
+# Eric's Mac (~/Code/nonprofit-manager, ~/Code/nonprofit-manager-pro,
+# ~/Code/nonprofit-manager/nonprofit-manager-site), so a push from a worktree
+# under ~/Code/npm-wt/ still checks all three. A repo it can't find is a FAIL.
+# On a machine with only one repo, NPM_ALLOW_MISSING_REPOS=1 turns that FAIL
+# into a skip. A variable that names a folder with no repo always fails.
 
 set -uo pipefail
-
-FREE_DIR="${FREE_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
-PRO_DIR="${PRO_DIR:-$(dirname "$FREE_DIR")/nonprofit-manager-pro}"
-SITE_DIR="${SITE_DIR:-$FREE_DIR/nonprofit-manager-site}"
 
 fail=0
 note() { printf '  %s\n' "$*"; }
 ok()   { printf '  ok    %s\n' "$*"; }
 bad()  { printf '  FAIL  %s\n' "$*"; fail=1; }
 
+# locate <marker file> <variable value> <candidate>...
+# Prints the variable's folder when set (or nothing if it lacks the marker),
+# otherwise the first candidate that holds the marker file.
+locate() {
+  local marker="$1" given="$2" d
+  shift 2
+  if [ -n "$given" ]; then
+    [ -f "$given/$marker" ] && (cd "$given" && pwd)
+    return
+  fi
+  for d in "$@"; do
+    if [ -n "$d" ] && [ -f "$d/$marker" ]; then (cd "$d" && pwd); return; fi
+  done
+}
+# main_of <dir>: the main checkout behind a worktree, from git's common dir.
+main_of() {
+  local c
+  c=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  [ "$(basename "$c")" = ".git" ] && dirname "$c"
+}
+# missing <label> <variable name>: a repo that isn't here fails, unless allowed.
+missing() {
+  if [ "${NPM_ALLOW_MISSING_REPOS:-}" = "1" ]; then
+    note "skip: $1 not found (NPM_ALLOW_MISSING_REPOS=1)"
+  else
+    bad "$1 not found. Set $2 to its checkout, or NPM_ALLOW_MISSING_REPOS=1 on a machine without it"
+  fi
+}
+# where <label> <dir>: name the checkout and commit we compare, and say when
+# it is behind its upstream, since a stale sibling fails the check.
+where() {
+  local behind up
+  up=$(git -C "$2" rev-parse --abbrev-ref '@{upstream}' 2>/dev/null)
+  behind=$([ -n "$up" ] && git -C "$2" rev-list --count "HEAD..$up" 2>/dev/null)
+  printf '  using %-5s %s (%s %s%s)\n' "$1" "$2" "$(git -C "$2" rev-parse --abbrev-ref HEAD 2>/dev/null)" \
+    "$(git -C "$2" rev-parse --short HEAD 2>/dev/null)" "${behind:+, $behind behind $up}"
+  if [ -n "$behind" ] && [ "$behind" -gt 0 ]; then
+    echo "  WARN  that $1 checkout is $behind commits behind $up, so its version may be old."
+    echo "        Pull it, or set $3 to a current worktree of $1."
+  fi
+}
+
+given_free="${FREE_DIR:-}" given_pro="${PRO_DIR:-}" given_site="${SITE_DIR:-}"
+FREE_DIR="$(locate nonprofit-manager.php "${FREE_DIR:-}" "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" "$HOME/Code/nonprofit-manager")"
+free_main="$([ -n "$FREE_DIR" ] && main_of "$FREE_DIR")"
+PRO_DIR="$(locate nonprofit-manager-pro.php "${PRO_DIR:-}" "${FREE_DIR:+$(dirname "$FREE_DIR")/nonprofit-manager-pro}" "${free_main:+$(dirname "$free_main")/nonprofit-manager-pro}" "$HOME/Code/nonprofit-manager-pro")"
+SITE_DIR="$(locate src/pages/api/license/version.ts "${SITE_DIR:-}" "${FREE_DIR:+$FREE_DIR/nonprofit-manager-site}" "${free_main:+$free_main/nonprofit-manager-site}" "$HOME/Code/nonprofit-manager/nonprofit-manager-site")"
+
 echo "==> version lockstep"
+[ -n "$given_free" ] && [ -z "$FREE_DIR" ] && bad "FREE_DIR=$given_free holds no nonprofit-manager.php"
+[ -n "$given_pro" ] && [ -z "$PRO_DIR" ] && bad "PRO_DIR=$given_pro holds no nonprofit-manager-pro.php"
+[ -n "$given_site" ] && [ -z "$SITE_DIR" ] && bad "SITE_DIR=$given_site holds no src/pages/api/license/version.ts"
+[ -n "$FREE_DIR" ] && where free "$FREE_DIR" FREE_DIR
+[ -n "$PRO_DIR" ] && where Pro "$PRO_DIR" PRO_DIR
+[ -n "$SITE_DIR" ] && where site "$SITE_DIR" SITE_DIR
 
 free_ver=""
 free_tag=""
-if [ -f "$FREE_DIR/nonprofit-manager.php" ]; then
+if [ -n "$FREE_DIR" ]; then
   free_ver=$(grep -m1 -E '^\s*\*\s*Version:' "$FREE_DIR/nonprofit-manager.php" | sed -E 's/.*Version:[[:space:]]*//' | tr -d '[:space:]')
   free_tag=$(grep -m1 -i 'Stable tag' "$FREE_DIR/readme.txt" | sed -E 's/.*[Ss]table tag:[[:space:]]*//' | tr -d '[:space:]')
-  if [ "$free_ver" = "$free_tag" ]; then
+  if [ -z "$free_ver" ]; then
+    bad "can't read the Version: line in $FREE_DIR/nonprofit-manager.php"
+  elif [ "$free_ver" = "$free_tag" ]; then
     ok "free plugin header and readme Stable tag agree ($free_ver)"
   else
     bad "free header ($free_ver) != readme Stable tag ($free_tag)"
   fi
 else
-  note "skip: free plugin not found at $FREE_DIR"
+  missing "free plugin" FREE_DIR
 fi
 
 pro_ver=""
-if [ -f "$PRO_DIR/nonprofit-manager-pro.php" ]; then
+if [ -n "$PRO_DIR" ]; then
   pro_hdr=$(grep -m1 -E '^\s*\*\s*Version:' "$PRO_DIR/nonprofit-manager-pro.php" | sed -E 's/.*Version:[[:space:]]*//' | tr -d '[:space:]')
   pro_const=$(grep -m1 "define( 'NPMP_PRO_VERSION'" "$PRO_DIR/nonprofit-manager-pro.php" | sed -E "s/.*'NPMP_PRO_VERSION',[[:space:]]*'([^']+)'.*/\1/")
   pro_ver="$pro_hdr"
-  if [ "$pro_hdr" = "$pro_const" ]; then
+  if [ -z "$pro_hdr" ]; then
+    bad "can't read the Version: line in $PRO_DIR/nonprofit-manager-pro.php"
+  elif [ "$pro_hdr" = "$pro_const" ]; then
     ok "Pro header and NPMP_PRO_VERSION agree ($pro_ver)"
   else
     bad "Pro header ($pro_hdr) != NPMP_PRO_VERSION ($pro_const)"
@@ -60,7 +120,7 @@ if [ -f "$PRO_DIR/nonprofit-manager-pro.php" ]; then
     fi
   fi
 else
-  note "skip: Pro plugin not found at $PRO_DIR"
+  missing "Pro plugin" PRO_DIR
 fi
 
 if [ -n "$free_ver" ] && [ -n "$pro_ver" ]; then
@@ -76,7 +136,7 @@ VER_TS="$SITE_DIR/src/pages/api/license/version.ts"
 # earlier ones the server can still hand out). Older checkouts kept them in version.ts.
 REL_TS="$SITE_DIR/src/lib/pro-releases.ts"
 [ -f "$REL_TS" ] || REL_TS="$VER_TS"
-if [ -f "$VER_TS" ]; then
+if [ -n "$SITE_DIR" ]; then
   site_ver=$(grep -m1 "^const CURRENT_VERSION" "$REL_TS" | sed -E "s/.*'([^']+)'.*/\1/")
   if [ -n "$pro_ver" ]; then
     if [ "$site_ver" = "$pro_ver" ]; then
@@ -106,7 +166,11 @@ if [ -f "$VER_TS" ]; then
   [ -f "$UPD" ] && pubkey=$(sed -n "s/.*const SIGNING_KEY = '\([^']*\)'.*/\1/p" "$UPD" | head -1)
   if [ -n "$site_sig" ] || { [ -n "$pubkey" ] && [ "$(printf '%s\n%s\n' "2026.09.22" "$site_ver" | sort -V | head -1)" = "2026.09.22" ]; }; then
     if [ -z "$pubkey" ]; then
-      note "skip: Pro updater not found, can't check the release signature"
+      if [ -n "$PRO_DIR" ]; then
+        bad "Pro updater $UPD has no SIGNING_KEY, can't check the release signature"
+      else
+        note "skip: release signature (no Pro checkout)"
+      fi
     elif [ -z "$site_sig" ] || [ -z "$site_sha" ]; then
       bad "licence server advertises $site_ver with no CURRENT_ZIP_SHA256/CURRENT_ZIP_SIGNATURE, updated sites would refuse it (run release.sh --dry-run on the tag to get them)"
     elif php -r '
@@ -132,7 +196,9 @@ if [ -f "$VER_TS" ]; then
   fi
 
   # Every earlier release the server can still serve must verify too.
-  if [ "$REL_TS" != "$VER_TS" ] && [ -n "$pubkey" ] && command -v node >/dev/null; then
+  if [ "$REL_TS" != "$VER_TS" ] && [ -n "$pubkey" ] && ! command -v node >/dev/null; then
+    bad "node not found, can't read PREVIOUS_PRO_RELEASES to check earlier release signatures"
+  elif [ "$REL_TS" != "$VER_TS" ] && [ -n "$pubkey" ]; then
     prev=$(cd "$SITE_DIR" && node --input-type=module -e '
       const m = await import("./src/lib/pro-releases.ts");
       for (const r of m.PREVIOUS_PRO_RELEASES) console.log([r.version, r.sha256, r.signature].join(" "));
@@ -158,12 +224,14 @@ if [ -f "$VER_TS" ]; then
     ok "changelog headings are literal versions"
   fi
 else
-  note "skip: licence server not found at $SITE_DIR"
+  missing "licence server (site repo)" SITE_DIR
 fi
 
 if [ "$fail" -eq 0 ]; then
   echo "==> lockstep ok"
 else
   echo "==> lockstep FAILED, fix the above before releasing"
+  echo "    Each repo is the working tree on its 'using' line. Pull a stale one, or point"
+  echo "    FREE_DIR, PRO_DIR, or SITE_DIR at the checkout you mean."
 fi
 exit "$fail"

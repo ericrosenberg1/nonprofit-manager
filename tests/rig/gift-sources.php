@@ -131,8 +131,11 @@ $child = function ( $phase, $before = '' ) {
 	} ) ) );
 };
 
-$ok( 'GiveWP is active', is_plugin_active( 'give/give.php' ) );
-$ok( 'Charitable is active', is_plugin_active( 'charitable/charitable.php' ) );
+// Stop before any change when a source plugin is missing, so setup never reads as a FAIL.
+if ( ! is_plugin_active( 'give/give.php' ) || ! is_plugin_active( 'charitable/charitable.php' ) ) {
+	echo "  NEEDS  GiveWP and Charitable must be active, nothing changed. Run: wp plugin install give charitable --activate\n";
+	exit( 2 );
+}
 $ok( 'Pro is inactive', ! is_plugin_active( 'nonprofit-manager-pro/nonprofit-manager-pro.php' ) );
 $ok( 'both gift sources registered', isset( npmp_gift_import_sources()['givewp'], npmp_gift_import_sources()['charitable'] ) );
 

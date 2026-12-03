@@ -70,14 +70,14 @@ add_action( 'updated_post_meta', $tag_watch, 1, 3 );
 add_action( 'added_post_meta', $tag_watch, 1, 3 );
 echo $pro ? "Pro active\n" : "Pro inactive\n";
 
+// Stop before any change when the source plugin is missing, so setup never reads as a FAIL.
+if ( ! is_plugin_active( $plugin_file ) || ! function_exists( 'FluentCrmApi' ) ) {
+	echo "  NEEDS  FluentCRM must be active, nothing changed. Run: wp plugin install fluent-crm --activate\n";
+	exit( 2 );
+}
 echo "Setup\n";
-$ok( 'FluentCRM is active', is_plugin_active( $plugin_file ) );
 $ok( 'contact table exists', '' !== npmp_fcrm_table() );
 $ok( 'FluentCRM is on Switch Plugins', isset( npmp_import_sources()[ $slug ] ) );
-if ( ! is_plugin_active( $plugin_file ) || ! function_exists( 'FluentCrmApi' ) ) {
-	echo "FluentCRM must be active.\n";
-	return;
-}
 
 $saved = array();
 foreach ( array( 'npmp_email_settings', 'npmp_email_from_name', 'npmp_email_from_email', 'fluentcrm-global-settings', 'timezone_string', 'gmt_offset', 'npmp_import_hub', 'npmp_fcrm_import', 'npmp_fcrm_imported', 'npmp_custom_field_definitions', 'npmp_pro_import_made_fields', 'npmp_import_extra_plan_fluent-crm', 'npmp_import_extra_counts_fluent-crm' ) as $name ) {

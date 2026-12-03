@@ -51,10 +51,20 @@ Pro and `~/Code/nonprofit-mailer/edge/src/index.js` in the same pass.
 
 - All gates: `scripts/ci-gates.sh` (php -l, every `tests/test-*.php`, release lockstep). The
   pre-push hook runs it (`git config core.hooksPath .githooks`). GitHub Actions is retired on
-  purpose, there is no CI.
+  purpose, there is no CI. Git keeps `core.hooksPath` in the shared repo config, so every worktree
+  runs the hook. Check with `git rev-parse --git-path hooks` (prints `.githooks`), since
+  `git config --worktree core.hooksPath` reads only the worktree's own file and prints nothing.
+  Without `~/Code/_tools/infra-leak-guard` the hooks stop (`NPM_SKIP_LEAK_GUARD=1` on a machine
+  that never pushes here).
 - One test: `php tests/test-<name>.php`. Tests are plain PHP against `tests/bootstrap.php` stubs.
 - Lockstep across all three repos: `scripts/check-lockstep.sh` (versions, changelog entry,
-  release signature).
+  release signature). It reads each repo's working tree. `FREE_DIR`, `PRO_DIR`, and `SITE_DIR`
+  pick the checkouts, then the sibling paths, then `~/Code/nonprofit-manager`,
+  `~/Code/nonprofit-manager-pro`, and `~/Code/nonprofit-manager/nonprofit-manager-site`, so a push
+  from a worktree under `~/Code/npm-wt/` checks all three. The gate always checks its own checkout
+  as its side. A repo it can't find fails, and so does a stale one that disagrees, named on its
+  `using` line. `NPM_ALLOW_MISSING_REPOS=1` skips a missing repo on a machine with only one (it
+  also covers the help-article check in `tests/test-help-links.php`).
 - Build: `./build.sh` makes `dist/nonprofit-manager.zip` from `git archive HEAD`, so only committed
   code ships. Every dev-only file must be listed `export-ignore` in `.gitattributes` (this file is).
 
@@ -76,6 +86,9 @@ install`, symlink this repo into `wp-content/plugins/`, then `NPMP_RIG_WP=<wp di
 - To see which options you left behind, diff `SELECT option_name, MD5(option_value) FROM wp_options` before and after the run.
 - With Pro's `tests/rig/stripe-fake.php` in `mu-plugins/`, we record every message in option `rig_mail` through `pre_wp_mail` and send none, so take the fake out before you run a rig that reads mail (`event-ics.php`, `contact-form.php`, `newsletter-queue-cron.php`).
 - You can run the licence server locally for a licence test: `npm run build`, a dummy `dist/server/.dev.vars`, each `migrations/*.sql` through `wrangler d1 execute --local --persist-to <dir>`, then `wrangler dev --local --persist-to <dir>`. Send Pro's `nonprofitmanager.app/api/license/` calls to the local server with a `pre_http_request` mu-plugin, and play several public sites from one rig with a `home_url` filter.
+- When a rig needs a theme or another plugin, check for it first and stop with a `NEEDS` line, the
+  install command, and exit 2, before the rig changes anything. A missing dependency then never reads
+  as a FAIL in the code under test (see `tests/rig/newsletter-archive.php`).
 
 For SQL, run the exact statements against cloudpanel MySQL through `wp db query` with a throwaway
 table. Anything with infra behind it: verify against the real endpoint and SHA-256 diff uploads.

@@ -287,8 +287,12 @@ if ( 'bulk' === $phase ) {
 // ---------------------------------------------------------------------
 // Setup.
 // ---------------------------------------------------------------------
+// Stop before any change when the source plugin is missing, so setup never reads as a FAIL.
+if ( ! is_plugin_active( $um_file ) ) {
+	echo "  NEEDS  Ultimate Member must be active, nothing changed. Run: wp plugin install ultimate-member --activate\n";
+	exit( 2 );
+}
 echo "Setup\n";
-$ok( 'Ultimate Member is active', is_plugin_active( $um_file ) );
 printf( "  Pro is %s\n", $pro_on ? 'active' : 'inactive' );
 $ok( 'Ultimate Member is on Switch Plugins', isset( npmp_import_sources()['ultimate_member'] ) );
 

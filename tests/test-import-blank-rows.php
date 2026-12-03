@@ -111,7 +111,7 @@ if ( class_exists( 'ZipArchive' ) ) {
 	check( 'a cell past column XFD is dropped', array( 'a@example.org' ), $sheet['rows'][1] ?? null );
 	check( 'memory stays small', true, memory_get_usage() - $before < 10 * 1024 * 1024 );
 } else {
-	echo "  SKIP  ZipArchive is not installed\n";
+	check( 'ZipArchive is installed (the .xlsx checks need it)', true, false );
 }
 
 echo "\nFile picker\n";
