@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.3
+Stable tag: 2026.12.4
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -185,6 +185,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and gateways
 
 == Changelog ==
+
+= 2026.12.4 =
+* Kept your first setup date when you rerun the setup wizard.
 
 = 2026.12.3 =
 * Added a first setup question about your goals, and the Get started list now puts the steps for those goals first.
@@ -751,6 +754,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.4 =
+Update to keep your first setup date when you rerun the setup wizard.
 
 = 2026.12.3 =
 Update for a setup question about your goals, clearer forms and calendars on dark themes, and visible keyboard focus rings.
