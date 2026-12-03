@@ -26,6 +26,15 @@
 
 defined( 'ABSPATH' ) || exit;
 
+/*
+ * npmp_event_ics_file() writes one file per event and per set of details, so
+ * two readers of one newsletter can get different files. Pro reads this to
+ * know it may put a reader's own group values in that reader's file.
+ */
+if ( ! defined( 'NPMP_EVENT_ICS_PER_DETAILS' ) ) {
+	define( 'NPMP_EVENT_ICS_PER_DETAILS', true );
+}
+
 /**
  * Unix time for a stored "Y-m-d H:i:s" in the site's time zone.
  *
@@ -175,14 +184,21 @@ function npmp_event_ics_test_event( $event_id = null ) {
 function npmp_event_ics_file( $event_id ) {
 	static $files = array();
 	$event_id     = (int) $event_id;
-	if ( isset( $files[ $event_id ] ) ) {
-		return $files[ $event_id ];
-	}
-	$files[ $event_id ] = '';
-	$ics                = npmp_event_ics_for_email( $event_id );
+	// One file per event and per set of details: an add-on can give each
+	// reader of one newsletter different details (Pro gives a group's values
+	// only to readers in one of the event's groups), and one batch mails many
+	// readers. The key hashes the text, which holds nothing that changes per
+	// call (DTSTAMP is the event's last edit), so one set of details in a
+	// batch writes one file.
+	$ics = npmp_event_ics_for_email( $event_id );
 	if ( '' === $ics ) {
 		return '';
 	}
+	$key = $event_id . ':' . md5( $ics );
+	if ( isset( $files[ $key ] ) ) {
+		return $files[ $key ];
+	}
+	$files[ $key ] = '';
 	$dir = trailingslashit( get_temp_dir() ) . 'npmp-ics-' . wp_generate_password( 16, false ) . '/';
 	if ( ! wp_mkdir_p( $dir ) ) {
 		return '';
@@ -194,7 +210,7 @@ function npmp_event_ics_file( $event_id ) {
 	if ( false === file_put_contents( $path, $ics ) ) {
 		return '';
 	}
-	$files[ $event_id ] = $path;
+	$files[ $key ] = $path;
 	if ( 1 === count( array_filter( $files ) ) ) {
 		add_action(
 			'shutdown',

@@ -57,6 +57,7 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-scripts.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-forms-accent.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-form-pages.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/activation-hooks.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-cron-guard.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-captcha.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-content-types.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-event-meeting.php';
