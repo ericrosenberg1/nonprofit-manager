@@ -33,7 +33,8 @@ mkdir( $tmp . '/home', 0700, true );
  * Runs a command with extra env, returns [exit code, output].
  */
 function run( $cmd, $env = array() ) {
-	$base = array( 'PATH' => getenv( 'PATH' ), 'HOME' => $GLOBALS['tmp'] . '/home' );
+	// A fixed "today" and commit date, so the 2026.12.x fixtures keep passing the month rule next year.
+	$base = array( 'PATH' => getenv( 'PATH' ), 'HOME' => $GLOBALS['tmp'] . '/home', 'NPM_TODAY' => '2026-12-15', 'GIT_COMMITTER_DATE' => '2026-12-15T12:00:00', 'GIT_AUTHOR_DATE' => '2026-12-15T12:00:00' );
 	$p    = proc_open( $cmd, array( 1 => array( 'pipe', 'w' ), 2 => array( 'pipe', 'w' ) ), $pipes, null, array_merge( $base, $env ) );
 	$out  = stream_get_contents( $pipes[1] ) . stream_get_contents( $pipes[2] );
 	return array( proc_close( $p ), $out );
@@ -107,6 +108,46 @@ file_put_contents( "$tmp/d/nonprofit-manager/nonprofit-manager.php", "<?php\n" )
 file_put_contents( "$tmp/d/nonprofit-manager/readme.txt", "\n" );
 list( $code, $out ) = run( "$tmp/d/nonprofit-manager/$lockstep", array( 'NPM_ALLOW_MISSING_REPOS' => '1' ) );
 check( 'empty free Version: line fails', array( 1, true ), array( $code, false !== strpos( $out, "can't read the Version: line" ) ) );
+
+echo "Version month: YYYY.MM is the month we set it, and N restarts at 1\n";
+// On 2026-12-02 we shipped 2026.11.32, and Eric corrected it: that release should have been 2026.12.1.
+$allow = array( 'NPM_ALLOW_MISSING_REPOS' => '1' );
+fake_free( "$tmp/m1/nonprofit-manager", '2026.11.33' );
+fake_pro( "$tmp/m1/nonprofit-manager-pro", '2026.11.33' );
+list( $code, $out ) = run( "$tmp/m1/nonprofit-manager/$lockstep", $allow + array( 'NPM_TODAY' => '2026-12-02' ) );
+check( 'an uncommitted November number in December fails', 1, $code );
+check( 'and names 2026.12.1', true, false !== strpos( $out, 'the first release of a month is 2026.12.1' ) );
+run( "cd $tmp/m1/nonprofit-manager && $git init -q && $git add -A && $git commit -qm bump", array( 'GIT_COMMITTER_DATE' => '2026-12-02T10:00:00', 'GIT_AUTHOR_DATE' => '2026-12-02T10:00:00' ) );
+list( $code, $out ) = run( "$tmp/m1/nonprofit-manager/$lockstep", $allow + array( 'NPM_TODAY' => '2026-11-30' ) );
+check( 'a committed bump reads its commit date, never today', array( 1, true ), array( $code, false !== strpos( $out, 'We set it on 2026-12-02' ) ) );
+
+fake_free( "$tmp/m2/nonprofit-manager", '2026.11.32' );
+fake_pro( "$tmp/m2/nonprofit-manager-pro", '2026.11.32' );
+list( $code, $out ) = run( "$tmp/m2/nonprofit-manager/$lockstep", $allow + array( 'NPM_TODAY' => '2026-12-02' ) );
+check( '2026.11.32 itself passes with a note (it shipped before the rule)', array( 0, true ), array( $code, false !== strpos( $out, 'version month: 2026.11.32 shipped before this rule' ) ) );
+
+fake_free( "$tmp/m3/nonprofit-manager", '2026.12.1' );
+fake_pro( "$tmp/m3/nonprofit-manager-pro", '2026.12.1' );
+run( "cd $tmp/m3/nonprofit-manager && $git init -q && $git add -A && $git commit -qm bump" );
+list( $code, $out ) = run( "$tmp/m3/nonprofit-manager/$lockstep", $allow + array( 'NPM_TODAY' => '2027-03-01' ) );
+check( '2026.12.1 set in December passes, and still passes in a later month', array( 0, true ), array( $code, false !== strpos( $out, 'ok    version month matches the month we set it (2026.12.1, set 2026-12-15)' ) ) );
+
+foreach ( array( 'nonprofit-manager.php', 'readme.txt' ) as $f ) {
+	file_put_contents( "$tmp/m3/nonprofit-manager/$f", str_replace( '2026.12.1', '2026.12.3', (string) file_get_contents( "$tmp/m3/nonprofit-manager/$f" ) ) );
+}
+file_put_contents( "$tmp/m3/nonprofit-manager-pro/nonprofit-manager-pro.php", str_replace( '2026.12.1', '2026.12.3', (string) file_get_contents( "$tmp/m3/nonprofit-manager-pro/nonprofit-manager-pro.php" ) ) );
+list( $code, $out ) = run( "$tmp/m3/nonprofit-manager/$lockstep", $allow );
+check( '2026.12.3 with no earlier December tag fails', array( 1, true ), array( $code, false !== strpos( $out, 'the first release of a month is 2026.12.1' ) ) );
+run( "cd $tmp/m3/nonprofit-manager && $git tag v2026.12.1" );
+list( $code, $out ) = run( "$tmp/m3/nonprofit-manager/$lockstep", $allow );
+check( 'and passes once v2026.12.1 exists', 0, $code );
+list( $code, $out ) = run( "$tmp/m3/nonprofit-manager/$lockstep", $allow + array( 'NPM_TODAY' => '2027-01-04' ) );
+check( 'the same uncommitted bump in January fails and names 2027.01.1', array( 1, true ), array( $code, false !== strpos( $out, 'the first release of a month is 2027.01.1' ) ) );
+
+fake_free( "$tmp/m4/nonprofit-manager", 'v12' );
+fake_pro( "$tmp/m4/nonprofit-manager-pro", 'v12' );
+list( $code, $out ) = run( "$tmp/m4/nonprofit-manager/$lockstep", $allow );
+check( 'a version that is not YYYY.MM.N fails', array( 1, true ), array( $code, false !== strpos( $out, 'version v12 is not YYYY.MM.N' ) ) );
 
 echo "Leak guard\n";
 list( $code, $out ) = run( "$root/.githooks/infra-leak-guard.sh --pre-push", array( 'INFRA_LEAK_GUARD' => "$tmp/none" ) );

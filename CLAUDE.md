@@ -727,7 +727,12 @@ stays in R2 as `nonprofit-manager-pro-<version>.zip` and the download link names
 never changes bytes the server already advertises. Commit and tag all three repos first, because the
 pre-push gate compares all three.
 
-1. **Bump.** Free: `Version:` in `nonprofit-manager.php`, `Stable tag:` and a changelog entry in
+1. **Bump.** The version is `YYYY.MM.N`: the month we ship in, and N restarts at 1 each month. Read
+   today's date before you pick it. We shipped 2026.11.32 on 2026-12-02, and Eric corrected it: that
+   release should have been 2026.12.1, so the next one is 2026.12.1 (or its month's .1).
+   `scripts/check-lockstep.sh` fails a version whose month differs from the month of the commit that
+   set it, and an N above 1 with no earlier tag that month (`tests/test-push-gate.php`).
+   Free: `Version:` in `nonprofit-manager.php`, `Stable tag:` and a changelog entry in
    `readme.txt` (one short bullet per change, no why, memory `feedback_wporg_changelog_brief`),
    starting from the Pending changelog lines above, then empty that list.
    Pro: `Version:` and `NPMP_PRO_VERSION` in `nonprofit-manager-pro.php`. Site: in

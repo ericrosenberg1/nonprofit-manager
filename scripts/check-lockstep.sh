@@ -70,6 +70,48 @@ where() {
   fi
 }
 
+# version_month <dir> <file> <version>
+# A version is YYYY.MM.N: the month we set it, and N restarts at 1 each month. On
+# 2026-12-02 we shipped 2026.11.32 and Eric corrected it: that release should have
+# been 2026.12.1. So a version whose month differs from the month of the commit that
+# set it fails, and so does an N above 1 with no earlier tag in that month. An
+# uncommitted bump counts as set today (NPM_TODAY=YYYY-MM-DD overrides today in tests).
+MONTH_RULE_EXEMPT="2026.11.32"
+version_month() {
+  local dir="$1" file="$2" ver="$3" y m n set_on set_y set_m want earlier t tn
+  if [ "$ver" = "$MONTH_RULE_EXEMPT" ]; then
+    note "version month: $ver shipped before this rule. The next release is 2026.12.1 or that month's .1"
+    return
+  fi
+  if ! [[ "$ver" =~ ^([0-9]{4})\.([0-9]{1,2})\.([0-9]+)(\.[0-9]+)?$ ]]; then
+    bad "version $ver is not YYYY.MM.N"
+    return
+  fi
+  y="${BASH_REMATCH[1]}" m="$((10#${BASH_REMATCH[2]}))" n="$((10#${BASH_REMATCH[3]}))"
+  set_on=$(git -C "$dir" log -1 --format=%cs -G"Version:[[:space:]]*${ver//./\\.}[[:space:]]*\$" -- "$file" 2>/dev/null)
+  if [ -z "$set_on" ] || ! git -C "$dir" diff --quiet HEAD -- "$file" 2>/dev/null; then
+    set_on="${NPM_TODAY:-$(date +%Y-%m-%d)}"
+  fi
+  set_y="${set_on:0:4}" set_m="$((10#${set_on:5:2}))"
+  want=$(printf '%04d.%02d' "$set_y" "$set_m")
+  if [ "$y" != "$set_y" ] || [ "$m" != "$set_m" ]; then
+    bad "version $ver names another month. We set it on $set_on, so it is $want.N, and the first release of a month is $want.1"
+    return
+  fi
+  if [ "$n" -gt 1 ] && git -C "$dir" rev-parse --git-dir >/dev/null 2>&1; then
+    earlier=""
+    for t in $(git -C "$dir" tag -l "v$y.$m.*" "v$y.$(printf '%02d' "$m").*" 2>/dev/null); do
+      tn="${t##*.}"
+      [[ "$tn" =~ ^[0-9]+$ ]] && [ "$((10#$tn))" -lt "$n" ] && earlier="$t"
+    done
+    if [ -z "$earlier" ]; then
+      bad "version $ver is the first release tagged in $want, and the first release of a month is $want.1"
+      return
+    fi
+  fi
+  ok "version month matches the month we set it ($ver, set $set_on)"
+}
+
 given_free="${FREE_DIR:-}" given_pro="${PRO_DIR:-}" given_site="${SITE_DIR:-}"
 FREE_DIR="$(locate nonprofit-manager.php "${FREE_DIR:-}" "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" "$HOME/Code/nonprofit-manager")"
 free_main="$([ -n "$FREE_DIR" ] && main_of "$FREE_DIR")"
@@ -93,6 +135,7 @@ if [ -n "$FREE_DIR" ]; then
     bad "can't read the Version: line in $FREE_DIR/nonprofit-manager.php"
   elif [ "$free_ver" = "$free_tag" ]; then
     ok "free plugin header and readme Stable tag agree ($free_ver)"
+    version_month "$FREE_DIR" nonprofit-manager.php "$free_ver"
   else
     bad "free header ($free_ver) != readme Stable tag ($free_tag)"
   fi
