@@ -185,8 +185,11 @@ function npmp_event_ics_file( $event_id ) {
 	static $files = array();
 	$event_id     = (int) $event_id;
 	// One file per event and per set of details: an add-on can give each
-	// reader of one newsletter different details (Pro's group values reach
-	// only the group's readers), and one batch mails many readers.
+	// reader of one newsletter different details (Pro gives a group's values
+	// only to readers in one of the event's groups), and one batch mails many
+	// readers. The key hashes the text, which holds nothing that changes per
+	// call (DTSTAMP is the event's last edit), so one set of details in a
+	// batch writes one file.
 	$ics = npmp_event_ics_for_email( $event_id );
 	if ( '' === $ics ) {
 		return '';

@@ -4,7 +4,8 @@
  * (npmp_event_ics_file() in includes/npmp-event-ics.php).
  *
  * One newsletter batch mails many readers in one request. Pro gives a
- * group's meeting link, ID, and passcode only to readers in that group, so
+ * group's meeting link, ID, and passcode only to readers in one of the
+ * event's groups, so
  * two readers of one event email can need different files. Until this fix we
  * wrote one file per event per request, and every later reader in the batch
  * got the first reader's file, a group's passcode included.
@@ -54,6 +55,22 @@ check( 'a reader with the group\'s values gets a different file', true, $with_co
 check( 'the next reader with no values gets the first file back, without the passcode', $member, $again );
 check( 'and that file never holds the passcode', false, strpos( (string) file_get_contents( $again ), 'secret77' ) );
 check( 'free says so to Pro', true, defined( 'NPMP_EVENT_ICS_PER_DETAILS' ) && NPMP_EVENT_ICS_PER_DETAILS );
+
+echo "A batch with one set of details writes one file\n";
+// The file key is a hash of the text, so the text must hold nothing that
+// changes per call: DTSTAMP comes from the event's last edit, and the UID
+// from the event ID and the site's host, never time() or a random value.
+$text_a = npmp_event_ics_for_email( 7 );
+sleep( 1 );
+$text_b = npmp_event_ics_for_email( 7 );
+check( 'the .ics text is the same a second later', $text_a, $text_b );
+check( 'its DTSTAMP is the event\'s last edit', true, false !== strpos( $text_a, 'DTSTAMP:20261201T100000Z' ) );
+$paths = array();
+for ( $i = 0; $i < 25; $i++ ) {
+	$paths[] = npmp_event_ics_file( 7 );
+}
+check( '25 readers with no group values get one path', array( $member ), array_values( array_unique( $paths ) ) );
+check( 'and the whole run made two temp folders, one per set of details', 2, count( glob( $GLOBALS['t_dir'] . 'npmp-ics-*', GLOB_ONLYDIR ) ) );
 
 foreach ( array( $member, $with_code ) as $f ) {
 	@unlink( $f );
