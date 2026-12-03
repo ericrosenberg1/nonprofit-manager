@@ -568,6 +568,13 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
 - **Footer `[preferences_url]`** (alias `[subscribe_url]`, Pete's name for it, same release). We fill both with
   `npmp_can_spam_get_preferences_url()`: the preferences page with the reader's signed link, where Pro lists the groups to
   tick. With no preferences page we drop any `<a>` whose href is the tag, and we never fall back to the unsubscribe page.
+- **Every footer keeps a way out** (since the release after 2026.11.32). Newsletter Settings saves any footer, an empty
+  one included, and Pro's switch turns off "Leave [group] emails" (option `npmp_pro_groups_leave_link`), so a footer with
+  no `[unsubscribe_url]`, and no `[preferences_url]` on a site with a preferences page, sent mail with no unsubscribe link.
+  `npmp_can_spam_footer_has_opt_out()` checks the saved footer, `npmp_can_spam_shortcode()` then adds an Unsubscribe link
+  with the reader's signed link before Pro's links, and the settings screen says so under the footer box. We fill
+  `[unsubscribe_url]` only in the footer, so the body never counts, and Pro's leave links never count. Unit
+  `tests/test-footer-opt-out.php`, rig `tests/rig/footer-opt-out.php`.
 - **We found no way in for us in Event Bridge for ActivityPub** (we read 2.0.0 on 2026-11-16). Its authors list the plugins
   they support in the `private const EVENT_PLUGIN_INTEGRATIONS` in `Event_Bridge_For_ActivityPub\Setup`, with no filter, so
   we can't add an `Integrations\Event_Plugin_Integration` subclass from outside. We could hand ActivityPub's own
@@ -710,7 +717,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- (none)
+- Added an Unsubscribe link to any email footer you saved without one.
 
 Pro (licence server changelog):
 - (none)

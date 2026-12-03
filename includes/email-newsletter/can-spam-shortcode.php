@@ -1,6 +1,30 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
+if ( ! function_exists( 'npmp_can_spam_footer_has_opt_out' ) ) {
+	/**
+	 * Whether a saved footer gives the reader a way out: [unsubscribe_url], or
+	 * [preferences_url] (alias [subscribe_url]) on a site with a preferences page.
+	 *
+	 * Settings let an owner save any footer, an empty one included, and Pro can
+	 * turn off its "Leave [group] emails" link, so without this check a
+	 * newsletter could go out with no unsubscribe link at all. When this says
+	 * no, npmp_can_spam_shortcode() adds an Unsubscribe link. The footer is the
+	 * only place we fill [unsubscribe_url], so the newsletter body never counts.
+	 *
+	 * @param string $footer_html    Footer after wp_kses_post(), tags not yet filled.
+	 * @param bool   $has_prefs_page True when the site has a preferences page.
+	 * @return bool
+	 */
+	function npmp_can_spam_footer_has_opt_out( $footer_html, $has_prefs_page ) {
+		$footer_html = (string) $footer_html;
+		if ( false !== strpos( $footer_html, '[unsubscribe_url]' ) ) {
+			return true;
+		}
+		return $has_prefs_page && ( false !== strpos( $footer_html, '[preferences_url]' ) || false !== strpos( $footer_html, '[subscribe_url]' ) );
+	}
+}
+
 if ( ! function_exists( 'npmp_can_spam_shortcode' ) ) {
 	/**
 	 * Render the CAN-SPAM footer content.
@@ -16,24 +40,30 @@ if ( ! function_exists( 'npmp_can_spam_shortcode' ) ) {
 		$footer        = get_option( 'npmp_newsletter_can_spam_footer' );
 
 		$prefs_url    = npmp_can_spam_get_preferences_url( $email );
+		$unsub_url    = npmp_can_spam_get_unsubscribe_url( $email );
 		$replacements = array(
 			'[organization]'    => esc_html( get_bloginfo( 'name' ) ),
 			'[address]'         => npmp_can_spam_get_address(),
-			'[unsubscribe_url]' => esc_url( npmp_can_spam_get_unsubscribe_url( $email ) ),
+			'[unsubscribe_url]' => esc_url( $unsub_url ),
 			'[preferences_url]' => esc_url( $prefs_url ),
 			'[subscribe_url]'   => esc_url( $prefs_url ),
 		);
 
-		$footer_html = wp_kses_post( $footer );
+		$footer_html = wp_kses_post( (string) $footer );
 		if ( '' === $prefs_url ) {
 			// No preferences page: drop the link rather than print one that goes nowhere.
 			$footer_html = (string) preg_replace( '#<a\b[^>]*href=(["\'])\[(?:preferences|subscribe)_url\]\1[^>]*>.*?</a>#is', '', $footer_html );
 		}
+		$has_opt_out = npmp_can_spam_footer_has_opt_out( $footer_html, '' !== $prefs_url );
 		$footer_html = str_replace(
 			array_keys( $replacements ),
 			array_values( $replacements ),
 			$footer_html
 		);
+		if ( ! $has_opt_out ) {
+			// The saved footer leaves every reader with no way out, so we add one.
+			$footer_html .= '<p class="npmp-footer-unsubscribe"><a href="' . esc_url( $unsub_url ) . '">' . esc_html__( 'Unsubscribe', 'nonprofit-manager' ) . '</a></p>';
+		}
 
 		/**
 		 * Filter extra links that sit right after the footer's unsubscribe
