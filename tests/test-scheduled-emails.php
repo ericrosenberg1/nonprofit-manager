@@ -427,12 +427,18 @@ check( 'drained newsletter: Sent', 'Sent to 2 members', npmp_scheduled_emails_st
 check( 'one reader reads as singular', 'Sent to 1 member', npmp_scheduled_emails_status_label( (object) array( 'status' => 'sent', 'recipient_count' => 1, 'newsletter_id' => 41 ) ) );
 check( 'no newsletter on the row: Sent', 'Sent to 0 members', npmp_scheduled_emails_status_label( (object) array( 'status' => 'sent', 'recipient_count' => 0, 'newsletter_id' => 0 ) ) );
 
-echo "The queue drain re-arms itself on init\n";
+echo "The email watch re-arms itself on init, and the drain follows the queue\n";
 // Activation and the Features toggle both miss it: npmp_enabled_features
 // doesn't exist on a new install, so the first write is an add_option() and
-// update_option_npmp_enabled_features never fires.
+// update_option_npmp_enabled_features never fires. Since the release after
+// 2026.11.31 init arms the 5-minute watch, the watch arms the drain whenever
+// the queue has a pending row, and queue_newsletter() arms it at once.
+// Behavior on the real code (the watch arming, queue_newsletter() arming the
+// drain, the drain's idle clear): tests/test-email-cron-writers.php, and
+// tests/test-email-cron-on-demand.php for the watch's decisions.
 $hooks_src = file_get_contents( dirname( __DIR__ ) . '/includes/activation-hooks.php' );
 check( 'npmp_schedule_newsletter_cron runs on init', 1, substr_count( $hooks_src, "add_action( 'init', 'npmp_schedule_newsletter_cron' );" ) );
+check( 'the watch runs npmp_email_cron_arm_if_needed', 1, substr_count( $hooks_src, "add_action( 'npmp_email_cron_watch', 'npmp_email_cron_arm_if_needed' );" ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

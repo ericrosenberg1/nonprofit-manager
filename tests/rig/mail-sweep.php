@@ -95,6 +95,9 @@ $ok( 'Gold newsletter queues the two subscribed members', 2 === (int) $queued );
 $ok( 'first lock is granted', npmp_mail_queue_lock( 'newsletter' ) );
 $ok( 'a second lock is refused while the first is held', ! npmp_mail_queue_lock( 'newsletter' ) );
 $sent = array();
+// Each run here stands for a later cron minute, so the last batch is a
+// minute old. process_queue() mails nothing within 55 seconds of it.
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 $ok( 'a run that finds the lock held sends nothing', 0 === count( $sent ) );
 
@@ -106,6 +109,7 @@ $count_renders = static function ( $c ) use ( &$renders ) {
 	return $c;
 };
 add_filter( 'the_content', $count_renders, 999 );
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 remove_filter( 'the_content', $count_renders, 999 );
 $ok( 'a stale lock is taken over and the batch sends', 2 === count( $sent ) );
@@ -128,6 +132,7 @@ update_post_meta( $gone, '_npmp_newsletter_levels', array( 'Gold' ) );
 NPMP_Newsletter_Manager::queue_newsletter( $gone );
 wp_delete_post( $gone, true );
 $sent = array();
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 $ok( 'rows for a deleted newsletter send nothing', 0 === count( $sent ) );
 $ok( 'and their queued rows are cleared', 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE newsletter_id = %d", $gone ) ) ); // phpcs:ignore
@@ -141,10 +146,12 @@ NPMP_Newsletter_Manager::queue_newsletter( $half );
 $prev_rate = get_option( 'npmp_newsletter_rate_limit', null );
 update_option( 'npmp_newsletter_rate_limit', 1 );
 $sent = array();
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 $ok( 'half run: one of the two went out', 1 === count( $sent ) );
 wp_delete_post( $half, true );
 $sent = array();
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 null === $prev_rate ? delete_option( 'npmp_newsletter_rate_limit' ) : update_option( 'npmp_newsletter_rate_limit', $prev_rate );
 $ok( 'after the delete: nothing sends', 0 === count( $sent ) );

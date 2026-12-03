@@ -1,7 +1,8 @@
 <?php
 /**
- * Real-WordPress check that queued email leaves the queue: the per-minute
- * drain is on the schedule however newsletters were turned on, a scheduled
+ * Real-WordPress check that queued email leaves the queue: the email watch
+ * is on the schedule however newsletters were turned on, queuing readers arms
+ * the per-minute drain, a scheduled
  * email reads "Sending" until the queue empties, the drain empties it, and
  * Site Health flags a queue that stops moving.
  *
@@ -109,22 +110,23 @@ wp_cache_flush();
 $admin = get_users( array( 'role' => 'administrator', 'number' => 1 ) );
 wp_set_current_user( $admin[0]->ID );
 
-echo "The drain is armed on every request, not only by a settings write\n";
+echo "The email watch is armed on every request, not only by a settings write\n";
 $ok( 'npmp_schedule_newsletter_cron runs on init', false !== has_action( 'init', 'npmp_schedule_newsletter_cron' ) );
 
 // The hole, as a new install hits it: no option row, so update_option() is an
 // add_option() and the update_option_ hook never fires.
-wp_clear_scheduled_hook( 'npmp_process_queued_newsletters' );
+npmp_clear_newsletter_cron();
 delete_option( 'npmp_enabled_features' );
 update_option( 'npmp_enabled_features', array( 'members' => true, 'newsletters' => true, 'donations' => true, 'calendar' => true, 'social' => false ) );
-$ok( 'turning newsletters on with no option row schedules nothing by itself', false === wp_next_scheduled( 'npmp_process_queued_newsletters' ) );
+$ok( 'turning newsletters on with no option row schedules nothing by itself', false === wp_next_scheduled( 'npmp_email_cron_watch' ) && false === wp_next_scheduled( 'npmp_process_queued_newsletters' ) );
 npmp_schedule_newsletter_cron();
-$ok( 'the init arming puts the drain back', false !== wp_next_scheduled( 'npmp_process_queued_newsletters' ) );
-$ok( 'and it runs every minute', 'every_minute' === wp_get_schedule( 'npmp_process_queued_newsletters' ) );
+$ok( 'the init arming puts the watch back', false !== wp_next_scheduled( 'npmp_email_cron_watch' ) );
+$ok( 'and it runs every 5 minutes', 'npmp_five_minutes' === wp_get_schedule( 'npmp_email_cron_watch' ) );
 npmp_schedule_newsletter_cron();
 $ok( 'a second call adds no duplicate', 1 === count( array_filter( (array) _get_cron_array(), function ( $hooks ) {
-	return isset( $hooks['npmp_process_queued_newsletters'] );
+	return isset( $hooks['npmp_email_cron_watch'] );
 } ) ) );
+$ok( 'with the queue empty the drain stays off', false === wp_next_scheduled( 'npmp_process_queued_newsletters' ) );
 
 echo "A scheduled email says Sending until the queue empties\n";
 update_option( 'npmp_scheduled_email_defaults', npmp_scheduled_email_sanitize_defaults( array( 'enabled' => 1, 'minutes_before' => 1440 ) ) );
@@ -150,13 +152,18 @@ do_action( 'npmp_scheduled_emails_sweep' );
 $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE target_type = 'event' AND target_id = %d", $event_id ) );
 $ok( 'the sweep marks the row sent and counts two readers', $row && 'sent' === $row->status && 2 === (int) $row->recipient_count );
 $ok( 'both readers are waiting in the queue', 2 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'pending'" ) );
+$ok( 'queuing them put the drain on the per-minute schedule', 'every_minute' === wp_get_schedule( 'npmp_process_queued_newsletters' ) );
 $ok( 'the screen says Sending, not Sent', $row && 'Sending to 2 members' === npmp_scheduled_emails_status_label( $row ) );
 $ok( 'the queue is not stalled yet', false === npmp_newsletter_queue_is_stalled( 2, 0, null ) );
 
 echo "The drain empties it\n";
+// Each drain here stands for a later cron minute, so the last batch is a
+// minute old. process_queue() mails nothing within 55 seconds of it.
+delete_option( 'npmp_newsletter_queue_last_batch' );
 do_action( 'npmp_process_queued_newsletters' );
 $ok( 'nothing is left pending', 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'pending'" ) );
 $ok( 'both rows went out', 2 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'sent'" ) );
+$ok( 'the emptied drain took itself off the schedule', false === wp_next_scheduled( 'npmp_process_queued_newsletters' ) );
 $ok( 'the newsletter reads sent', 'sent' === get_post_meta( (int) $row->newsletter_id, '_npmp_newsletter_status', true ) );
 $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", (int) $row->id ) );
 $ok( 'and now the screen says Sent', 'Sent to 2 members' === npmp_scheduled_emails_status_label( $row ) );
@@ -193,6 +200,7 @@ $queue_row = static function ( $email ) use ( $wpdb, $queue ) {
 	return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$queue} WHERE email = %s ORDER BY id DESC LIMIT 1", $email ) );
 };
 $drain = static function () {
+	delete_option( 'npmp_newsletter_queue_last_batch' );
 	wp_cache_delete( 'npmp_queue_lock_newsletter', 'options' );
 	do_action( 'npmp_process_queued_newsletters' );
 };
