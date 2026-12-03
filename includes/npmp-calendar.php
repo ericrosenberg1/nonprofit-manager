@@ -1213,6 +1213,7 @@ function npmp_calendar_date_bounds() {
 		// An event's end counts toward the last month only when it falls
 		// within a year of its start, so one event with an end date in the
 		// year 9999 can't stretch the calendar (and its Next links) that far.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient just below.
 		$row = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT MIN(s.meta_value) AS first_start, MAX(s.meta_value) AS last_start,
@@ -1306,7 +1307,7 @@ add_action( 'before_delete_post', 'npmp_calendar_flush_bounds' );
  * @return array{view:?string,date:?string,month:?string,groups:bool}
  */
 function npmp_calendar_request_params() {
-	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only display parameters, validated by the caller.
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only display parameters, validated by the caller.
 	$get = static function ( $key ) {
 		if ( ! isset( $_GET[ $key ] ) ) {
 			return null;
