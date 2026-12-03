@@ -28,8 +28,9 @@
  *
  * Needs a throwaway WordPress with this plugin (Newsletters and Contacts on),
  * MailPoet (5.45.2 verified) and Newsletter (9.5.7 verified) active, `wp`
- * on PATH, and tests/rig/smtp-sink.py listening on 127.0.0.1:2641 writing
- * the file named by NPMP_RIG_SINK (a JSON line per message).
+ * on PATH, and tests/rig/smtp-sink.py listening on 127.0.0.1:2641 (or the
+ * port in NPMP_RIG_SINK_PORT) writing the file named by NPMP_RIG_SINK (a JSON
+ * line per message).
  *   NPMP_RIG_SINK=/path/sink.jsonl wp eval-file tests/rig/past-newsletters.php
  * Run it with Pro off, then with Pro on (lists become matching groups):
  *   wp plugin activate nonprofit-manager-pro
@@ -53,6 +54,7 @@ wp_set_current_user( (int) $admins[0]->ID );
 
 $pro    = function_exists( 'npmp_pro_ensure_group' );
 $sink   = (string) getenv( 'NPMP_RIG_SINK' );
+$sink_port = (int) getenv( 'NPMP_RIG_SINK_PORT' ) ?: 2641;
 $domain = 'rig-pn.example.org';
 $emails = array( 'pat@' . $domain, 'sam@' . $domain, 'tia@' . $domain, 'uma@' . $domain );
 echo 'Past newsletters rig, Pro ' . ( $pro ? 'on' : 'off' ) . "\n";
@@ -70,10 +72,10 @@ if ( '' === $sink || ! is_file( $sink ) ) {
 $wp_mails = 0;
 add_action(
 	'phpmailer_init',
-	static function ( $m ) {
+	static function ( $m ) use ( $sink_port ) {
 		$m->isSMTP();
 		$m->Host     = '127.0.0.1';
-		$m->Port     = 2641;
+		$m->Port     = $sink_port;
 		$m->SMTPAuth = false;
 		$m->SMTPAutoTLS = false;
 	}
@@ -265,7 +267,7 @@ update_option(
 	),
 	false
 );
-$settings->set( 'mta', array( 'method' => 'SMTP', 'host' => '127.0.0.1', 'port' => 2641, 'authentication' => '0', 'encryption' => '', 'login' => '', 'password' => '', 'frequency' => array( 'emails' => 100, 'interval' => 1 ) ) );
+$settings->set( 'mta', array( 'method' => 'SMTP', 'host' => '127.0.0.1', 'port' => $sink_port, 'authentication' => '0', 'encryption' => '', 'login' => '', 'password' => '', 'frequency' => array( 'emails' => 100, 'interval' => 1 ) ) );
 $settings->set( 'mta_group', 'smtp' );
 $settings->set( 'sender', array( 'name' => 'Rig Club', 'address' => 'club@' . $domain ) );
 $settings->set( 'signup_confirmation.enabled', '0' );
@@ -693,6 +695,8 @@ $wpdb->delete( $wpdb->prefix . 'npmp_scheduled_emails', array( 'id' => (int) $ro
 // A queue row someone added by hand.
 $wpdb->insert( $qt, array( 'newsletter_id' => $pa->ID, 'user_id' => 0, 'email' => $emails[0], 'status' => 'pending', 'queued_at' => current_time( 'mysql' ) ) );
 $qid = (int) $wpdb->insert_id;
+// process_queue() mails nothing within 55 seconds of the last batch.
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 // Since the drain clears rows for a newsletter it won't render (deleted or
 // imported), the row is gone rather than marked failed.

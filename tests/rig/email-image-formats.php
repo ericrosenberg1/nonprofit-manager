@@ -20,7 +20,18 @@ $_SERVER['REQUEST_URI']     = '/';
 $_SERVER['SERVER_PROTOCOL'] = 'HTTP/1.1';
 $GLOBALS['rig_errors'] = array();
 set_error_handler( function ( $no, $str, $errfile, $line ) {
-	if ( false !== strpos( $errfile, 'nonprofit-manager' ) || false !== strpos( $errfile, 'npm-' ) ) {
+	// Our plugins only. PHP names a symlinked plugin by its real path. The old
+	// 'npm-' match caught every file on a rig under ~/Code/npm-wt, Creative
+	// Commons' included, so we match the real plugin folders once WordPress names them.
+	static $roots = null;
+	if ( null === $roots && defined( 'WP_PLUGIN_DIR' ) ) {
+		$roots = array_values( array_filter( array( realpath( WP_PLUGIN_DIR . '/nonprofit-manager' ), realpath( WP_PLUGIN_DIR . '/nonprofit-manager-pro' ) ) ) );
+	}
+	$ours = false;
+	foreach ( (array) $roots as $root ) {
+		$ours = $ours || 0 === strpos( $errfile, $root . '/' );
+	}
+	if ( $ours || ( ! $roots && false !== strpos( $errfile, 'nonprofit-manager' ) ) ) {
 		$GLOBALS['rig_errors'][] = "$str @ " . basename( $errfile ) . ":$line";
 	}
 	return false;

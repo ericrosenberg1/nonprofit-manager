@@ -101,6 +101,9 @@ $rig_send = function ( $event_ids ) use ( $wpdb, $rig_queue, $rig_table ) {
 	npmp_scheduled_emails_sweep();
 	// phpcs:ignore WordPress.DB -- Throwaway rig.
 	for ( $i = 0; $i < 50 && (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$rig_queue} WHERE status = 'pending'" ) > 0; $i++ ) {
+		// Each drain stands for a later cron minute: process_queue() mails
+		// nothing within 55 seconds of the last batch.
+		delete_option( 'npmp_newsletter_queue_last_batch' );
 		NPMP_Newsletter_Manager::process_queue();
 	}
 	remove_filter( 'npmp_scheduled_emails_now', $now );

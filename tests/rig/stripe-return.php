@@ -77,7 +77,7 @@ function rig_session_json( $id, $email, $amount_minor = 2500, $currency = 'usd' 
 			'customer_details' => array( 'email' => $email, 'name' => 'Rig Donor', 'address' => null, 'phone' => null, 'tax_exempt' => 'none', 'tax_ids' => array() ),
 			'customer_email'   => $email,
 			'livemode'         => false,
-			'metadata'         => array( 'gateway' => 'stripe', 'frequency' => 'one_time' ),
+			'metadata'         => array( 'gateway' => 'stripe', 'frequency' => 'one_time', 'npmp_site' => npmp_stripe_site_tag() ),
 			'mode'             => 'payment',
 			'payment_intent'   => 'pi_rig',
 			'payment_status'   => 'paid',
