@@ -66,6 +66,11 @@ if ( ! function_exists( 'npmp_pro_notice_should_show' ) ) {
 		if ( function_exists( 'npmp_review_nudge_should_show' ) && npmp_review_nudge_should_show() ) {
 			return false;
 		}
+		// A new owner gets the Get started list first (npmp-getting-started.php).
+		// The notice waits until every step is done or the list is hidden.
+		if ( function_exists( 'npmp_getting_started_should_show' ) && npmp_getting_started_should_show() ) {
+			return false;
+		}
 		return true;
 	}
 }

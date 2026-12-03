@@ -320,6 +320,9 @@ add_action(
 			// admin.php?page=npmp_setup_wizard.
 			if ( isset( $_POST['npmp_setup_skip'] ) ) {
 				update_option( 'npmp_setup_completed', true );
+				if ( function_exists( 'npmp_getting_started_turn_on' ) ) {
+					npmp_getting_started_turn_on();
+				}
 				delete_option( NPMP_SETUP_REDIRECT_FLAG );
 				wp_safe_redirect( admin_url( 'admin.php?page=npmp_main' ) );
 				exit;
@@ -348,6 +351,15 @@ add_action(
 				update_option( 'npmp_enabled_features', $enabled );
 				update_option( 'npmp_setup_completed', true );
 				delete_option( NPMP_SETUP_REDIRECT_FLAG );
+
+				// The Get started list, and a page for each part ticked when
+				// the owner left "Make the pages for me" on (npmp-getting-started.php).
+				if ( function_exists( 'npmp_getting_started_turn_on' ) ) {
+					npmp_getting_started_turn_on();
+					if ( ! empty( $_POST['npmp_setup_make_pages'] ) ) {
+						npmp_getting_started_make_pages( $enabled );
+					}
+				}
 
 				// The newsletter opt-in below is unchecked by default and only
 				// acts on a checkbox the site owner ticked themselves
@@ -540,9 +552,9 @@ function npmp_render_setup_wizard() {
 			<p class="subtitle">
 				<?php
 				if ( 'pro' === $version ) {
-					esc_html_e( 'Thanks for upgrading to Pro. You can set up your site in two steps.', 'nonprofit-manager' );
+					esc_html_e( 'Thanks for upgrading to Pro. You can set up your site in three steps.', 'nonprofit-manager' );
 				} else {
-					esc_html_e( 'You can set up your site in two steps. Both stay easy to change later.', 'nonprofit-manager' );
+					esc_html_e( 'You can set up your site in three steps. Each stays easy to change later.', 'nonprofit-manager' );
 				}
 				?>
 			</p>
@@ -643,6 +655,18 @@ function npmp_render_setup_wizard() {
 					</div>
 				</div>
 
+				</fieldset>
+
+				<fieldset class="npmp-wizard-step">
+				<legend><h2><?php esc_html_e( 'Step 3: Pages for your visitors', 'nonprofit-manager' ); ?></h2></legend>
+				<p class="npmp-setup-pages">
+					<label>
+						<input type="checkbox" name="npmp_setup_make_pages" value="1" checked>
+						<?php esc_html_e( 'Make the pages for me', 'nonprofit-manager' ); ?>
+					</label>
+					<br>
+					<span class="description"><?php esc_html_e( 'Nonprofit Manager adds a Donate page, an Events Calendar page, and a Join page with your signup form, one for each part you ticked, and skips any you already have. Nonprofit Manager keeps the Donate page as a draft until you turn on a payment method.', 'nonprofit-manager' ); ?></span>
+				</p>
 				</fieldset>
 
 				<?php if ( 'free' === $version ) : ?>

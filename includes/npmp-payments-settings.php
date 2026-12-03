@@ -199,7 +199,7 @@ function npmp_render_donations_dashboard() {
 		echo '<p class="description npmp-field-gap">';
 		printf(
 			/* translators: %s: URL to upgrade page */
-			wp_kses_post( __( 'Weekly, monthly, quarterly, and annual giving through Stripe or the PayPal API comes with <a href="%s" target="_blank" rel="noopener">Nonprofit Manager Pro</a>.', 'nonprofit-manager' ) ),
+			wp_kses_post( __( 'Weekly, monthly, quarterly, and annual giving through Stripe comes with <a href="%s" target="_blank" rel="noopener">Nonprofit Manager Pro</a>.', 'nonprofit-manager' ) ),
 			esc_url( npmp_get_upgrade_url( 'recurring_donations' ) )
 		);
 		echo '</p>';
@@ -1133,6 +1133,20 @@ function npmp_payment_setup_gaps( $enabled, $is_pro ) {
 	return $gaps;
 }
 
+/**
+ * A line only a site administrator sees on a donation form with no payment
+ * method, with a link to Payment Settings. A new owner previewing the Donate
+ * page saw only the visitors' "not set up yet" line and no way forward.
+ *
+ * @return string HTML, empty for everyone else.
+ */
+function npmp_donation_form_admin_setup_link() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return '';
+	}
+	return '<p class="npmp-donation-form__admin-note"><a href="' . esc_url( admin_url( 'admin.php?page=npmp_payment_settings' ) ) . '">' . esc_html__( 'Turn on a payment method in Payment Settings', 'nonprofit-manager' ) . '</a> ' . esc_html__( '(Only site administrators see this link.)', 'nonprofit-manager' ) . '</p>';
+}
+
 /* ==============================================================
  * Donation Form Shortcode
  * ============================================================= */
@@ -1177,7 +1191,7 @@ function npmp_render_donation_form() {
 
 	// If no gateways are enabled, show message
 	if ( empty( $enabled_gateways ) ) {
-		return $status_banner . '<div class="npmp-donation-form npmp-donation-form--inactive"><p>' . esc_html( sprintf( /* translators: %s: lowercase plural word for donations, such as donations or contributions. */ __( 'Online %s are not set up yet. Please contact the site administrator.', 'nonprofit-manager' ), npmp_label( 'donations_lc' ) ) ) . '</p></div>';
+		return $status_banner . '<div class="npmp-donation-form npmp-donation-form--inactive"><p>' . esc_html( sprintf( /* translators: %s: lowercase plural word for donations, such as donations or contributions. */ __( 'Online %s are not set up yet. Please contact the site administrator.', 'nonprofit-manager' ), npmp_label( 'donations_lc' ) ) ) . '</p>' . npmp_donation_form_admin_setup_link() . '</div>';
 	}
 
 	// If only one gateway is enabled, render it directly
