@@ -730,7 +730,18 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- (none)
+- Improved form text contrast on dark themes.
+- Strengthened input and card edges for visibility.
+- Added visible keyboard focus rings across forms and calendar.
+- Styled the default contact form like signup.
+- Matched the donate button to your form color.
+- Improved Venmo button label contrast.
+- Improved calendar weekday and phone text legibility.
+- Added dark mode to post, event, and digest emails.
+- Restyled email footer links in brand teal.
+- Fixed unreadable Pro badge on light admin menus.
+- Rounded corners to 8px on tour, banners, and buttons.
+- Improved muted text contrast in admin screens.
 
 Pro (licence server changelog):
 - (none)
