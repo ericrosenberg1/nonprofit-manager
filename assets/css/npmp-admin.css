@@ -82,6 +82,15 @@ h1 .npmp-pro-badge {
 	color: #8a2424;
 }
 
+/* One keyboard ring for the controls this plugin draws. WordPress's own
+   buttons keep the ring their admin color scheme gives them. */
+.npmp-icon-button:focus-visible,
+.npmp-settings-card a:focus-visible,
+.npmp-pro-badge:focus-visible {
+	outline: 2px solid #0f766e;
+	outline-offset: 2px;
+}
+
 /* ---- Overview (includes/npmp-admin-settings.php) ------------------- */
 
 .npmp-main-container {

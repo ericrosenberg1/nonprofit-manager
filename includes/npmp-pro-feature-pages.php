@@ -181,8 +181,7 @@ add_action(
 			#adminmenu .wp-submenu .current a[href="admin.php?page=npmp_segments"],
 			#adminmenu .wp-submenu .current a[href="admin.php?page=npmp_groups"] { opacity: 1; }
 			.npmp-pro-badge { display:inline-block; font-size:10px; line-height:1; font-weight:600; letter-spacing:.02em; text-transform:uppercase; padding:3px 5px; border-radius:3px; background:#0f766e; color:#fff; vertical-align:middle; }
-			#adminmenu .npmp-pro-badge { background:rgba(240,246,252,.22); color:#f0f6fc; }
-			#adminmenu .wp-has-current-submenu .npmp-pro-badge { background:rgba(255,255,255,.25); }
+			#adminmenu .npmp-pro-badge, #adminmenu .wp-has-current-submenu .npmp-pro-badge { background:#0f766e; color:#fff; }
 			/* Greyed Pro controls: disabled markup plus one badge link. */
 			.npmp-pro-locked { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; max-width:100%; }
 			.npmp-pro-locked select:disabled, .npmp-pro-locked input:disabled, .npmp-pro-locked button:disabled { opacity:.6; cursor:not-allowed; }

@@ -161,7 +161,7 @@ add_action(
 			</p>
 			<p style="margin:.75em 0;">
 				<a href="<?php echo esc_url( $pricing ); ?>" class="button button-primary" target="_blank" rel="noopener"><?php echo esc_html( $lines['cta'] ); ?></a>
-				<a href="<?php echo esc_url( $dismiss_link ); ?>" class="button-link" style="margin-left:8px;color:#64748b;"><?php esc_html_e( 'Dismiss', 'nonprofit-manager' ); ?></a>
+				<a href="<?php echo esc_url( $dismiss_link ); ?>" class="button-link" style="margin-left:8px;color:#6b7280;"><?php esc_html_e( 'Dismiss', 'nonprofit-manager' ); ?></a>
 			</p>
 		</div>
 		<?php
