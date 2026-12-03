@@ -35,7 +35,7 @@ MemPalace (wing `handoffs`). Growth work runs from `~/Code/nonprofit-manager-gro
 One look on every Nonprofit Manager surface (site, plugin admin, front-end forms, tour, mailer pages,
 emails). The source of truth is the site's Perdita tokens,
 `nonprofit-manager-site/wordpress/child-theme/perdita.json`: primary #10B981, accent #34D399,
-secondary #0f766e, link hover #059669, heading #111827, text #1f2937, Playfair Display headings,
+secondary #0f766e, link hover #115e59 (#059669 until 2026-12-03, 3.77:1 on white), heading #111827, text #1f2937, Playfair Display headings,
 Inter body, radius 8. White text on #10B981 fails WCAG AA (2.5:1), so filled buttons, links and focus
 rings in the plugin use #0f766e (5.5:1), hover #115e59, tint #ecfdf5, tint border #a7f3d0, and
 #10B981 stays decorative (notice borders, glows). Leave WordPress's own `.button-primary` on the
@@ -46,6 +46,19 @@ admin color scheme. Front-end forms read `--npmp-accent`, `--npmp-accent-dark` a
 `npmp_maybe_pin_legacy_calendar_accent()` saves the old blue once on sites that upgraded from
 before 2026.10.11 so their public calendars don't change. Change a color here and on the site,
 Pro and `~/Code/nonprofit-mailer/edge/src/index.js` in the same pass.
+
+Since 2026.12.3 (brand pass, `~/Code/drafts/brand-pass-2026-12/04-npm.md`): every ground the plugin paints
+sets its own text color, so a dark theme never puts light text on our white cards. Input edges are
+#6b7280 (4.83:1 on white). Muted text on the theme's own ground uses
+`color-mix(in srgb, currentColor 75%, transparent)` after a #6b7280 fallback, since #6b7280 reads 3.84:1 on a
+#131313 theme. The calendar title follows the theme text color, and toolbar edges and weekday text sit on
+`--npmp-cal-control-edge` and `--npmp-cal-weekday`. `tests/test-brand-front-end.php`, `test-brand-admin.php`,
+and `test-brand-rig.php` pin these. **Emails a site owner writes stay byte for byte what 2026.12.2 sent**
+(post, event, and digest notifications, newsletters): `tests/test-brand-email.php` compares them with
+fixtures, and Pro's `tests/test-automation-email-unchanged.php` does the same for automations. A wrapper,
+dark block, or footer restyle around owner HTML waits on Eric (handoff decision 194d), and it needs four
+things: byte-identical owner output with a test, the owner's accent never forced to emerald, a setting or
+filter to turn it off named in the changelog, and owner HTML that keeps its colors in dark mode.
 
 ## Commands
 
@@ -787,7 +800,9 @@ pre-push gate compares all three.
    `svn cp https://plugins.svn.wordpress.org/nonprofit-manager/trunk https://plugins.svn.wordpress.org/nonprofit-manager/tags/<version>`
    (`^/trunk` fails). Read tags from the server (`svn ls .../tags/`), never the working copy.
 5. **Pro and the licence server, right away.** In Pro,
-   `nohup scripts/pro-leg.sh <version> <sha256> </dev/null >/dev/null 2>&1 &`. It runs
+   `nohup scripts/pro-leg.sh <version> <sha256> </dev/null >/dev/null 2>&1 &`. From a Pro worktree, set
+   `NPMP_SITE_DIR=~/Code/nonprofit-manager/nonprofit-manager-site` first, since the default path resolves next to
+   the Pro folder and fails. It runs
    `./release.sh v<version>` (refuses until free `<version>` is in SVN, uploads the versioned zip,
    reads it back), deploys the licence server from the site's `v<version>` tag, waits for the version
    API to answer `<version>`, refreshes the legacy `-latest.zip`, and runs `./release.sh --verify`.
