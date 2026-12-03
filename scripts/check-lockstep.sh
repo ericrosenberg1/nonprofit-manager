@@ -19,6 +19,10 @@
 
 set -uo pipefail
 
+# git exports GIT_DIR (and friends) to a pre-push hook, and with GIT_DIR set every
+# `git -C <other repo>` below would read the pushing repo instead.
+unset $(git rev-parse --local-env-vars 2>/dev/null)
+
 fail=0
 note() { printf '  %s\n' "$*"; }
 ok()   { printf '  ok    %s\n' "$*"; }

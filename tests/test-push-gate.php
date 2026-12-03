@@ -89,6 +89,17 @@ list( $code, $out ) = run( "$tmp/c/wt/x/$lockstep", array( 'NPM_ALLOW_MISSING_RE
 check( 'Pro found through git common dir', true, 1 === preg_match( '#using Pro   \S*c/main/nonprofit-manager-pro#', $out ) );
 check( 'and the worktree passes', 0, $code );
 
+echo "Lockstep: a hook's GIT_DIR never answers for the other repos\n";
+// git exports GIT_DIR to a pre-push hook. Until 2026-12-02 every `git -C <repo>` in the
+// script then read the pushing repo, so the "using" lines named its branch for all three.
+run( "cd $tmp/c/main/nonprofit-manager-pro && $git init -q -b probranch && $git add -A && $git commit -qm init" );
+mkdir( "$tmp/c/other" );
+run( "cd $tmp/c/other && $git init -q -b otherbranch && $git commit -q --allow-empty -m init" );
+list( $code, $out ) = run( "cd $tmp/c/wt/x && $lockstep", array( 'NPM_ALLOW_MISSING_REPOS' => '1', 'GIT_DIR' => "$tmp/c/other/.git" ) );
+check( 'Pro still found through the worktree common dir', 0, $code );
+check( "Pro's line names Pro's own branch", true, 1 === preg_match( '#using Pro   \S*c/main/nonprofit-manager-pro \(probranch #', $out ) );
+check( "no line names the hook repo's branch", false, false !== strpos( $out, 'otherbranch' ) );
+
 echo "Lockstep: an unreadable version fails\n";
 fake_free( "$tmp/d/nonprofit-manager", '2026.12.1' );
 fake_pro( "$tmp/d/nonprofit-manager-pro", '2026.12.1' );
