@@ -553,5 +553,13 @@ $GLOBALS['wpdb']->stuck_snapshot = array( array( 'id' => 6, 'newsletter_id' => 9
 npmp_scheduled_emails_recover_stuck( $GLOBALS['t_now'] );
 check( 'and the next recovery takes it', array( 1, 'sent' ), array( $GLOBALS['t_queued_calls'], $GLOBALS['wpdb']->sched[6]['status'] ) );
 
+// A stamp ahead of the clock (server time moved back) never holds the queue past one spacing.
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() + 86400;
+$rig_read = npmp_newsletter_queue_last_batch();
+check( 'a future stamp reads as now', true, $rig_read <= time() && $rig_read >= time() - 2 );
+check( 'so the next batch is at most a minute out', true, npmp_newsletter_queue_earliest_batch() <= time() + 60 );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 3600;
+check( 'a past stamp reads as stored', time() - 3600, npmp_newsletter_queue_last_batch() );
+
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

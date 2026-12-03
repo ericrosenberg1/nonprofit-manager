@@ -1126,6 +1126,9 @@ function npmp_newsletter_queue_drain_now( $was_armed ) {
  * request first read it, and a stale copy let two batches go out in the same
  * second (review of PR 113).
  *
+ * A stamp ahead of the clock (the server's time moved back) counts as now,
+ * so the queue waits one spacing and never until that future time.
+ *
  * @return int Unix time, 0 when no batch has run.
  */
 function npmp_newsletter_queue_last_batch() {
@@ -1136,7 +1139,7 @@ function npmp_newsletter_queue_last_batch() {
 		unset( $missing[ $name ] );
 		wp_cache_set( 'notoptions', $missing, 'options' );
 	}
-	return (int) get_option( $name, 0 );
+	return min( (int) get_option( $name, 0 ), time() );
 }
 
 /**
