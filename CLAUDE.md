@@ -730,9 +730,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- Added an Unsubscribe link to any email footer you saved without one.
-- Added a Get started list to the Overview, and setup now makes a Donate, Events Calendar, and Join page for you.
-- The Donate page shows site admins a link to Payment Settings until you turn on a payment method.
+- (none)
 
 Pro (licence server changelog):
 - (none)
