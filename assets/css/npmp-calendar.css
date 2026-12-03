@@ -71,6 +71,13 @@
 	background: #f0f3f6;
 }
 
+.npmp-calendar-views a:focus-visible,
+.npmp-calendar-nav a:focus-visible,
+.npmp-calendar-events a:focus-visible {
+	outline: 2px solid var(--npmp-cal-accent, #0f766e);
+	outline-offset: 2px;
+}
+
 .npmp-calendar-views a[aria-current="true"] {
 	background: var(--npmp-cal-accent);
 	color: #fff;
@@ -163,7 +170,7 @@
 }
 
 .npmp-print-button:focus {
-	outline: 3px solid #0f766e;
+	outline: 3px solid var(--npmp-cal-accent, #0f766e);
 	outline-offset: 2px;
 }
 
@@ -192,7 +199,7 @@
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
-	color: var(--npmp-cal-muted);
+	color: #1f2937;
 	text-align: center;
 	border-bottom: 1px solid var(--npmp-cal-border);
 }
@@ -321,6 +328,17 @@
 	border-radius: var(--npmp-cal-radius);
 	background: #fff;
 	min-width: 0;
+}
+
+/* Text on the card we paint white. A block color or background the site
+   owner picks goes back to the inherited one. */
+:where(.npmp-event) {
+	color: #1f2937;
+}
+
+.wp-block-nonprofit-manager-events.has-text-color .npmp-event,
+.wp-block-nonprofit-manager-events.has-background .npmp-event {
+	color: inherit;
 }
 
 .wp-block-nonprofit-manager-events.has-background .npmp-event {
@@ -673,7 +691,7 @@
 	}
 
 	.npmp-calendar-table th {
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		padding: 0.4rem 0.1rem;
 		letter-spacing: 0;
 		overflow: hidden;
@@ -701,7 +719,7 @@
 	 * letter. */
 	.npmp-calendar-events a {
 		padding: 0.15rem 0.2rem;
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		line-height: 1.2;
 		white-space: normal;
 		text-overflow: clip;
