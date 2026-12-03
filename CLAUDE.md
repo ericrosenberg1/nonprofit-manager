@@ -737,8 +737,6 @@ Free (`readme.txt`):
 - Matched the donate button to your form color.
 - Improved Venmo button label contrast.
 - Improved calendar weekday and phone text legibility.
-- Added dark mode to post, event, and digest emails.
-- Restyled email footer links in brand teal.
 - Fixed unreadable Pro badge on light admin menus.
 - Rounded corners to 8px on tour, banners, and buttons.
 - Improved muted text contrast in admin screens.

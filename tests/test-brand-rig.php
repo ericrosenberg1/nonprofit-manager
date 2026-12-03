@@ -62,7 +62,7 @@ check( 'gateway colors kept', true, brand_has( $pay, '#0070BA' ) && brand_has( $
 echo "R6 muted text on the theme ground:\n";
 check( 'preferences helper follows the theme', true, brand_has( $prefs, '<p style="' . $mix . '">' ) );
 check( 'form powered-by line follows the theme', true, brand_has( $pb, 'font-size:12px;' . $mix . 'text-align:center;' ) );
-check( 'email powered-by line keeps #6b7280 (we paint the ground)', true, brand_has( $pb, 'line-height:1.5;color:#6b7280;text-align:center;' ) );
+check( 'email powered-by line stays as released (the owner brands the email)', true, brand_has( $pb, 'line-height:1.5;color:#8a8a8a;text-align:center;' ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );
