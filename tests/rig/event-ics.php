@@ -165,7 +165,14 @@ $ok( 'an email-only event\'s email file has the link, ID, and passcode', false !
 $ok( 'the file says METHOD:PUBLISH and matches the feed UID', false !== strpos( $ics, "METHOD:PUBLISH\r\n" ) && false !== strpos( $ics, 'UID:' . $private . '@' ) );
 if ( $grouped ) {
 	$gics = str_replace( "\r\n ", '', npmp_event_ics_for_email( $grouped ) );
-	$ok( 'a group event\'s email file has the group\'s link', false !== strpos( $gics, 'URL:https://zoom.example/j/3333333?pwd=group' ) && false !== strpos( $gics, "LOCATION:Room 3\\, https://zoom.example/j/3333333?pwd=group\r\n" ) );
+	if ( function_exists( 'npmp_pro_group_meeting_for_reader' ) ) {
+		// Pro since the release after 2026.11.31 gives a group's values only to a
+		// reader in the group, as each message leaves (Pro's rig
+		// tests/rig/group-meeting-exposure.php). Outside a send, the file has none.
+		$ok( 'outside a send, a group event\'s email file has no group link', false === strpos( $gics, '3333333' ) && false !== strpos( $gics, 'LOCATION:Room 3' ) );
+	} else {
+		$ok( 'a group event\'s email file has the group\'s link', false !== strpos( $gics, 'URL:https://zoom.example/j/3333333?pwd=group' ) && false !== strpos( $gics, "LOCATION:Room 3\\, https://zoom.example/j/3333333?pwd=group\r\n" ) );
+	}
 }
 $ok( 'the email file gives an event with no end one hour', $times_ok( $vevent( npmp_event_ics_for_email( $no_end ), $no_end ) ) );
 $ok( 'the email file gives an all-day event DATE values', false !== strpos( $vevent( npmp_event_ics_for_email( $all_day ), $all_day ), "DTSTART;VALUE=DATE:{$day_ymd}\r\nDTEND;VALUE=DATE:{$after_last}\r\n" ) );

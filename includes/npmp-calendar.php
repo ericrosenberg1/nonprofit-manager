@@ -785,20 +785,14 @@ function npmp_calendar_shortcode( $atts ) {
 	// Resolve the anchor date (strictly validated, npmp_date preferred, npmp_month legacy).
 	$anchor = new DateTimeImmutable( 'today', $timezone );
 	if ( isset( $_GET['npmp_date'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only date navigation, validated below.
-		$raw = sanitize_text_field( wp_unslash( $_GET['npmp_date'] ) );
-		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
-			$maybe = DateTimeImmutable::createFromFormat( 'Y-m-d', $raw, $timezone );
-			if ( $maybe instanceof DateTimeImmutable ) {
-				$anchor = $maybe;
-			}
+		$maybe = npmp_calendar_parse_date( sanitize_text_field( wp_unslash( $_GET['npmp_date'] ) ), $timezone );
+		if ( $maybe instanceof DateTimeImmutable ) {
+			$anchor = $maybe;
 		}
 	} elseif ( isset( $_GET['npmp_month'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Legacy read-only nav param, validated below.
-		$raw = sanitize_text_field( wp_unslash( $_GET['npmp_month'] ) );
-		if ( preg_match( '/^\d{4}-\d{2}$/', $raw ) ) {
-			$maybe = DateTimeImmutable::createFromFormat( 'Y-m-d', $raw . '-01', $timezone );
-			if ( $maybe instanceof DateTimeImmutable ) {
-				$anchor = $maybe;
-			}
+		$maybe = npmp_calendar_parse_date( sanitize_text_field( wp_unslash( $_GET['npmp_month'] ) ) . '-01', $timezone );
+		if ( $maybe instanceof DateTimeImmutable ) {
+			$anchor = $maybe;
 		}
 	} elseif ( '' !== $atts['month'] && '' !== $atts['year'] ) {
 		$mm = absint( $atts['month'] );
@@ -993,9 +987,12 @@ function npmp_calendar_query_events_by_day( $start, $end, $category, $timezone, 
 					'compare' => '<',
 					'type'    => 'DATETIME',
 				),
+				// Started before the range and still running at its start.
+				// This compared against the range end, so an event from
+				// Nov 28 to Dec 3 was missing from December 1 to 3.
 				array(
 					'key'     => '_npmp_event_end',
-					'value'   => $end_sql,
+					'value'   => $start_sql,
 					'compare' => '>=',
 					'type'    => 'DATETIME',
 				),
@@ -1065,14 +1062,22 @@ function npmp_calendar_query_events_by_day( $start, $end, $category, $timezone, 
 			// earlier than its start time-of-day, e.g. a Friday 6pm to
 			// Sunday 2pm event would stop at Saturday, since "start + 2
 			// days" (Sunday 6pm) already falls after the Sunday 2pm end.
-			$loop_date = ( new DateTimeImmutable( '@' . $start_ts ) )->setTimezone( $timezone );
-			$loop_key  = $event_start_key;
-			while ( $loop_key <= $event_end_key ) {
-				if ( $loop_key >= $start_key && $loop_key <= $end_key ) {
+			//
+			// Only the days inside the requested range are kept, so walk
+			// only those. An event that ends in the year 9999 used to make
+			// every week and month view step through millions of days
+			// (28 seconds a request in a test), enough to time out.
+			$first_key = max( $event_start_key, $start_key );
+			$last_key  = min( $event_end_key, $end_key );
+			if ( $first_key <= $last_key ) {
+				// Noon, so a zone that skips midnight on a DST day can't skip a date.
+				$loop_date = new DateTimeImmutable( $first_key . ' 12:00:00', $timezone );
+				$loop_key  = $first_key;
+				while ( $loop_key <= $last_key ) {
 					$events_by_day[ $loop_key ][] = $event_data;
+					$loop_date = $loop_date->modify( '+1 day' );
+					$loop_key  = $loop_date->format( 'Y-m-d' );
 				}
-				$loop_date = $loop_date->modify( '+1 day' );
-				$loop_key  = $loop_date->format( 'Y-m-d' );
 			}
 		}
 	}
@@ -1174,6 +1179,267 @@ function npmp_calendar_nav_url( $view, $anchor ) {
 }
 
 /**
+ * Parse a strict Y-m-d date. Rejects anything that isn't a real calendar day
+ * (2026-02-31 would otherwise roll over to March) and years outside 1970 to 2100.
+ *
+ * @param string       $raw      Candidate date.
+ * @param DateTimeZone $timezone Site timezone.
+ * @return DateTimeImmutable|null Midnight of the day, or null.
+ */
+function npmp_calendar_parse_date( $raw, $timezone ) {
+	if ( ! is_string( $raw ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
+		return null;
+	}
+	$date = DateTimeImmutable::createFromFormat( '!Y-m-d', $raw, $timezone );
+	if ( ! $date instanceof DateTimeImmutable || $date->format( 'Y-m-d' ) !== $raw ) {
+		return null;
+	}
+	$year = (int) $date->format( 'Y' );
+	return ( $year >= 1970 && $year <= 2100 ) ? $date : null;
+}
+
+/**
+ * The first and last month (Y-m) the calendar may show: one empty month
+ * before the first event and one after the last (an event's end counts), and
+ * always the current month. Without this a crawler could follow Next to the
+ * year 2100. Cached until an event changes.
+ *
+ * @return array{min:string,max:string}
+ */
+function npmp_calendar_date_bounds() {
+	$timezone = wp_timezone();
+	$current  = ( new DateTimeImmutable( 'now', $timezone ) )->format( 'Y-m' );
+
+	$cached = get_transient( 'npmp_calendar_bounds' );
+	if ( ! is_array( $cached ) || ! array_key_exists( 'first', $cached ) ) {
+		global $wpdb;
+		// An event's end counts toward the last month only when it falls
+		// within a year of its start, so one event with an end date in the
+		// year 9999 can't stretch the calendar (and its Next links) that far.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Cached in a transient just below.
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT MIN(s.meta_value) AS first_start, MAX(s.meta_value) AS last_start,
+					MAX(CASE WHEN e.meta_value <= DATE_ADD(s.meta_value, INTERVAL 1 YEAR) THEN e.meta_value END) AS last_end
+				FROM {$wpdb->posts} p
+				INNER JOIN {$wpdb->postmeta} s ON s.post_id = p.ID AND s.meta_key = %s AND s.meta_value <> ''
+				LEFT JOIN {$wpdb->postmeta} e ON e.post_id = p.ID AND e.meta_key = %s AND e.meta_value <> ''
+				WHERE p.post_type = %s AND p.post_status = %s",
+				'_npmp_event_start',
+				'_npmp_event_end',
+				'npmp_event',
+				'publish'
+			),
+			ARRAY_A
+		);
+		$month = static function ( $row, $key ) {
+			return ( is_array( $row ) && ! empty( $row[ $key ] ) && preg_match( '/^\d{4}-\d{2}/', (string) $row[ $key ] ) ) ? substr( (string) $row[ $key ], 0, 7 ) : '';
+		};
+		$first = $month( $row, 'first_start' );
+		$last  = max( $month( $row, 'last_start' ), $month( $row, 'last_end' ) );
+		$cached = array(
+			'first' => $first,
+			'last'  => $last,
+		);
+		set_transient( 'npmp_calendar_bounds', $cached, DAY_IN_SECONDS );
+	}
+
+	$min = $current;
+	$max = $current;
+	if ( '' !== $cached['first'] ) {
+		$lo  = ( new DateTimeImmutable( $cached['first'] . '-01' ) )->modify( '-1 month' )->format( 'Y-m' );
+		$min = min( $min, $lo );
+	}
+	if ( '' !== $cached['last'] ) {
+		$hi  = ( new DateTimeImmutable( $cached['last'] . '-01' ) )->modify( '+1 month' )->format( 'Y-m' );
+		$max = max( $max, $hi );
+	}
+
+	/**
+	 * Filter the months the calendar may show.
+	 *
+	 * @param array $bounds min and max, both Y-m.
+	 */
+	$bounds = apply_filters( 'npmp_calendar_date_bounds', array( 'min' => $min, 'max' => $max ) );
+	return ( is_array( $bounds ) && isset( $bounds['min'], $bounds['max'] ) ) ? array( 'min' => (string) $bounds['min'], 'max' => (string) $bounds['max'] ) : array( 'min' => $min, 'max' => $max );
+}
+
+/**
+ * Whether a date's month sits inside npmp_calendar_date_bounds().
+ *
+ * @param DateTimeInterface $date Date to test.
+ * @return bool
+ */
+function npmp_calendar_date_in_range( $date ) {
+	$bounds = npmp_calendar_date_bounds();
+	$key    = $date->format( 'Y-m' );
+	return $key >= $bounds['min'] && $key <= $bounds['max'];
+}
+
+/**
+ * Forget the cached bounds when an event's dates, status, or existence change.
+ *
+ * @return void
+ */
+function npmp_calendar_flush_bounds() {
+	delete_transient( 'npmp_calendar_bounds' );
+}
+
+/**
+ * Drop the cached bounds when an event date meta key changes.
+ *
+ * @param int|array $unused  Meta ID or IDs.
+ * @param int       $post_id Post ID.
+ * @param string    $key     Meta key.
+ * @return void
+ */
+function npmp_calendar_flush_bounds_on_meta( $unused, $post_id, $key ) {
+	if ( '_npmp_event_start' === $key || '_npmp_event_end' === $key ) {
+		npmp_calendar_flush_bounds();
+	}
+}
+add_action( 'added_post_meta', 'npmp_calendar_flush_bounds_on_meta', 10, 3 );
+add_action( 'updated_post_meta', 'npmp_calendar_flush_bounds_on_meta', 10, 3 );
+add_action( 'deleted_post_meta', 'npmp_calendar_flush_bounds_on_meta', 10, 3 );
+add_action( 'transition_post_status', 'npmp_calendar_flush_bounds' );
+add_action( 'before_delete_post', 'npmp_calendar_flush_bounds' );
+
+/**
+ * The calendar's URL parameters on this request, raw.
+ *
+ * @return array{view:?string,date:?string,month:?string,groups:bool}
+ */
+function npmp_calendar_request_params() {
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only display parameters, validated by the caller.
+	$get = static function ( $key ) {
+		if ( ! isset( $_GET[ $key ] ) ) {
+			return null;
+		}
+		$value = wp_unslash( $_GET[ $key ] );
+		return is_string( $value ) ? $value : '';
+	};
+	$out = array(
+		'view'   => $get( 'npmp_view' ),
+		'date'   => $get( 'npmp_date' ),
+		'month'  => $get( 'npmp_month' ),
+		'groups' => isset( $_GET['npmp_groups'] ),
+	);
+	// phpcs:enable
+	return $out;
+}
+
+/**
+ * True when the request carries any calendar parameter.
+ *
+ * @return bool
+ */
+function npmp_calendar_request_has_params() {
+	$p = npmp_calendar_request_params();
+	return null !== $p['view'] || null !== $p['date'] || null !== $p['month'] || $p['groups'];
+}
+
+/**
+ * True when every calendar parameter on the request is valid: a known view,
+ * a real date and legacy month inside the bounds. A request with no
+ * parameters is valid.
+ *
+ * @return bool
+ */
+function npmp_calendar_request_is_valid() {
+	$p        = npmp_calendar_request_params();
+	$timezone = wp_timezone();
+
+	if ( null !== $p['view'] && ! in_array( $p['view'], array( 'month', 'week', 'list' ), true ) ) {
+		return false;
+	}
+	if ( null !== $p['date'] ) {
+		$date = npmp_calendar_parse_date( sanitize_text_field( $p['date'] ), $timezone );
+		if ( ! $date || ! npmp_calendar_date_in_range( $date ) ) {
+			return false;
+		}
+	}
+	if ( null !== $p['month'] ) {
+		$date = npmp_calendar_parse_date( sanitize_text_field( $p['month'] ) . '-01', $timezone );
+		if ( ! $date || ! npmp_calendar_date_in_range( $date ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Whether the page being requested shows the calendar: it holds the
+ * shortcode or the block, or it is the page picked in the Events settings.
+ * Decided before output, because the status code and robots meta go out first.
+ *
+ * @return bool
+ */
+function npmp_calendar_request_has_calendar() {
+	$found = false;
+	if ( function_exists( 'is_singular' ) && is_singular() ) {
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post ) {
+			$content = (string) $post->post_content;
+			$found   = has_shortcode( $content, 'npmp_calendar' ) || has_block( 'nonprofit-manager/calendar', $content ) || ( (int) get_option( 'npmp_calendar_page_id', 0 ) === (int) $post->ID );
+		}
+	}
+	/**
+	 * Filter whether this request renders the calendar (for a page builder or
+	 * theme template that prints it without the shortcode or block).
+	 *
+	 * @param bool $found Detected by the plugin.
+	 */
+	return (bool) apply_filters( 'npmp_calendar_request_has_calendar', $found );
+}
+
+/**
+ * Answer a calendar page with a bad parameter as a 404 (an unknown view, a
+ * malformed date, or a month outside the events' range), and tell crawlers
+ * not to index a good parameter view. The base page gets no directive here.
+ * Crawlers had followed Next to the year 2039, 2,144 URLs on one site, and
+ * every one answered 200. A 404 (the newsletter archive's pattern) says the
+ * page doesn't exist, where a 301 to the base page would hand the same month
+ * to anyone who bookmarked a bad URL.
+ *
+ * @return void
+ */
+function npmp_calendar_template_redirect() {
+	if ( ! npmp_calendar_request_has_params() || ! npmp_calendar_request_has_calendar() ) {
+		return;
+	}
+	if ( ! npmp_calendar_request_is_valid() ) {
+		global $wp_query;
+		$wp_query->set_404();
+		status_header( 404 );
+		nocache_headers();
+		// Otherwise core may guess a post from the slug and 301 to it.
+		remove_action( 'template_redirect', 'redirect_canonical' );
+		return;
+	}
+	// A header, because an SEO plugin prints its own robots meta tag.
+	if ( ! headers_sent() ) {
+		header( 'X-Robots-Tag: noindex, follow' );
+	}
+}
+add_action( 'template_redirect', 'npmp_calendar_template_redirect', 1 );
+
+/**
+ * Robots meta for a calendar parameter view: noindex, follow.
+ *
+ * @param array $robots Directives.
+ * @return array
+ */
+function npmp_calendar_filter_robots( $robots ) {
+	if ( npmp_calendar_request_has_params() && npmp_calendar_request_has_calendar() ) {
+		unset( $robots['index'] );
+		$robots['noindex'] = true;
+		$robots['follow']  = true;
+	}
+	return $robots;
+}
+add_filter( 'wp_robots', 'npmp_calendar_filter_robots', PHP_INT_MAX );
+
+/**
  * First day of the week containing $date, honoring the WordPress start_of_week.
  *
  * @param DateTimeImmutable $date          Any date in the target week.
@@ -1270,13 +1536,25 @@ function npmp_calendar_render_toolbar( $view, $anchor, $timezone, $category, $sh
 	if ( null !== $prev && null !== $next ) {
 		$prev_year = $anchor->modify( '-1 year' );
 		$next_year = $anchor->modify( '+1 year' );
-		$html     .= '<div class="npmp-calendar-nav">';
-		$html     .= '<a href="' . esc_url( npmp_calendar_nav_url( $view, $prev_year ) ) . '" aria-label="' . esc_attr__( 'Previous year', 'nonprofit-manager' ) . '" title="' . esc_attr__( 'Previous year', 'nonprofit-manager' ) . '">&laquo;</a>';
-		$html     .= '<a href="' . esc_url( npmp_calendar_nav_url( $view, $prev ) ) . '" aria-label="' . esc_attr__( 'Previous', 'nonprofit-manager' ) . '" title="' . esc_attr__( 'Previous', 'nonprofit-manager' ) . '">&lsaquo;</a>';
-		$html     .= '<a class="npmp-cal-today" href="' . esc_url( npmp_calendar_nav_url( $view, $today ) ) . '">' . esc_html__( 'Today', 'nonprofit-manager' ) . '</a>';
-		$html     .= '<a href="' . esc_url( npmp_calendar_nav_url( $view, $next ) ) . '" aria-label="' . esc_attr__( 'Next', 'nonprofit-manager' ) . '" title="' . esc_attr__( 'Next', 'nonprofit-manager' ) . '">&rsaquo;</a>';
-		$html     .= '<a href="' . esc_url( npmp_calendar_nav_url( $view, $next_year ) ) . '" aria-label="' . esc_attr__( 'Next year', 'nonprofit-manager' ) . '" title="' . esc_attr__( 'Next year', 'nonprofit-manager' ) . '">&raquo;</a>';
-		$html     .= '</div>';
+		// Past the last event month (or before the first) a link becomes a
+		// dead button, so a crawler can't walk the calendar to the year 2100.
+		// Every link carries rel="nofollow" for the same reason.
+		$link = static function ( $target, $glyph, $label, $class = '' ) use ( $view ) {
+			$class_attr = '' === $class ? '' : ' class="' . esc_attr( $class ) . '"';
+			if ( ! npmp_calendar_date_in_range( $target ) ) {
+				// role="link" makes aria-label and aria-disabled valid on a span.
+				return '<span' . $class_attr . ' role="link" aria-disabled="true" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . $glyph . '</span>';
+			}
+			// rel goes last: Pro's rig reads href="..." aria-label="Next" side by side.
+			return '<a' . $class_attr . ' href="' . esc_url( npmp_calendar_nav_url( $view, $target ) ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '" rel="nofollow">' . $glyph . '</a>';
+		};
+		$html .= '<div class="npmp-calendar-nav">';
+		$html .= $link( $prev_year, '&laquo;', __( 'Previous year', 'nonprofit-manager' ) );
+		$html .= $link( $prev, '&lsaquo;', __( 'Previous', 'nonprofit-manager' ) );
+		$html .= '<a class="npmp-cal-today" href="' . esc_url( npmp_calendar_nav_url( $view, $today ) ) . '" rel="nofollow">' . esc_html__( 'Today', 'nonprofit-manager' ) . '</a>';
+		$html .= $link( $next, '&rsaquo;', __( 'Next', 'nonprofit-manager' ) );
+		$html .= $link( $next_year, '&raquo;', __( 'Next year', 'nonprofit-manager' ) );
+		$html .= '</div>';
 	}
 
 	$html .= '<h2 class="npmp-calendar-title">' . esc_html( $title ) . '</h2>';
@@ -1284,7 +1562,7 @@ function npmp_calendar_render_toolbar( $view, $anchor, $timezone, $category, $sh
 	$html .= '<div class="npmp-calendar-views">';
 	foreach ( $views as $key => $label ) {
 		$current = ( $key === $view ) ? ' aria-current="true"' : '';
-		$html   .= '<a href="' . esc_url( npmp_calendar_nav_url( $key, $anchor ) ) . '"' . $current . '>' . esc_html( $label ) . '</a>';
+		$html   .= '<a href="' . esc_url( npmp_calendar_nav_url( $key, $anchor ) ) . '" rel="nofollow"' . $current . '>' . esc_html( $label ) . '</a>';
 	}
 	$html .= '</div>';
 

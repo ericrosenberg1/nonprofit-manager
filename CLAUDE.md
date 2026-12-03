@@ -153,6 +153,15 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `tests/test-email-cron-writers.php`, and `tests/test-newsletter-queue-retry.php`, rigs `tests/rig/email-cron-on-demand.php`,
   `tests/rig/email-cron-passes.php`, and `tests/rig/recover-stuck-race.php` (real `wp-cron.php` requests and processes,
   run on the released build too for a side-by-side count).
+- **Every `npmp_` cron hook goes through `includes/npmp-cron-guard.php`** (since the release after 2026.11.31). On
+  `pre_reschedule_event` and `pre_unschedule_event` we read the `cron` row past the request's option cache, drop the
+  cached copy when it differs, and answer true without a write when another run already moved the event on, removed it,
+  or took the old entry off. Two overlapping cron runs otherwise logged "could_not_set" (plord12 on wordpress.org,
+  2026-11-29), and the slower run's stale copy then saved a list with no sweep at all (reproduced on WordPress 7.1.5 and
+  MySQL 8.0.35, 3 of 3 runs). On-demand arming above makes the overlap rarer, and the guard covers the watch and any armed
+  job. We never write a cached value, so a stale copy of another option can't reach a shared object cache. Unit
+  `tests/test-cron-guard.php` (core's cron paths ported, with and without the guard), rig `tests/rig/cron-guard-race.php`
+  (two real processes, `NPMP_RIG_NO_GUARD=1` for core alone).
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant
   `NPMP_NEWSLETTER_QUEUE_DB_VERSION`, since the release after 2026.11.26). The old `npmp_newsletter_queue_table_created`
   flag ran dbDelta once, so an existing table never got a new column. We upgrade from the drain (inside its lock) and
@@ -225,6 +234,17 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `npmp_events_overview_cell`. The events post type sits outside core's menu, so the Events menu links
   Event Categories itself.
   Real-WordPress check: `tests/rig/events-loop.php`.
+- **The calendar has a crawl trap guard** (`includes/npmp-calendar.php`, 2026-12-02). Search Console held 2,144 `?npmp_view=&npmp_date=` URLs
+  on caccventura.com, dates to 2039, all answering 200. `npmp_calendar_date_bounds()` allows the first event month minus one through the last plus one
+  (an end date counts only within a year of its start) and always the current month, cached in transient `npmp_calendar_bounds`. A bad view, a
+  malformed or impossible date, or a month outside the bounds answers 404 (`npmp_calendar_template_redirect`, only on a page that holds the
+  shortcode, the block, or the Events-settings page). Parameter views send `X-Robots-Tag: noindex, follow` plus the `wp_robots` meta, because AIOSEO
+  prints its own robots tag. The base page gets no directive from us: on CACC the `noindex` is AIOSEO's per-page setting (`wp_aioseo_posts`
+  row for page 1245). Every toolbar link carries `rel="nofollow"`, and a link past the bounds renders as a disabled span.
+  The day loop in `npmp_calendar_query_events_by_day()` walks only the requested range, since an event ending in 9999 took 28 seconds per view.
+  Its overlap query compared an earlier start's end with the range end until review, so an event from Nov 28 to Dec 3 was missing from December.
+  Toolbar links keep `href` then `aria-label`, since Pro's `tests/rig/group-events.php` matches them side by side.
+  Unit `tests/test-calendar-crawl-trap.php`, rig `tests/rig/calendar-crawl-trap.php` (HTTP, needs `NPMP_RIG_URL`).
 - **Email bodies render through `npmp_email_the_content()`, never bare `apply_filters( 'the_content' )`**
   (since 2026.11.5). It takes browser-only callbacks from other plugins off the filter for the
   render and puts them back (list in `npmp_email_browser_only_content_filters()`, today Creative
@@ -672,7 +692,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- (none)
+- Fixed cron save errors when two cron runs overlap.
 
 Pro (licence server changelog):
 - (none)
