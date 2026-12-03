@@ -103,7 +103,9 @@ update_option( 'npmp_calendar_list_show_past', 1 );
 update_option( 'npmp_calendar_list_limit', 10 );
 $html = npmp_calendar_render_list_view( 'meetings' );
 preg_match_all( '#npmp-event-title"><a [^>]*>([^<]+)#', $html, $m );
-$ok( 'list view ascending', 'Meeting A' === $m[1][0] );
+// Upcoming first (soonest first), then past events newest first, so the
+// limit never fills with the oldest events.
+$ok( 'list view: upcoming first, then past newest first: D, C, B, A', array( 'Meeting D', 'Meeting C', 'Meeting B', 'Meeting A' ) === $m[1] );
 $ok( 'list view ignores saved grid and image', false !== strpos( $html, 'npmp-events--list' ) && false === strpos( $html, 'npmp-event-media' ) );
 delete_option( 'npmp_calendar_list_show_past' );
 

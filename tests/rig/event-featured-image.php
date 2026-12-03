@@ -154,7 +154,10 @@ if ( $p0 && $p1 ) {
 	$ok( 'Normal post image is the same before and after', $p0[0] === $p1[0] );
 	$ok( 'Normal post image is still the cropped file', (bool) preg_match( '#-840x560\.jpg$#', $src( $p1[0] ) ) );
 }
-if ( 'classic' === $theme && $e1 ) {
+if ( 'classic' === $theme && $e1 && 'rig-classic' !== get_stylesheet() ) {
+	// Only the rig theme prints another event's thumbnail on the page (Twenty Twenty-One prints none).
+	echo '  SKIP  another event on the page: ' . get_stylesheet() . " prints no related event image\n";
+} elseif ( 'classic' === $theme && $e1 ) {
 	// The rig theme prints another event's thumbnail in an aside on the same page.
 	$ok( 'Another event printed on the page keeps its crop', isset( $e1[1] ) && (bool) preg_match( '#-840x560\.jpg$#', $src( $e1[1] ) ) );
 	$ok( 'The related event image is the same before and after', isset( $e0[1], $e1[1] ) && $e0[1] === $e1[1] );

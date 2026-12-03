@@ -622,8 +622,8 @@ $ok( 'no Pro parts', array() === ( $h['pro_parts'] ?? null ) );
 $ok( 'step 5 unavailable with a reason', empty( $h['has_batch'] ) && false !== strpos( (string) ( $h['reason'] ?? '' ), 'account_status' ), $h['reason'] ?? $h );
 $ok( 'remove data refused', 'ok' !== ( $h['data'] ?? 'ok' ), $h['data'] ?? '' );
 $ok( 'turning it off before checking is refused', 'ok' !== ( $h['early'] ?? 'ok' ), $h['early'] ?? '' );
-$ok( 'step 4: data stays while its setting is off', false !== strpos( (string) ( $h['step4_off'] ?? '' ), 'stays in your database' ), $h['step4_off'] ?? '' );
-$ok( 'step 4: warns while its setting is on', false !== strpos( (string) ( $h['step4_on'] ?? '' ), 'takes its roles off your users' ) && false === strpos( (string) ( $h['step4_on'] ?? '' ), 'stays in your database' ), $h['step4_on'] ?? '' );
+$ok( 'step 4: data stays while its setting is off', false !== strpos( (string) ( $h['step4_off'] ?? '' ), 'keep its data in your database' ), $h['step4_off'] ?? '' );
+$ok( 'step 4: warns while its setting is on', false !== strpos( (string) ( $h['step4_on'] ?? '' ), 'takes its roles off your users' ) && false === strpos( (string) ( $h['step4_on'] ?? '' ), 'keep its data in your database' ), $h['step4_on'] ?? '' );
 $ok( 'installed plugins name Ultimate Member', isset( $h['installed'][ $um_file ] ), $h['installed'] ?? '' );
 $rows = array();
 foreach ( (array) ( $h['rows'] ?? array() ) as $row ) {

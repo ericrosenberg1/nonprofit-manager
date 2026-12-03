@@ -113,6 +113,15 @@ function rig_ajax( $action, $post ) {
 
 $GLOBALS['rig_mails'] = array();
 add_filter( 'pre_wp_mail', function ( $null, $atts ) { $GLOBALS['rig_mails'][] = $atts; return true; }, 10, 2 );
+/**
+ * One drain run, standing for a later cron minute. process_queue() mails
+ * nothing within 55 seconds of the last batch, so forget that stamp first.
+ */
+function rig_drain() {
+	delete_option( 'npmp_newsletter_queue_last_batch' );
+	NPMP_Newsletter_Manager::process_queue();
+}
+
 function rig_mail_count( $to, $subject_has ) {
 	$n = 0;
 	foreach ( $GLOBALS['rig_mails'] as $m ) {
@@ -183,15 +192,15 @@ update_option( 'npmp_newsletter_rate_limit', 2 );
 $GLOBALS['rig_mails'] = array();
 $nl = $new_newsletter( 'Rig requeue' );
 rig_check( 'first Send now queues three', 3, NPMP_Newsletter_Manager::queue_newsletter( $nl ) );
-NPMP_Newsletter_Manager::process_queue();
+rig_drain();
 rig_check( 'one batch of two went out', 2, count( $GLOBALS['rig_mails'] ) );
 $second = NPMP_Newsletter_Manager::queue_newsletter( $nl );
 rig_check( 'second Send now leaves one waiting', 1, $second );
 rig_check( 'and skips the two already mailed', 2, method_exists( 'NPMP_Newsletter_Manager', 'last_queue_already_sent' ) ? NPMP_Newsletter_Manager::last_queue_already_sent() : -1 );
 rig_check( 'the sent rows stay sent', 2, $rows( $nl, 'sent' ) );
 rig_check( 'one row waits', 1, $rows( $nl, 'pending' ) );
-NPMP_Newsletter_Manager::process_queue();
-NPMP_Newsletter_Manager::process_queue();
+rig_drain();
+rig_drain();
 foreach ( array( 'a', 'b', 'c' ) as $k ) {
 	rig_check( "reader $k got exactly one copy", 1, rig_mail_count( 'rig-p2-' . $k . '@example.org', 'Rig requeue' ) );
 }
@@ -211,7 +220,7 @@ rig_check( 'a third Send now queues nobody', 0, $rows( $nl, 'pending' ) );
 rig_check( 'and says everyone already got it', true, is_array( $answer ) && false !== strpos( (string) ( $answer['data'] ?? '' ), 'already got this newsletter' ) );
 rig_check( 'the send date stays put', '2026-01-02 03:04:05', get_post_meta( $nl, '_npmp_newsletter_queued_at', true ) );
 rig_check( 'the status stays sent', 'sent', get_post_meta( $nl, '_npmp_newsletter_status', true ) );
-NPMP_Newsletter_Manager::process_queue();
+rig_drain();
 rig_check( 'still one copy each after the third press', 3, rig_mail_count( 'rig-p2-a@example.org', 'Rig requeue' ) + rig_mail_count( 'rig-p2-b@example.org', 'Rig requeue' ) + rig_mail_count( 'rig-p2-c@example.org', 'Rig requeue' ) );
 unset( $date_before );
 
@@ -229,7 +238,7 @@ $GLOBALS['rig_mails'] = array();
 $nl2 = $new_newsletter( 'Rig unsub' );
 rig_check( 'queued to three', 3, NPMP_Newsletter_Manager::queue_newsletter( $nl2 ) );
 $mm->update_member( $ids['b'], array( 'status' => 'unsubscribed' ) );
-NPMP_Newsletter_Manager::process_queue();
+rig_drain();
 rig_check( 'a still gets it', 1, rig_mail_count( 'rig-p2-a@example.org', 'Rig unsub' ) );
 rig_check( 'b, who unsubscribed, does not', 0, rig_mail_count( 'rig-p2-b@example.org', 'Rig unsub' ) );
 rig_check( 'c still gets it', 1, rig_mail_count( 'rig-p2-c@example.org', 'Rig unsub' ) );

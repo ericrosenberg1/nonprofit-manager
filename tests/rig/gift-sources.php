@@ -417,9 +417,9 @@ foreach ( $domains as $slug => $domain ) {
 		$ok( "{$slug}: step deactivate warns about step 4 while the plugin is on", false !== strpos( $before_off, $words ) && false !== strpos( $before_off, 'before you turn the plugin off' ), $before_off );
 	}
 	update_option( $opt, $saved_opt );
-	$default = 'deactivate' === $step ? 'delete nothing' : 'stays in your database';
+	$default = 'deactivate' === $step ? 'delete nothing' : 'keep its data in your database';
 	$ok( "{$slug}: step {$step} says nothing extra while the setting is off", false === strpos( $quiet, $words ) && false !== strpos( $quiet, $default ), $quiet );
-	$ok( "{$slug}: step {$step} warns while the setting is on", false !== strpos( $loud, $words ) && false === strpos( $loud, 'delete nothing' ) && false === strpos( $loud, 'stays in your database' ), $loud );
+	$ok( "{$slug}: step {$step} warns while the setting is on", false !== strpos( $loud, $words ) && false === strpos( $loud, 'delete nothing' ) && false === strpos( $loud, 'keep its data in your database' ), $loud );
 	$ok( "{$slug}: the setting is back as it was", $saved_opt === get_option( $opt, array() ) );
 
 	// Verify and deactivate through the hub in their own request, then import again with the plugin off.

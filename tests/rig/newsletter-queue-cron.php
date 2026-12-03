@@ -146,12 +146,16 @@ $event_id = wp_insert_post(
 	)
 );
 npmp_scheduled_emails_sync_upcoming_events();
-$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET send_at = %s WHERE target_type = 'event'", gmdate( 'Y-m-d H:i:s', time() - 300 ) ) );
+// Pro adds its own rules (a week before as well), so check only free's row.
+$wpdb->query( $wpdb->prepare( "UPDATE {$table} SET send_at = %s WHERE target_type = 'event' AND rule_key = 'default'", gmdate( 'Y-m-d H:i:s', time() - 300 ) ) );
+// The sweep mails the first batch of what it queued unless a batch went out
+// under a minute ago. Stand for a batch that just went, so the readers wait.
+update_option( 'npmp_newsletter_queue_last_batch', time(), false );
 do_action( 'npmp_scheduled_emails_sweep' );
 
-$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE target_type = 'event' AND target_id = %d", $event_id ) );
+$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE target_type = 'event' AND target_id = %d AND rule_key = 'default'", $event_id ) );
 $ok( 'the sweep marks the row sent and counts two readers', $row && 'sent' === $row->status && 2 === (int) $row->recipient_count );
-$ok( 'both readers are waiting in the queue', 2 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'pending'" ) );
+$ok( 'both readers are waiting in the queue', $row && 2 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$queue} WHERE status = 'pending' AND newsletter_id = %d", (int) $row->newsletter_id ) ) );
 $ok( 'queuing them put the drain on the per-minute schedule', 'every_minute' === wp_get_schedule( 'npmp_process_queued_newsletters' ) );
 $ok( 'the screen says Sending, not Sent', $row && 'Sending to 2 members' === npmp_scheduled_emails_status_label( $row ) );
 $ok( 'the queue is not stalled yet', false === npmp_newsletter_queue_is_stalled( 2, 0, null ) );
@@ -162,7 +166,7 @@ echo "The drain empties it\n";
 delete_option( 'npmp_newsletter_queue_last_batch' );
 do_action( 'npmp_process_queued_newsletters' );
 $ok( 'nothing is left pending', 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'pending'" ) );
-$ok( 'both rows went out', 2 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'sent'" ) );
+$ok( 'both rows went out', 2 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$queue} WHERE status = 'sent' AND newsletter_id = %d", (int) $row->newsletter_id ) ) );
 $ok( 'the emptied drain took itself off the schedule', false === wp_next_scheduled( 'npmp_process_queued_newsletters' ) );
 $ok( 'the newsletter reads sent', 'sent' === get_post_meta( (int) $row->newsletter_id, '_npmp_newsletter_status', true ) );
 $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", (int) $row->id ) );
