@@ -113,6 +113,11 @@ $rig_make_due = static function ( $hook ) use ( $rig_next ) {
 	$recurrence = wp_get_schedule( $hook );
 	wp_unschedule_event( $at, $hook );
 	wp_schedule_event( time() - 1, $recurrence, $hook );
+	// Every job here runs a minute or more apart, so the last batch is at least
+	// a minute old too. process_queue() mails nothing within 55 seconds of it.
+	if ( (int) get_option( 'npmp_newsletter_queue_last_batch' ) > time() - 60 ) {
+		update_option( 'npmp_newsletter_queue_last_batch', time() - 60, false );
+	}
 	return true;
 };
 /** One cron pass: a request to wp-cron.php, as a system cron makes. */

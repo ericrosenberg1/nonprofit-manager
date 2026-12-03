@@ -157,6 +157,9 @@ $ok( 'the screen says Sending, not Sent', $row && 'Sending to 2 members' === npm
 $ok( 'the queue is not stalled yet', false === npmp_newsletter_queue_is_stalled( 2, 0, null ) );
 
 echo "The drain empties it\n";
+// Each drain here stands for a later cron minute, so the last batch is a
+// minute old. process_queue() mails nothing within 55 seconds of it.
+delete_option( 'npmp_newsletter_queue_last_batch' );
 do_action( 'npmp_process_queued_newsletters' );
 $ok( 'nothing is left pending', 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'pending'" ) );
 $ok( 'both rows went out', 2 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE status = 'sent'" ) );
@@ -197,6 +200,7 @@ $queue_row = static function ( $email ) use ( $wpdb, $queue ) {
 	return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$queue} WHERE email = %s ORDER BY id DESC LIMIT 1", $email ) );
 };
 $drain = static function () {
+	delete_option( 'npmp_newsletter_queue_last_batch' );
 	wp_cache_delete( 'npmp_queue_lock_newsletter', 'options' );
 	do_action( 'npmp_process_queued_newsletters' );
 };

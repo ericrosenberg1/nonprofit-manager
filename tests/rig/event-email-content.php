@@ -370,6 +370,9 @@ $sent = npmp_scheduled_emails_sweep();
 // One run sends the oldest rows first, up to the rate limit, so rows another
 // rig left pending can push this email past the first run. Drain the queue.
 for ( $rig_i = 0; $rig_i < 50 && (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM {$GLOBALS['wpdb']->prefix}npmp_newsletter_queue WHERE status = 'pending'" ) > 0; $rig_i++ ) {
+	// Each run here stands for a later cron minute, so the last batch is a
+	// minute old. process_queue() mails nothing within 55 seconds of it.
+	delete_option( 'npmp_newsletter_queue_last_batch' );
 	NPMP_Newsletter_Manager::process_queue();
 }
 $msgs = rig_sink_messages( $sink_file );
