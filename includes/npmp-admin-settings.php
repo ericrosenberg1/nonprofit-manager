@@ -102,6 +102,12 @@ function npmp_render_main_plugin_page() {
 			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Features updated.', 'nonprofit-manager' ); ?></p></div>
 		<?php endif; ?>
 
+		<?php
+		if ( function_exists( 'npmp_getting_started_render' ) ) {
+			npmp_getting_started_render();
+		}
+		?>
+
 
 		<div class="npmp-main-container">
 			<div class="npmp-features-card">

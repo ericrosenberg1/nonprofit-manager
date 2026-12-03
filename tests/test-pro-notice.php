@@ -23,6 +23,7 @@ $GLOBALS['t_usermeta']     = array();
 $GLOBALS['t_credit_ask']   = false;
 $GLOBALS['t_review_nudge'] = false;
 $GLOBALS['t_gift_word']    = 'donations';
+$GLOBALS['t_getting_started'] = false;
 
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) {}
 function current_user_can( $cap ) {
@@ -49,6 +50,9 @@ function npmp_credit_ask_should_show() {
 function npmp_review_nudge_should_show() {
 	return $GLOBALS['t_review_nudge'];
 }
+function npmp_getting_started_should_show() {
+	return $GLOBALS['t_getting_started'];
+}
 function npmp_label( $key ) {
 	return 'donations_lc' === $key ? $GLOBALS['t_gift_word'] : $key;
 }
@@ -71,6 +75,7 @@ function t_reset() {
 	$GLOBALS['t_credit_ask']   = false;
 	$GLOBALS['t_review_nudge'] = false;
 	$GLOBALS['t_gift_word']    = 'donations';
+	$GLOBALS['t_getting_started'] = false;
 }
 
 echo "Who sees it\n";
@@ -113,6 +118,9 @@ $GLOBALS['t_review_nudge'] = true;
 check( 'waits for the review nudge', false, npmp_pro_notice_should_show() );
 t_reset();
 check( 'and shows once neither is up', true, npmp_pro_notice_should_show() );
+t_reset();
+$GLOBALS['t_getting_started'] = true;
+check( 'waits while the Get started list has a step to do', false, npmp_pro_notice_should_show() );
 
 echo "\nThe copy\n";
 t_reset();

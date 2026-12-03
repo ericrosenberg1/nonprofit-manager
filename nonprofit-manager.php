@@ -46,6 +46,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/payments/npmp-gateway-rules
 // the Donations module so Pro's dues events still arrive with Donations off.
 require_once plugin_dir_path( __FILE__ ) . 'includes/payments/npmp-stripe-webhook.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-setup-wizard.php';
+// The Get started list on the Overview, and the pages the wizard makes for it.
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-getting-started.php';
 // Guided product tour + the org-identity data model it walks through. Loaded
 // before the admin/general settings pages so they can render the org section.
 require_once plugin_dir_path( __FILE__ ) . 'includes/onboarding/class-org-settings.php';

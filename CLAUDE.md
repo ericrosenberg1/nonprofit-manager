@@ -706,6 +706,19 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `tests/rig/privacy.php` (`wp eval-file`, core's AJAX handlers, Pro off, on, and unlicensed through an mu-plugin on
   `npmp_pro_should_load_features`, plus older Pro, newer Pro beside an older free, and no Pro tables). The rig runs many
   requests in one process, so it forgets each eraser's once-a-request memo before each run.
+- **The Get started list owns a new owner's first screens** (`includes/npmp-getting-started.php`, pure steps in
+  `npmp-getting-started-pure.php`, since the release after 2026.11.32). On a fresh WordPress 7.1.5 install on 2026-12-03
+  the wizard and an 11-step tour left the owner with settings links, a Pro notice on every screen, and no public page.
+  The wizard's Complete Setup and Skip both set option `npmp_getting_started` to `on`, so a site set up before never sees
+  the list. With "Make the pages for me" ticked (the default), the wizard makes a Donate page (a draft until
+  `npmp_getting_started_payment_ready()`, and never saved as `npmp_donation_page_id` while a draft, so an email's Donate
+  button never links a page visitors can't open), an Events Calendar page (slug `events-calendar`, since `/events/` is the
+  event archive), and a Join page, only for ticked parts and only where `npmp_getting_started_existing_pages()` finds
+  none. Each holds the shortcode in a Shortcode block, the content the calendar's own "make a page" button writes, so
+  the inject filters never add a second form. While the list has a step to do, the post-setup Pro notice and the tour's
+  modal and banner wait (`npmp_getting_started_should_show()`), and "Hide this list" (option
+  `npmp_getting_started_dismissed`) hands the screen back to them. Unit `tests/test-getting-started.php`, rig
+  `tests/rig/getting-started.php` (`wp eval-file`, sets aside the site's own form pages and puts them back).
 - The X share uses OAuth 1.0a with HMAC-SHA1 (`includes/social-sharing/networks/x-twitter.php`).
   Never exercised against the live X API.
 
@@ -718,6 +731,8 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 - Added an Unsubscribe link to any email footer you saved without one.
+- Added a Get started list to the Overview, and setup now makes a Donate, Events Calendar, and Join page for you.
+- The Donate page shows site admins a link to Payment Settings until you turn on a payment method.
 
 Pro (licence server changelog):
 - (none)
