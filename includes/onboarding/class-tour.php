@@ -135,6 +135,11 @@ class NPMP_Tour {
 		if ( self::getting_started_showing() ) {
 			return false;
 		}
+		// Never over a Pro preview page, where the modal covered the page's
+		// only Upgrade button (npmp-pro-feature-pages.php).
+		if ( function_exists( 'npmp_pro_feature_page_slug' ) && '' !== npmp_pro_feature_page_slug() ) {
+			return false;
+		}
 		$p = self::get_progress();
 		return ( 0 === $p['step'] ) && ! $p['dismissed'] && ! $p['completed'] && ! $p['started_at'];
 	}
