@@ -71,6 +71,13 @@ if ( ! function_exists( 'npmp_pro_notice_should_show' ) ) {
 		if ( function_exists( 'npmp_getting_started_should_show' ) && npmp_getting_started_should_show() ) {
 			return false;
 		}
+		// A Pro preview page (npmp-pro-feature-pages.php) carries its own
+		// Upgrade button for that feature. On 2026-12-03 the Automations page
+		// showed this notice about recurring giving above it, two asks for two
+		// different features on one screen.
+		if ( function_exists( 'npmp_pro_feature_page_slug' ) && '' !== npmp_pro_feature_page_slug() ) {
+			return false;
+		}
 		return true;
 	}
 }
