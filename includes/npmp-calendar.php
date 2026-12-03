@@ -987,9 +987,12 @@ function npmp_calendar_query_events_by_day( $start, $end, $category, $timezone, 
 					'compare' => '<',
 					'type'    => 'DATETIME',
 				),
+				// Started before the range and still running at its start.
+				// This compared against the range end, so an event from
+				// Nov 28 to Dec 3 was missing from December 1 to 3.
 				array(
 					'key'     => '_npmp_event_end',
-					'value'   => $end_sql,
+					'value'   => $start_sql,
 					'compare' => '>=',
 					'type'    => 'DATETIME',
 				),
@@ -1539,9 +1542,11 @@ function npmp_calendar_render_toolbar( $view, $anchor, $timezone, $category, $sh
 		$link = static function ( $target, $glyph, $label, $class = '' ) use ( $view ) {
 			$class_attr = '' === $class ? '' : ' class="' . esc_attr( $class ) . '"';
 			if ( ! npmp_calendar_date_in_range( $target ) ) {
-				return '<span' . $class_attr . ' aria-disabled="true" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . $glyph . '</span>';
+				// role="link" makes aria-label and aria-disabled valid on a span.
+				return '<span' . $class_attr . ' role="link" aria-disabled="true" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . $glyph . '</span>';
 			}
-			return '<a' . $class_attr . ' href="' . esc_url( npmp_calendar_nav_url( $view, $target ) ) . '" rel="nofollow" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . $glyph . '</a>';
+			// rel goes last: Pro's rig reads href="..." aria-label="Next" side by side.
+			return '<a' . $class_attr . ' href="' . esc_url( npmp_calendar_nav_url( $view, $target ) ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '" rel="nofollow">' . $glyph . '</a>';
 		};
 		$html .= '<div class="npmp-calendar-nav">';
 		$html .= $link( $prev_year, '&laquo;', __( 'Previous year', 'nonprofit-manager' ) );

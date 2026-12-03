@@ -207,6 +207,11 @@ $bad = array_filter( $m[0], static function ( $a ) {
 check( 'no toolbar link lacks rel="nofollow"', array(), array_values( $bad ) );
 check( 'Today carries it', 1, preg_match( '/<a class="npmp-cal-today"[^>]*rel="nofollow"/', $html ) );
 check( 'the three view links carry it', 3, preg_match_all( '#<div class="npmp-calendar-views">.*#', $html, $x ) ? substr_count( $x[0][0], 'rel="nofollow"' ) : 0 );
+// Pro's tests/rig/group-events.php matches href="..." aria-label="Next", so rel goes after title.
+check( 'aria-label still follows href on Next (Pro rig)', 1, preg_match( '/href="[^"]*npmp_date=[^"]*" aria-label="Next"/', $html ) );
+$edge = new DateTimeImmutable( '2030-02-15', $tz );
+$html = npmp_calendar_render_toolbar( 'month', $edge, $tz, '' );
+check( 'a disabled button carries role="link", so its aria-label is allowed', 0, preg_match( '/<span(?![^>]*role="link")[^>]*aria-disabled/', $html ) );
 $list = npmp_calendar_render_toolbar( 'list', $mid, $tz, '' );
 check( 'list view: view links carry it', 3, substr_count( $list, 'rel="nofollow"' ) );
 

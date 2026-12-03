@@ -205,6 +205,8 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   prints its own robots tag. The base page gets no directive from us: on CACC the `noindex` is AIOSEO's per-page setting (`wp_aioseo_posts`
   row for page 1245). Every toolbar link carries `rel="nofollow"`, and a link past the bounds renders as a disabled span.
   The day loop in `npmp_calendar_query_events_by_day()` walks only the requested range, since an event ending in 9999 took 28 seconds per view.
+  Its overlap query compared an earlier start's end with the range end until review, so an event from Nov 28 to Dec 3 was missing from December.
+  Toolbar links keep `href` then `aria-label`, since Pro's `tests/rig/group-events.php` matches them side by side.
   Unit `tests/test-calendar-crawl-trap.php`, rig `tests/rig/calendar-crawl-trap.php` (HTTP, needs `NPMP_RIG_URL`).
 - **Email bodies render through `npmp_email_the_content()`, never bare `apply_filters( 'the_content' )`**
   (since 2026.11.5). It takes browser-only callbacks from other plugins off the filter for the

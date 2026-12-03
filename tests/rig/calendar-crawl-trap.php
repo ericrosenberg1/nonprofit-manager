@@ -95,6 +95,19 @@ $ok( 'every toolbar link has rel="nofollow"', ! array_filter( $links[0], functio
 } ) );
 list( , , $body ) = $get( '?npmp_view=month&npmp_date=' . ( $year + 1 ) . '-10-01' );
 $ok( 'a month past the last event shows an empty grid', false !== strpos( $body, 'npmp-calendar-table' ) );
+// Pro's tests/rig/group-events.php reads the Next link as href="..." aria-label="Next".
+list( , , $body ) = $get( '?npmp_view=month&npmp_date=' . $mid );
+$ok( 'the Next link keeps aria-label right after href (Pro rig)', (bool) preg_match( '/href="[^"]*npmp_date=[^"]*" aria-label="Next"/', $body ) );
+$ok( 'a disabled nav button has role="link" for its aria-label', ! preg_match( '/<span(?![^>]*role="link")[^>]*aria-disabled/', $body ) );
+
+echo "Multi-day events across the range edge\n";
+$cross = $mk( $year . '-11-28 18:00:00', $year . '-12-03 14:00:00' );
+list( , , $body ) = $get( '?npmp_view=month&npmp_date=' . $year . '-12-01' );
+$ok( 'an event from Nov 28 to Dec 3 shows in the December grid', false !== strpos( $body, 'Rig event ' . $year . '-11-28' ) );
+list( , , $body ) = $get( '?npmp_view=week&npmp_date=' . $year . '-12-02' );
+$ok( 'and in the week of Dec 2', false !== strpos( $body, 'Rig event ' . $year . '-11-28' ) );
+wp_delete_post( $cross, true );
+$ids = array_values( array_diff( $ids, array( $cross ) ) );
 
 echo "A runaway event\n";
 $runaway = $mk( ( $year - 1 ) . '-01-01 10:00:00', '9999-12-31 10:00:00' );
@@ -117,6 +130,17 @@ $ok( 'the bounds are cached', is_array( get_transient( 'npmp_calendar_bounds' ) 
 update_post_meta( $last, '_npmp_event_start', ( $year + 2 ) . '-01-05 10:00:00' );
 $ok( 'changing an event date drops the cache', false === get_transient( 'npmp_calendar_bounds' ) );
 $ok( 'the new last month is allowed', npmp_calendar_date_in_range( new DateTimeImmutable( ( $year + 2 ) . '-02-01', $tz ) ) );
+$far = ( $year + 2 ) . '-01-10';
+npmp_calendar_date_bounds();
+list( $code ) = $get( '?npmp_view=month&npmp_date=' . $far );
+$ok( 'over HTTP, the new month answers 200', 200 === $code );
+wp_trash_post( $last );
+list( $code ) = $get( '?npmp_view=month&npmp_date=' . $far );
+$ok( 'trash the event and its month answers 404', 404 === $code );
+wp_untrash_post( $last );
+wp_publish_post( $last );
+list( $code ) = $get( '?npmp_view=month&npmp_date=' . $far );
+$ok( 'untrash and publish it and the month answers 200 again', 200 === $code );
 
 foreach ( $ids as $id ) {
 	wp_delete_post( $id, true );
