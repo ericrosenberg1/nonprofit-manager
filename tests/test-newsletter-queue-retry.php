@@ -52,9 +52,22 @@ $GLOBALS['t_alter_ok']   = true;     // Whether dbDelta() can change the table.
 $GLOBALS['t_actions']    = array();  // hook => callbacks added at load.
 $GLOBALS['t_ajax']       = false;    // wp_doing_ajax().
 $GLOBALS['t_can']        = true;     // current_user_can().
+$GLOBALS['t_opt_cache']  = array();  // This request's cached options.
 
 function add_action( $hook, $cb, $priority = 10, $args = 1 ) {
 	$GLOBALS['t_actions'][ $hook ][] = $cb;
+}
+function wp_clear_scheduled_hook( $hook ) {
+	$GLOBALS['t_cleared'][] = $hook;
+	// Whether the drain's lock row was held at the clear.
+	$GLOBALS['t_cleared_locked'][] = isset( $GLOBALS['wpdb']->opts['npmp_queue_lock_newsletter'] );
+}
+function wp_next_scheduled( $hook ) {
+	return false;
+}
+function wp_schedule_event( $time, $recurrence, $hook ) {
+	$GLOBALS['t_armed'][]    = $hook;
+	$GLOBALS['t_armed_at'][] = $time;
 }
 function wp_doing_ajax() {
 	return $GLOBALS['t_ajax'];
@@ -89,11 +102,18 @@ function sanitize_email( $v ) {
 function absint( $v ) {
 	return abs( (int) $v );
 }
+// Options with a request cache, like WordPress: a read fills the cache, a
+// write here updates both, and a write by "another runner" (straight into
+// t_options) leaves this request's cached copy stale until wp_cache_delete().
 function get_option( $name, $default = false ) {
-	return array_key_exists( $name, $GLOBALS['t_options'] ) ? $GLOBALS['t_options'][ $name ] : $default;
+	if ( ! array_key_exists( $name, $GLOBALS['t_opt_cache'] ) ) {
+		$GLOBALS['t_opt_cache'][ $name ] = array_key_exists( $name, $GLOBALS['t_options'] ) ? $GLOBALS['t_options'][ $name ] : null;
+	}
+	return null === $GLOBALS['t_opt_cache'][ $name ] ? $default : $GLOBALS['t_opt_cache'][ $name ];
 }
 function update_option( $name, $value, $autoload = null ) {
-	$GLOBALS['t_options'][ $name ] = $value;
+	$GLOBALS['t_options'][ $name ]   = $value;
+	$GLOBALS['t_opt_cache'][ $name ] = $value;
 	return true;
 }
 function get_transient( $name ) {
@@ -108,6 +128,15 @@ function delete_transient( $name ) {
 	return true;
 }
 function wp_cache_delete( $key, $group = '' ) {
+	if ( 'options' === $group ) {
+		unset( $GLOBALS['t_opt_cache'][ $key ] );
+	}
+	return true;
+}
+function wp_cache_get( $key, $group = '' ) {
+	return false;
+}
+function wp_cache_set( $key, $value, $group = '', $ttl = 0 ) {
 	return true;
 }
 function current_time( $type, $gmt = false ) {
@@ -230,6 +259,15 @@ class T_Wpdb {
 					static fn( $r ) => (int) $r->newsletter_id === (int) $args[0] && 'pending' === $r->status
 				)
 			);
+		}
+		// The drain's idle check (npmp_newsletter_queue_work_waits()).
+		if ( "SELECT id FROM wp_npmp_newsletter_queue WHERE status = 'pending' LIMIT 1" === $sql ) {
+			foreach ( $this->rows as $r ) {
+				if ( 'pending' === $r->status ) {
+					return (string) $r->id;
+				}
+			}
+			return null;
 		}
 		throw new Exception( 'Unexpected get_var: ' . $sql );
 	}
@@ -373,6 +411,11 @@ function fresh( $current = true ) {
 	global $wpdb;
 	$wpdb                    = new T_Wpdb();
 	$GLOBALS['t_options']    = array( 'npmp_newsletter_rate_limit' => 10 );
+	$GLOBALS['t_opt_cache']  = array();
+	$GLOBALS['t_cleared']    = array();
+	$GLOBALS['t_cleared_locked'] = array();
+	$GLOBALS['t_armed']      = array();
+	$GLOBALS['t_armed_at']   = array();
 	$GLOBALS['t_transients'] = array();
 	$GLOBALS['t_meta']       = array();
 	$GLOBALS['t_filters']    = array();
@@ -386,6 +429,15 @@ function fresh( $current = true ) {
 		$wpdb->indexes[]                                       = 'status_queued';
 		$GLOBALS['t_options']['npmp_newsletter_queue_db_version'] = NPMP_NEWSLETTER_QUEUE_DB_VERSION;
 	}
+}
+
+/**
+ * One drain run a minute or more after the last batch, the way the per-minute
+ * schedule runs it. The 55-second spacing has its own section below.
+ */
+function drain() {
+	unset( $GLOBALS['t_options']['npmp_newsletter_queue_last_batch'], $GLOBALS['t_opt_cache']['npmp_newsletter_queue_last_batch'] );
+	NPMP_Newsletter_Manager::process_queue();
 }
 
 /** Pretend the wait ran out for every row waiting on a retry. */
@@ -425,7 +477,7 @@ echo "One minute of mail server trouble no longer drops the batch\n";
 fresh();
 $wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org', 'cy@example.org' ) );
 $GLOBALS['t_mail_plan']['ann@example.org'] = array( false );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 $ann = $wpdb->row( 'ann@example.org' );
 check( 'the drain asks only for rows whose wait ran out', true, false !== strpos( end( $wpdb->selects ), '( retry_at IS NULL OR retry_at <= %s )' ) );
 check( 'Ann failed once and waits', 'pending', $ann->status );
@@ -437,11 +489,11 @@ check( 'counted as one try', 1, (int) $wpdb->row( 'bob@example.org' )->attempts 
 check( 'the newsletter does not read sent while Ann waits', '', get_post_meta( 7, '_npmp_newsletter_status', true ) );
 check( 'the lock is free again', array(), $wpdb->opts );
 
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'a run inside the wait leaves Ann alone', 1, sends_to( 'ann@example.org' ) );
 
 time_passes();
-NPMP_Newsletter_Manager::process_queue();
+drain();
 $ann = $wpdb->row( 'ann@example.org' );
 check( 'after the wait Ann goes out', 'sent', $ann->status );
 check( 'on her second try', 2, (int) $ann->attempts );
@@ -455,7 +507,7 @@ $wpdb->seed( 8, array( 'dee@example.org' ) );
 $GLOBALS['t_mail_plan']['dee@example.org'] = array( false, false, false, false, false );
 $waits                                     = array();
 for ( $i = 1; $i <= 4; $i++ ) {
-	NPMP_Newsletter_Manager::process_queue();
+	drain();
 	$dee = $wpdb->row( 'dee@example.org' );
 	if ( 'pending' === $dee->status ) {
 		$waits[] = (int) round( wait_of( $dee ) / 60 );
@@ -468,7 +520,7 @@ check( 'then the row is failed', 'failed', $dee->status );
 check( 'after four tries', 4, (int) $dee->attempts );
 check( 'with the time we gave up', '2026-11-22 10:00:00', $dee->sent_at );
 check( 'and the newsletter reads sent, so Reports counts the failure', 'sent', get_post_meta( 8, '_npmp_newsletter_status', true ) );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'nobody tries a failed row again', 4, sends_to( 'dee@example.org' ) );
 
 echo "A down mail server stops the batch after three failures in a row\n";
@@ -478,11 +530,11 @@ $wpdb->seed( 9, $all );
 foreach ( $all as $email ) {
 	$GLOBALS['t_mail_plan'][ $email ] = array( false );
 }
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'three tries', 3, count( $GLOBALS['t_mail_log'] ) );
 check( 'the fourth reader was never tried', 0, (int) $wpdb->row( 'a4@example.org' )->attempts );
 check( 'and keeps no wait', null, $wpdb->row( 'a4@example.org' )->retry_at );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'the next run reaches the two left', array( 'a4@example.org', 'a5@example.org' ), array_slice( $GLOBALS['t_mail_log'], 3 ) );
 
 fresh();
@@ -491,7 +543,7 @@ $wpdb->seed( 10, $all );
 foreach ( array( 'b1', 'b2', 'b4', 'b5', 'b6' ) as $who ) {
 	$GLOBALS['t_mail_plan'][ "$who@example.org" ] = array( false );
 }
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'a success between failures starts the count over', 6, count( $GLOBALS['t_mail_log'] ) );
 check( 'so the seventh waits for the next run', 0, (int) $wpdb->row( 'b7@example.org' )->attempts );
 
@@ -499,13 +551,13 @@ echo "The drain upgrades the table before it sends\n";
 fresh( false );
 $wpdb->seed( 16, array( 'up@example.org' ) );
 $GLOBALS['t_mail_plan']['up@example.org'] = array( false );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'it ran the upgrade once', 1, count( $GLOBALS['t_dbdelta'] ) );
 check( 'and recorded the version', NPMP_NEWSLETTER_QUEUE_DB_VERSION, get_option( 'npmp_newsletter_queue_db_version' ) );
 check( 'then drained with retries', true, false !== strpos( end( $wpdb->selects ), 'retry_at' ) );
 check( 'so the failed send waits for another try', 'pending', $wpdb->row( 'up@example.org' )->status );
 check( 'and both locks are free', array(), $wpdb->opts );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'the next drain leaves the table alone', 1, count( $GLOBALS['t_dbdelta'] ) );
 
 echo "While another request upgrades the table, the drain runs the 2026.11.26 way\n";
@@ -513,7 +565,7 @@ fresh( false );
 $wpdb->opts['npmp_queue_lock_newsletter_queue_schema'] = (string) time();
 $wpdb->seed( 11, array( 'old@example.org', 'ok@example.org' ) );
 $GLOBALS['t_mail_plan']['old@example.org'] = array( false );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'the query names no new column', false, strpos( end( $wpdb->selects ), 'retry_at' ) );
 check( 'the failure is final at once', 'failed', $wpdb->row( 'old@example.org' )->status );
 check( 'and the other reader still goes out', 'sent', $wpdb->row( 'ok@example.org' )->status );
@@ -527,7 +579,7 @@ add_filter( 'npmp_mail_queue_batch_seconds', static fn( $s, $queue ) => 'newslet
 $GLOBALS['t_on_mail'] = static function () {
 	usleep( 100000 );
 };
-NPMP_Newsletter_Manager::process_queue();
+drain();
 $tried = count( $GLOBALS['t_mail_log'] );
 check( 'it stopped partway', true, $tried >= 1 && $tried < 5 );
 check( 'the readers it never reached wait untouched', true, 'pending' === $wpdb->row( 'c5@example.org' )->status && 0 === (int) $wpdb->row( 'c5@example.org' )->attempts );
@@ -542,7 +594,7 @@ $GLOBALS['t_on_mail'] = static function () {
 	$GLOBALS['wpdb']->opts['npmp_queue_lock_newsletter'] = 'theirs';
 	npmp_mail_queue_lock_stamp( 'newsletter', (string) ( time() - 31 ) );
 };
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'one send, then it stopped', 1, count( $GLOBALS['t_mail_log'] ) );
 check( 'the other run keeps its lock', 'theirs', $wpdb->opts['npmp_queue_lock_newsletter'] ?? null );
 
@@ -602,7 +654,7 @@ check( 'while another request upgrades, this one waits its turn', 0, count( $GLO
 check( 'and records nothing', false, get_option( 'npmp_newsletter_queue_db_version' ) );
 $wpdb->seed( 14, array( 'mid@example.org' ) );
 $GLOBALS['t_mail_plan']['mid@example.org'] = array( false );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'its drain still sends, the old way', 'failed', $wpdb->row( 'mid@example.org' )->status );
 
 fresh( false );
@@ -614,7 +666,7 @@ check( 'with the lock free', array(), $wpdb->opts );
 npmp_maybe_create_newsletter_queue_table();
 check( 'so the next load skips it', 1, count( $GLOBALS['t_dbdelta'] ) );
 $wpdb->seed( 15, array( 'still@example.org' ) );
-NPMP_Newsletter_Manager::process_queue();
+drain();
 check( 'and newsletters keep going out', 'sent', $wpdb->row( 'still@example.org' )->status );
 
 fresh( false );
@@ -640,6 +692,85 @@ $GLOBALS['t_can']  = false;
 npmp_maybe_upgrade_newsletter_queue_in_admin();
 check( 'nor does an admin-post form from someone who can\'t manage options', 0, count( $GLOBALS['t_dbdelta'] ) );
 $GLOBALS['t_can'] = true;
+
+echo "The real process_queue() keeps batches 55 seconds apart, inside its lock\n";
+fresh();
+NPMP_Newsletter_Manager::process_queue();
+check( 'an empty queue writes no batch stamp', false, get_option( 'npmp_newsletter_queue_last_batch' ) );
+fresh();
+$wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org' ) );
+$GLOBALS['t_on_mail'] = static function () {
+	$GLOBALS['t_stamp_at_mail'][] = $GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] ?? null;
+};
+$GLOBALS['t_stamp_at_mail'] = array();
+$before = time();
+NPMP_Newsletter_Manager::process_queue();
+$after = time();
+$stamp = (int) get_option( 'npmp_newsletter_queue_last_batch' );
+check( 'a batch with rows stamps its start time', true, $stamp >= $before && $stamp <= $after );
+check( 'written before the first send, so a runner looking mid-batch sees it', true, null !== ( $GLOBALS['t_stamp_at_mail'][0] ?? null ) && (int) $GLOBALS['t_stamp_at_mail'][0] === $stamp );
+check( 'and the drain cleared itself inside the lock once the queue emptied', array( true ), array_values( array_unique( $GLOBALS['t_cleared_locked'] ) ) );
+$GLOBALS['t_on_mail'] = null;
+
+fresh();
+$wpdb->seed( 7, array( 'ann@example.org' ) );
+$wpdb->opts['npmp_queue_lock_newsletter'] = (string) time();
+NPMP_Newsletter_Manager::process_queue();
+check( 'another run holds the lock: no send', 0, sends_to( 'ann@example.org' ) );
+check( 'and no stamp', false, get_option( 'npmp_newsletter_queue_last_batch' ) );
+
+fresh();
+$wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org' ) );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 10;
+NPMP_Newsletter_Manager::process_queue();
+check( 'a batch 10 seconds ago: this run mails nothing', array(), $GLOBALS['t_mail_log'] );
+check( 'keeps the old stamp', time() - 10, (int) get_option( 'npmp_newsletter_queue_last_batch' ) );
+check( 'leaves the drain armed (no clear)', array(), $GLOBALS['t_cleared'] );
+check( 'and frees the lock', false, isset( $wpdb->opts['npmp_queue_lock_newsletter'] ) );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 54;
+$GLOBALS['t_opt_cache'] = array();
+NPMP_Newsletter_Manager::process_queue();
+check( '54 seconds after: still nothing', array(), $GLOBALS['t_mail_log'] );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 55;
+$GLOBALS['t_opt_cache'] = array();
+NPMP_Newsletter_Manager::process_queue();
+check( '55 seconds after: the batch goes out, so a per-minute event a second early never skips a minute', 2, count( $GLOBALS['t_mail_log'] ) );
+
+echo "A stamp this request cached can't let a second batch through\n";
+fresh();
+$wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org' ) );
+// This request read the stamp an hour ago (queue_newsletter()'s arm did).
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 3600;
+get_option( 'npmp_newsletter_queue_last_batch' );
+// Another cron runner mails a batch and stamps it now.
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time();
+NPMP_Newsletter_Manager::process_queue();
+check( 'process_queue() reads the fresh stamp and mails nothing', array(), $GLOBALS['t_mail_log'] );
+get_option( 'npmp_newsletter_queue_last_batch' );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 3600;
+$GLOBALS['t_opt_cache']['npmp_newsletter_queue_last_batch'] = time();
+check( 'npmp_newsletter_queue_earliest_batch() reads past the cache too', time() - 3540, npmp_newsletter_queue_earliest_batch() );
+
+echo "drain_now() while another run holds the lock\n";
+fresh();
+$GLOBALS['t_options']['npmp_enabled_features'] = array( 'members' => true, 'newsletters' => true );
+$wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org' ) );
+$wpdb->opts['npmp_queue_lock_newsletter'] = (string) time();
+npmp_newsletter_queue_drain_now( false );
+check( 'no send while the other run holds the lock', array(), $GLOBALS['t_mail_log'] );
+check( 'the drain gets armed for the rest', array( 'npmp_process_queued_newsletters' ), $GLOBALS['t_armed'] );
+// The holder stamps before it mails, so the arm lands a minute after it.
+fresh();
+$GLOBALS['t_options']['npmp_enabled_features'] = array( 'members' => true, 'newsletters' => true );
+$wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org' ) );
+$wpdb->opts['npmp_queue_lock_newsletter']                = (string) time();
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time() - 70;
+get_option( 'npmp_newsletter_queue_last_batch' );
+$GLOBALS['t_options']['npmp_newsletter_queue_last_batch'] = time();
+npmp_newsletter_queue_drain_now( false );
+check( 'a holder that stamped now: drain_now() mails nothing', array(), $GLOBALS['t_mail_log'] );
+npmp_newsletter_queue_arm();
+check( 'and the caller\'s arm lands a minute after the holder\'s stamp', true, isset( $GLOBALS['t_armed_at'][0] ) && abs( $GLOBALS['t_armed_at'][0] - ( time() + 60 ) ) <= 1 );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );

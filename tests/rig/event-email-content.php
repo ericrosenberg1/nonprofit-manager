@@ -370,6 +370,9 @@ $sent = npmp_scheduled_emails_sweep();
 // One run sends the oldest rows first, up to the rate limit, so rows another
 // rig left pending can push this email past the first run. Drain the queue.
 for ( $rig_i = 0; $rig_i < 50 && (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM {$GLOBALS['wpdb']->prefix}npmp_newsletter_queue WHERE status = 'pending'" ) > 0; $rig_i++ ) {
+	// Each run here stands for a later cron minute, so the last batch is a
+	// minute old. process_queue() mails nothing within 55 seconds of it.
+	delete_option( 'npmp_newsletter_queue_last_batch' );
 	NPMP_Newsletter_Manager::process_queue();
 }
 $msgs = rig_sink_messages( $sink_file );
@@ -424,8 +427,12 @@ $date_words = function ( $m ) {
 	return preg_match( '/on <strong>([^<]*)<\/strong>/', $m['body'], $x ) ? $x[1] : '';
 };
 printf( "  calendar parts: test %s | real %s\n", json_encode( $calendar( $test ) ), json_encode( $calendar( $real ) ) );
-rig_check( 'Neither message carries a calendar part', array( false, false ), array( in_array( true, $calendar( $test ), true ), in_array( true, $calendar( $real ), true ) ) );
-rig_check( 'Same Content-Type', $test['headers']['content-type'] ?? null, $real['headers']['content-type'] ?? null );
+// Both carry the event's .ics since commit cf38a33 (includes/npmp-event-ics.php).
+rig_check( 'Both messages carry the same calendar part', array( true, true ), array( $calendar( $test )['text/calendar'] && $calendar( $test ) === $calendar( $real ), $calendar( $real )['.ics'] ) );
+$no_boundary = function ( $values ) {
+	return preg_replace( '/boundary="?[^";\s]+"?/', 'boundary=x', (array) $values );
+};
+rig_check( 'Same Content-Type, MIME boundary aside', $no_boundary( $test['headers']['content-type'] ?? array() ), $no_boundary( $real['headers']['content-type'] ?? array() ) );
 rig_check( 'Same [ical_link] address', $ical( $test ), $ical( $real ) );
 rig_check( 'Same date words', $date_words( $test ), $date_words( $real ) );
 printf( "  date words: \"%s\"\n", $date_words( $real ) );
@@ -447,6 +454,15 @@ $norm = function ( $html ) {
 	$html = preg_replace( '/<img src="[^"]*npmp_track[^"]*"[^>]*>|<img src="[^"]*npmp-open[^"]*"[^>]*>|<img[^>]*width="1" height="1"[^>]*>/', '', (string) $html );
 	// Signed links carry the time they were made.
 	$html = preg_replace( '/\b(expires|token)=[^&"\s]+/', '$1=x', (string) $html );
+	// Each message has its own MIME boundary, and the .ics its send time.
+	$html = preg_replace( '/b1=_[A-Za-z0-9]+/', 'b1=_x', $html );
+	$html = preg_replace_callback(
+		'/(filename=\S+\.ics)\s+([A-Za-z0-9+\/=\s]+?)\s*(--b1=_x--)/',
+		function ( $m ) {
+			return $m[1] . ' ' . preg_replace( '/DTSTAMP:[^\r\n]*/', 'DTSTAMP:x', base64_decode( preg_replace( '/\s+/', '', $m[2] ) ) ) . ' ' . $m[3];
+		},
+		$html
+	);
 	return trim( preg_replace( '/\s+/', ' ', $html ) );
 };
 $tb = $norm( $test['body'] );
@@ -461,7 +477,7 @@ if ( $tb !== $rb ) {
 		echo '  only in real: ', substr( $l, 0, 160 ), "\n";
 	}
 }
-rig_check( 'Bodies match once the open pixel is out', $tb, $rb );
+rig_check( 'Bodies match once the open pixel, MIME boundary, and .ics send time are out', $tb, $rb );
 
 /* ---------------------------------------------------------------------------
  * Clean up.
