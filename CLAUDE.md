@@ -719,6 +719,20 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   modal and banner wait (`npmp_getting_started_should_show()`), and "Hide this list" (option
   `npmp_getting_started_dismissed`) hands the screen back to them. Unit `tests/test-getting-started.php`, rig
   `tests/rig/getting-started.php` (`wp eval-file`, sets aside the site's own form pages and puts them back).
+- **Setup goals and the setup guide sign-up** (since the release after 2026.12.2). The wizard's Step 1 asks what the owner
+  wants to do first (`npmp_setup_goal_choices()`: donations, events, members, email, switch), a role, and a list size, all
+  optional, and ticks the parts each goal needs. We save them in option `npmp_setup_goals` (not autoloaded, with
+  `saved_at`) through `npmp_setup_goals_clean()`. The Get started list puts the picked goals' steps first and shows at most
+  4 (`npmp_getting_started_focus()`), folds the rest under "More steps", and counts every step. The switch goal swaps the
+  contact step for Switch Plugins. Three days after setup, `npmp_goal_nudge_item()` shows one dismissible notice for the
+  first open step of a picked goal, only while the list itself would show (so never beside the Pro notice or the tour),
+  never on the Overview or the wizard, and never over the credit ask or the review nudge. The opt-in stays unticked. With
+  it ticked, `npmp_subscribe_to_newsletter()` posts only email, goals, role, plugin version, and `source` to
+  `NPMP_SETUP_SIGNUP_URL` (nonprofitmanager.app/wp-json/npm/v1/signup, the site repo's `wordpress/mu-plugins/npm-signup.php`),
+  and falls back to Listmonk's public endpoint with the address alone. Size never leaves the site. The site route keeps
+  each sign-up in `wp_npm_signups` and subscribes through Listmonk's public endpoint, which takes no attributes, so the
+  goals reach Listmonk only once an API user exists. Unit `tests/test-getting-started.php`, `tests/test-marketing-optin.php`,
+  `tests/test-setup-wizard-redirect.php`, rig `tests/rig/getting-started.php`.
 - The X share uses OAuth 1.0a with HMAC-SHA1 (`includes/social-sharing/networks/x-twitter.php`).
   Never exercised against the live X API.
 
@@ -730,7 +744,10 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- (none)
+- Added a first setup question about your goals, and the Get started list now puts the steps for those goals first.
+- Added a reminder three days after setup that names your next step and offers a hand.
+- Added a first-newsletter step to the Get started list.
+- Changed the setup guide opt-in to say what it sends and where, with a link to the privacy policy.
 
 Pro (licence server changelog):
 - (none)

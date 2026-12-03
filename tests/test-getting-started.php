@@ -44,6 +44,8 @@ function t_item( array $items, $id ) {
 }
 
 $urls = array(
+	'switch_plugins'    => 'https://x.test/wp-admin/admin.php?page=npmp_import_hub',
+	'add_newsletter'    => 'https://x.test/wp-admin/post-new.php?post_type=npmp_newsletter',
 	'add_contact'       => 'https://x.test/wp-admin/admin.php?page=npmp_members&action=new',
 	'import'            => 'https://x.test/wp-admin/admin.php?page=npmp_import',
 	'payment_settings'  => 'https://x.test/wp-admin/admin.php?page=npmp_payment_settings',
@@ -152,6 +154,52 @@ check( 'the tour modal waits behind the list', 2, substr_count( $tour, 'self::ge
 check( 'the Pro notice waits behind the list', true, false !== strpos( $notice, 'npmp_getting_started_should_show()' ) );
 check( 'hiding the list is nonce-guarded', true, false !== strpos( $wiring, "check_admin_referer( 'npmp_getting_started_hide' )" ) );
 check( 'a draft Donate page never becomes the saved donation page', 1, preg_match( "/'donation' === \\\$kind && 'publish' === \\\$status/", $wiring ) );
+
+echo "\nGoals from setup\n";
+check( 'unknown answers drop out, goals keep the wizard order', array( 'goals' => array( 'donations', 'email' ), 'role' => '', 'size' => '' ), npmp_setup_goals_clean( array( 'email', 'hack', 'donations' ), 'king', 'huge' ) );
+check( 'known role and size stay', array( 'goals' => array(), 'role' => 'board', 'size' => '100_500' ), npmp_setup_goals_clean( 'nope', 'board', '100_500' ) );
+check( 'email needs contacts and newsletters', array( 'members', 'newsletters' ), npmp_setup_goal_features( array( 'email' ) ) );
+check( 'features never repeat', array( 'members', 'newsletters', 'calendar' ), npmp_setup_goal_features( array( 'email', 'members', 'events' ) ) );
+
+$every = array(
+	'features' => array( 'members' => true, 'newsletters' => true, 'donations' => true, 'calendar' => true ),
+	'urls'     => $urls,
+);
+$items = npmp_getting_started_items( $every );
+check( 'with newsletters on: a first-newsletter step', 'contact,payment,donation_page,event,calendar_page,signup_page,newsletter', t_ids( $items ) );
+$split = npmp_getting_started_focus( $items, array() );
+check( 'no goals: the first four up front', 'contact,payment,donation_page,event', t_ids( $split['focus'] ) );
+check( 'no goals: the rest folded', 'calendar_page,signup_page,newsletter', t_ids( $split['rest'] ) );
+$split = npmp_getting_started_focus( $items, array( 'events' ) );
+check( 'events first, topped up to four', 'event,calendar_page,contact,payment', t_ids( $split['focus'] ) );
+$split = npmp_getting_started_focus( $items, array( 'email', 'donations' ) );
+check( 'goals in the order picked', 'contact,signup_page,newsletter,payment', t_ids( $split['focus'] ) );
+check( 'and the rest after', 'donation_page,event,calendar_page', t_ids( $split['rest'] ) );
+check( 'nothing lost or doubled', 7, count( $split['focus'] ) + count( $split['rest'] ) );
+
+$every['goals'] = array( 'switch' );
+$switch         = t_item( npmp_getting_started_items( $every ), 'contact' );
+check( 'switchers get Switch Plugins first', 'Move your contacts to Nonprofit Manager', $switch['title'] );
+check( 'and Switch Plugins as the first link', array( 'Switch Plugins', 'Import a list' ), array_keys( $switch['links'] ) );
+check( 'pointing at the hub', $urls['switch_plugins'], $switch['links']['Switch Plugins'] ?? '' );
+
+echo "\nThe goal reminder\n";
+$day   = 86400;
+$items = npmp_getting_started_items( $every );
+check( 'no goals, no reminder', null, npmp_goal_nudge_pick( $items, array(), 1000, 1000 + 4 * $day ) );
+check( 'waits three days', null, npmp_goal_nudge_pick( $items, array( 'events' ), 1000, 1000 + 2 * $day ) );
+$pick = npmp_goal_nudge_pick( $items, array( 'events' ), 1000, 1000 + 3 * $day );
+check( 'then names the first open step for the goal', 'event', $pick['id'] ?? '' );
+$every['events'] = 1;
+$pick            = npmp_goal_nudge_pick( npmp_getting_started_items( $every ), array( 'events' ), 1000, 1000 + 3 * $day );
+check( 'skips a done step', 'calendar_page', $pick['id'] ?? '' );
+check( 'never a step for a goal not picked', null, npmp_goal_nudge_pick( array( t_item( $items, 'payment' ) ), array( 'events' ), 1000, 1000 + 9 * $day ) );
+check( 'no setup time, no reminder', null, npmp_goal_nudge_pick( $items, array( 'events' ), 0, 9 * $day ) );
+
+$wiring = file_get_contents( dirname( __DIR__ ) . '/includes/npmp-getting-started.php' );
+check( 'the reminder waits for the Get started list rules', 1, preg_match( '/function npmp_goal_nudge_item\(\)[\s\S]*?npmp_getting_started_should_show\(\)/', $wiring ) );
+check( 'the reminder dismissal is nonce-guarded', true, false !== strpos( $wiring, "check_admin_referer( 'npmp_goal_nudge_dismiss' )" ) );
+check( 'the reminder offers a hand', true, false !== strpos( $wiring, 'nonprofitmanager.app/contact/' ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

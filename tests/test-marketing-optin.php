@@ -112,6 +112,34 @@ check( 'a DNS failure returns false', false, npmp_subscribe_to_newsletter( 'ann@
 $npmp_test_http = npmp_test_reply( 200, '<html></html>' );
 check( 'a non-listmonk 200 returns false', false, npmp_subscribe_to_newsletter( 'ann@example.org', 'Ann' ) );
 
+echo "\nSetup sign-up with goals\n";
+function npmp_get_free_version() {
+	return '2026.12.3';
+}
+$npmp_test_posts = array();
+$npmp_test_http  = npmp_test_reply( 200, '{"ok":true}' );
+check( 'our route accepts the signup', true, npmp_subscribe_to_newsletter( 'ann@example.org', 'Ann', array( 'events', 'email' ), 'board' ) );
+check( 'one request, to our route', 1, count( $npmp_test_posts ) );
+check( 'the route sits on nonprofitmanager.app', 'nonprofitmanager.app', parse_url( $npmp_test_posts[0]['url'], PHP_URL_HOST ) );
+check( 'no redirects', 0, $npmp_test_posts[0]['args']['redirection'] );
+$body = json_decode( $npmp_test_posts[0]['args']['body'], true );
+check( 'only email, goals, role, version, and source leave the site', array( 'email', 'goals', 'role', 'plugin_version', 'source' ), array_keys( $body ) );
+check( 'goals go as sent', array( 'events', 'email' ), $body['goals'] );
+check( 'the plugin version goes', '2026.12.3', $body['plugin_version'] );
+check( 'no name leaves the site this way', false, isset( $body['name'] ) );
+
+$npmp_test_posts = array();
+$npmp_test_http  = npmp_test_reply( 404, '{"code":"rest_no_route"}' );
+npmp_subscribe_to_newsletter( 'ann@example.org', 'Ann', array(), '' );
+check( 'a missing route falls back to the list', 2, count( $npmp_test_posts ) );
+check( 'and the fallback goes to listmonk', NPMP_NEWSLETTER_SUBSCRIBE_URL, $npmp_test_posts[1]['url'] );
+check( 'an empty ok reply is a failure', 'HTTP 200', npmp_setup_signup_outcome( npmp_test_reply( 200, '{"ok":false}' ) ) );
+check( 'an HTML 200 is a failure', 'HTTP 200', npmp_setup_signup_outcome( npmp_test_reply( 200, '<html>' ) ) );
+
+$npmp_test_posts = array();
+npmp_subscribe_to_newsletter( 'ann@example.org', 'Ann' );
+check( 'without goals we skip our route', NPMP_NEWSLETTER_SUBSCRIBE_URL, $npmp_test_posts[0]['url'] );
+
 $before = count( $npmp_test_posts );
 check( 'a bad address returns false', false, npmp_subscribe_to_newsletter( 'not-an-email', 'Ann' ) );
 check( 'a bad address makes no request', $before, count( $npmp_test_posts ) );
@@ -120,6 +148,10 @@ echo "\nWizard and welcome screen\n";
 $wizard   = file_get_contents( dirname( __DIR__ ) . '/includes/npmp-setup-wizard.php' );
 $settings = file_get_contents( dirname( __DIR__ ) . '/includes/npmp-admin-settings.php' );
 check( 'wizard uses the opt-in result', 1, preg_match( '/\$optin_result = npmp_subscribe_to_newsletter\(/', $wizard ) );
+check( 'wizard sends the goals and role', 1, preg_match( "/npmp_subscribe_to_newsletter\([^;]*\\\$setup_answers\['goals'\], \\\$setup_answers\['role'\]/", $wizard ) );
+check( 'wizard names what leaves the site', true, false !== strpos( $wizard, 'the goals and role you picked, and your plugin version to nonprofitmanager.app' ) );
+check( 'wizard links the privacy policy', true, false !== strpos( $wizard, 'https://nonprofitmanager.app/privacy-policy/' ) );
+check( 'the opt-in box starts unticked', 1, preg_match( '/<input type="checkbox" name="npmp_setup_email_optin" value="1" onchange=/', $wizard ) );
 check( 'wizard passes the result on the redirect', 1, preg_match( "/add_query_arg\( 'npmp_optin', \\\$optin_result/", $wizard ) );
 foreach ( array( 'sent', 'failed', 'invalid' ) as $state ) {
 	check( "welcome screen handles $state", 1, preg_match( "/'$state' === \\\$optin_result/", $settings ) );

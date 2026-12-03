@@ -6,6 +6,8 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/npmp-getting-started-pure.php';
+
 /*
  * Activation redirect.
  *
@@ -334,6 +336,19 @@ add_action(
 				// nonprofit, the labels the plugin has always used.
 				npmp_set_org_type( isset( $_POST['npmp_org_type'] ) ? sanitize_key( wp_unslash( $_POST['npmp_org_type'] ) ) : '' );
 
+				// Goals, role, and size (Step 1, every one optional). We keep
+				// them on this site to order the Get started list. Only goals
+				// and role leave the site, and only with the opt-in ticked.
+				$setup_answers = array( 'goals' => array(), 'role' => '', 'size' => '' );
+				if ( function_exists( 'npmp_setup_goals_save' ) ) {
+					$setup_answers = npmp_setup_goals_clean(
+						isset( $_POST['npmp_setup_goals'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['npmp_setup_goals'] ) ) : array(),
+						isset( $_POST['npmp_setup_role'] ) ? sanitize_key( wp_unslash( $_POST['npmp_setup_role'] ) ) : '',
+						isset( $_POST['npmp_setup_size'] ) ? sanitize_key( wp_unslash( $_POST['npmp_setup_size'] ) ) : ''
+					);
+					npmp_setup_goals_save( $setup_answers );
+				}
+
 				// Save selected features
 				$enabled = array(
 					'members'     => isset( $_POST['npmp_feature_members'] ),
@@ -373,7 +388,7 @@ add_action(
 					$wizard_email = sanitize_email( wp_unslash( $_POST['npmp_setup_email'] ) );
 					if ( is_email( $wizard_email ) && function_exists( 'npmp_subscribe_to_newsletter' ) ) {
 						$current_user = wp_get_current_user();
-						$optin_result = npmp_subscribe_to_newsletter( $wizard_email, $current_user ? $current_user->display_name : '' ) ? 'sent' : 'failed';
+						$optin_result = npmp_subscribe_to_newsletter( $wizard_email, $current_user ? $current_user->display_name : '', $setup_answers['goals'], $setup_answers['role'] ) ? 'sent' : 'failed';
 					} else {
 						$optin_result = 'invalid';
 					}
@@ -552,9 +567,9 @@ function npmp_render_setup_wizard() {
 			<p class="subtitle">
 				<?php
 				if ( 'pro' === $version ) {
-					esc_html_e( 'Thanks for upgrading to Pro. You can set up your site in three steps.', 'nonprofit-manager' );
+					esc_html_e( 'Thanks for upgrading to Pro. You can set up your site in four steps.', 'nonprofit-manager' );
 				} else {
-					esc_html_e( 'You can set up your site in three steps. Each stays easy to change later.', 'nonprofit-manager' );
+					esc_html_e( 'You can set up your site in four steps. Each stays easy to change later.', 'nonprofit-manager' );
 				}
 				?>
 			</p>
@@ -563,8 +578,42 @@ function npmp_render_setup_wizard() {
 				<?php wp_nonce_field( 'npmp_setup_wizard', 'npmp_setup_nonce' ); ?>
 				<input type="hidden" name="npmp_setup_step" value="complete">
 
+				<fieldset class="npmp-wizard-step npmp-setup-goals">
+				<legend><h2><?php esc_html_e( 'Step 1: What do you want to do first?', 'nonprofit-manager' ); ?></h2></legend>
+				<p><?php esc_html_e( 'Tick what matters most, and Nonprofit Manager puts those steps first on your Get started list. Every question here is optional.', 'nonprofit-manager' ); ?></p>
+				<?php $npmp_saved_goals = function_exists( 'npmp_setup_goals' ) ? npmp_setup_goals() : array( 'goals' => array(), 'role' => '', 'size' => '' ); ?>
+				<div class="feature-grid npmp-goal-grid">
+					<?php foreach ( npmp_setup_goal_choices() as $goal_key => $goal ) : ?>
+						<div class="feature-card<?php echo in_array( $goal_key, $npmp_saved_goals['goals'], true ) ? ' selected' : ''; ?>">
+							<label>
+								<span class="feature-card__title">
+									<input type="checkbox" name="npmp_setup_goals[]" value="<?php echo esc_attr( $goal_key ); ?>" data-features="<?php echo esc_attr( implode( ' ', $goal['features'] ) ); ?>" <?php checked( in_array( $goal_key, $npmp_saved_goals['goals'], true ) ); ?> onchange="npmpPickGoal(this)">
+									<?php echo esc_html( $goal['label'] ); ?>
+								</span>
+							</label>
+						</div>
+					<?php endforeach; ?>
+				</div>
+				<p class="npmp-setup-about">
+					<label for="npmp-setup-role"><?php esc_html_e( 'Your role', 'nonprofit-manager' ); ?></label>
+					<select id="npmp-setup-role" name="npmp_setup_role">
+						<option value=""><?php esc_html_e( 'Skip', 'nonprofit-manager' ); ?></option>
+						<?php foreach ( npmp_setup_role_choices() as $role_key => $role_label ) : ?>
+							<option value="<?php echo esc_attr( $role_key ); ?>" <?php selected( $npmp_saved_goals['role'], $role_key ); ?>><?php echo esc_html( $role_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<label for="npmp-setup-size"><?php esc_html_e( 'People on your list', 'nonprofit-manager' ); ?></label>
+					<select id="npmp-setup-size" name="npmp_setup_size">
+						<option value=""><?php esc_html_e( 'Skip', 'nonprofit-manager' ); ?></option>
+						<?php foreach ( npmp_setup_size_choices() as $size_key => $size_label ) : ?>
+							<option value="<?php echo esc_attr( $size_key ); ?>" <?php selected( $npmp_saved_goals['size'], $size_key ); ?>><?php echo esc_html( $size_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</p>
+				</fieldset>
+
 				<fieldset class="npmp-wizard-step">
-				<legend><h2><?php esc_html_e( 'Step 1: What kind of group do you run?', 'nonprofit-manager' ); ?></h2></legend>
+				<legend><h2><?php esc_html_e( 'Step 2: What kind of group do you run?', 'nonprofit-manager' ); ?></h2></legend>
 				<p><?php esc_html_e( 'Pick the closest match, and you\'ll see words that fit your group, like Supporters instead of Donors. You can change it later in General Settings.', 'nonprofit-manager' ); ?></p>
 
 				<div class="feature-grid npmp-org-type-grid">
@@ -599,7 +648,7 @@ function npmp_render_setup_wizard() {
 				</fieldset>
 
 				<fieldset class="npmp-wizard-step">
-				<legend><h2><?php esc_html_e( 'Step 2: Which parts do you want?', 'nonprofit-manager' ); ?></h2></legend>
+				<legend><h2><?php esc_html_e( 'Step 3: Which parts do you want?', 'nonprofit-manager' ); ?></h2></legend>
 				<p><?php esc_html_e( 'Tick the parts you\'ll use. You can turn any of them on or off later on the Overview screen.', 'nonprofit-manager' ); ?></p>
 
 				<?php $npmp_feature_names = npmp_feature_names(); ?>
@@ -658,7 +707,7 @@ function npmp_render_setup_wizard() {
 				</fieldset>
 
 				<fieldset class="npmp-wizard-step">
-				<legend><h2><?php esc_html_e( 'Step 3: Pages for your visitors', 'nonprofit-manager' ); ?></h2></legend>
+				<legend><h2><?php esc_html_e( 'Step 4: Pages for your visitors', 'nonprofit-manager' ); ?></h2></legend>
 				<p class="npmp-setup-pages">
 					<label>
 						<input type="checkbox" name="npmp_setup_make_pages" value="1" checked>
@@ -678,11 +727,11 @@ function npmp_render_setup_wizard() {
 					</div>
 				<?php endif; ?>
 
-				<h2><?php esc_html_e( 'Optional', 'nonprofit-manager' ); ?></h2>
+				<h2><?php esc_html_e( 'Want a hand with setup?', 'nonprofit-manager' ); ?></h2>
 				<p class="npmp-setup-optin">
 					<label>
 						<input type="checkbox" name="npmp_setup_email_optin" value="1" onchange="document.getElementById('npmp-setup-email').disabled = !this.checked;">
-						<?php esc_html_e( 'Email me setup tips and Nonprofit Manager product updates.', 'nonprofit-manager' ); ?>
+						<?php esc_html_e( 'Email me a short setup guide for the goals I picked, plus Nonprofit Manager news.', 'nonprofit-manager' ); ?>
 					</label>
 					<br>
 					<label for="npmp-setup-email" class="screen-reader-text"><?php esc_html_e( 'Email address for setup tips', 'nonprofit-manager' ); ?></label>
@@ -695,7 +744,10 @@ function npmp_render_setup_wizard() {
 						style="margin-top: 6px; max-width: 320px;"
 					>
 					<br>
-					<span class="description"><?php esc_html_e( 'Off unless checked. Double opt-in, unsubscribe any time.', 'nonprofit-manager' ); ?></span>
+					<span class="description">
+						<?php esc_html_e( 'Off unless you tick the box. With the box ticked, Nonprofit Manager sends this address, the goals and role you picked, and your plugin version to nonprofitmanager.app (Rosenberg Digital LLC), and we add you to our email list. You get a confirmation email first, and you can unsubscribe from any email.', 'nonprofit-manager' ); ?>
+						<a href="https://nonprofitmanager.app/privacy-policy/" target="_blank" rel="noopener"><?php esc_html_e( 'Privacy policy', 'nonprofit-manager' ); ?></a>
+					</span>
 				</p>
 
 				<?php submit_button( __( 'Complete Setup', 'nonprofit-manager' ), 'primary', 'submit', false ); ?>
@@ -715,6 +767,20 @@ function npmp_render_setup_wizard() {
 				card.classList.remove('selected');
 			});
 			radio.closest('.feature-card').classList.add('selected');
+		}
+		// A goal ticks the parts it needs. Unticking a goal leaves the parts alone.
+		function npmpPickGoal(box) {
+			box.closest('.feature-card').classList.toggle('selected', box.checked);
+			if (! box.checked) {
+				return;
+			}
+			box.getAttribute('data-features').split(' ').forEach(function (name) {
+				var part = document.getElementById('npmp_feature_' + name);
+				if (part && ! part.checked) {
+					part.checked = true;
+					npmpToggleFeatureCard(part);
+				}
+			});
 		}
 		function npmpToggleFeatureCard(checkbox) {
 			var card = checkbox.closest('.feature-card');
