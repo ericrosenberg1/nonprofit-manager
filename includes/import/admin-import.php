@@ -1522,7 +1522,7 @@ function npmp_import_render_styles() {
 			align-items: center;
 			text-align: center;
 			padding: 20px 12px;
-			border: 2px solid #dcdcde;
+			border: 2px solid #6b7280;
 			border-radius: 8px;
 			cursor: pointer;
 			transition: border-color 0.2s, box-shadow 0.2s;
@@ -1651,7 +1651,7 @@ function npmp_import_render_styles() {
 		}
 		.npmp-stat-imported .npmp-stat-number { color: #00a32a; }
 		.npmp-stat-updated .npmp-stat-number  { color: #0f766e; }
-		.npmp-stat-skipped .npmp-stat-number  { color: #dba617; }
+		.npmp-stat-skipped .npmp-stat-number  { color: #996800; }
 		.npmp-stat-errors .npmp-stat-number   { color: #d63638; }
 
 		/* Inline notice */

@@ -744,6 +744,20 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
+- Improved form text contrast on dark themes.
+- Strengthened input and card edges for visibility.
+- Added visible keyboard focus rings across forms and calendar.
+- Styled the default contact form like signup.
+- Matched the donate button to your form color.
+- Improved Venmo button label contrast.
+- Improved calendar weekday and phone text legibility.
+- Fixed unreadable Pro badge on light admin menus.
+- Rounded corners to 8px on tour, banners, and buttons.
+- Improved muted text contrast in admin screens.
+- Fixed calendar title unreadable on dark themes.
+- Fixed contact form missing its styles.
+- Styled donation form inputs like signup.
+- Improved muted text legibility on dark themes.
 - Added a first setup question about your goals, and the Get started list now puts the steps for those goals first.
 - Added a reminder three days after setup that names your next step and offers a hand.
 - Added a first-newsletter step to the Get started list.

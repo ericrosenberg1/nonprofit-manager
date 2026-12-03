@@ -11,11 +11,12 @@
 	--npmp-cal-accent: #0f766e;
 	--npmp-cal-border: #dcdfe3;
 	--npmp-cal-muted: #6a7178;
+	--npmp-cal-control-edge: #6b7280;
+	--npmp-cal-weekday: #1f2937;
 	--npmp-cal-today: #fff8e5;
 	--npmp-cal-radius: 8px;
 	max-width: 100%;
 	margin: 0 0 1.5rem;
-	color: #1d2327;
 	font-size: 16px;
 	line-height: 1.4;
 }
@@ -36,6 +37,7 @@
 
 .npmp-calendar-title {
 	margin: 0;
+	color: inherit;
 	font-size: 1.5rem;
 	font-weight: 700;
 	flex: 1 1 auto;
@@ -45,7 +47,7 @@
 /* View switch tabs */
 .npmp-calendar-views {
 	display: inline-flex;
-	border: 1px solid var(--npmp-cal-border);
+	border: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 	border-radius: var(--npmp-cal-radius);
 	overflow: hidden;
 }
@@ -56,10 +58,10 @@
 	min-height: 44px;
 	line-height: 1.7;
 	text-decoration: none;
-	color: #1d2327;
+	color: #1f2937;
 	background: #fff;
 	font-weight: 600;
-	border-left: 1px solid var(--npmp-cal-border);
+	border-left: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 }
 
 .npmp-calendar-views a:first-child {
@@ -69,6 +71,13 @@
 .npmp-calendar-views a:hover,
 .npmp-calendar-views a:focus {
 	background: #f0f3f6;
+}
+
+.npmp-calendar-views a:focus-visible,
+.npmp-calendar-nav a:focus-visible,
+.npmp-calendar-events a:focus-visible {
+	outline: 2px solid var(--npmp-cal-accent, #0f766e);
+	outline-offset: 2px;
 }
 
 .npmp-calendar-views a[aria-current="true"] {
@@ -92,9 +101,9 @@
 	min-height: 44px;
 	padding: 0 0.7rem;
 	text-decoration: none;
-	color: #1d2327;
+	color: #1f2937;
 	background: #fff;
-	border: 1px solid var(--npmp-cal-border);
+	border: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 	border-radius: var(--npmp-cal-radius);
 	font-weight: 600;
 }
@@ -163,7 +172,7 @@
 }
 
 .npmp-print-button:focus {
-	outline: 3px solid #0f766e;
+	outline: 3px solid var(--npmp-cal-accent, #0f766e);
 	outline-offset: 2px;
 }
 
@@ -180,6 +189,7 @@
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
+	color: #1f2937;
 	border: 1px solid var(--npmp-cal-border);
 	border-radius: var(--npmp-cal-radius);
 	overflow: hidden;
@@ -192,7 +202,7 @@
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
-	color: var(--npmp-cal-muted);
+	color: var(--npmp-cal-weekday, var(--npmp-cal-muted));
 	text-align: center;
 	border-bottom: 1px solid var(--npmp-cal-border);
 }
@@ -272,7 +282,7 @@
 	border-radius: 6px;
 	background: color-mix(in srgb, var(--npmp-cal-accent) 12%, #fff);
 	border-left: 3px solid var(--npmp-cal-accent);
-	color: #1d2327;
+	color: #1f2937;
 	text-decoration: none;
 	font-size: 0.85rem;
 	overflow: hidden;
@@ -321,6 +331,17 @@
 	border-radius: var(--npmp-cal-radius);
 	background: #fff;
 	min-width: 0;
+}
+
+/* Text on the card we paint white. A block color or background the site
+   owner picks goes back to the inherited one. */
+:where(.npmp-event) {
+	color: #1f2937;
+}
+
+.wp-block-nonprofit-manager-events.has-text-color .npmp-event,
+.wp-block-nonprofit-manager-events.has-background .npmp-event {
+	color: inherit;
 }
 
 .wp-block-nonprofit-manager-events.has-background .npmp-event {
@@ -593,7 +614,8 @@
 .npmp-events-empty {
 	padding: 1.5rem;
 	text-align: center;
-	color: var(--npmp-cal-muted);
+	color: #6b7280;
+	color: color-mix(in srgb, currentColor 75%, transparent);
 	border: 1px dashed var(--npmp-cal-border);
 	border-radius: var(--npmp-cal-radius);
 }
@@ -673,7 +695,7 @@
 	}
 
 	.npmp-calendar-table th {
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		padding: 0.4rem 0.1rem;
 		letter-spacing: 0;
 		overflow: hidden;
@@ -701,7 +723,7 @@
 	 * letter. */
 	.npmp-calendar-events a {
 		padding: 0.15rem 0.2rem;
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		line-height: 1.2;
 		white-space: normal;
 		text-overflow: clip;

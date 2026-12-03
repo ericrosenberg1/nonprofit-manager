@@ -110,7 +110,7 @@ function npmp_render_preference_checkboxes( $html ) {
 		return $html;
 	}
 
-	$prefs_html = '<fieldset class="npmp-notification-prefs" style="margin:12px 0;padding:12px;border:1px solid #ddd;border-radius:4px;">';
+	$prefs_html = '<fieldset class="npmp-notification-prefs" style="margin:12px 0;padding:12px;border:1px solid #6b7280;border-radius:8px;">';
 	$prefs_html .= '<legend style="font-weight:600;padding:0 4px;">' . esc_html__( 'Email notifications', 'nonprofit-manager' ) . '</legend>';
 
 	if ( $show_posts ) {
@@ -219,7 +219,7 @@ function npmp_manage_preferences_shortcode() {
 		 * @param string $email      The member's address from the signed link.
 		 */
 		do_action( 'npmp_preferences_saved', (int) $contact_id, wp_unslash( $_POST ), $email ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Listeners sanitize the fields they read.
-		return '<div style="background:#d4edda;border:1px solid #c3e6cb;padding:12px;border-radius:4px;margin-bottom:16px;"><p style="color:#155724;margin:0;">' . esc_html__( 'Preferences saved!', 'nonprofit-manager' ) . '</p></div>';
+		return '<div style="background:#d4edda;border:1px solid #c3e6cb;padding:12px;border-radius:8px;margin-bottom:16px;"><p style="color:#155724;margin:0;">' . esc_html__( 'Preferences saved!', 'nonprofit-manager' ) . '</p></div>';
 	}
 
 	$prefs       = npmp_get_subscriber_preferences( $contact_id );
@@ -243,7 +243,7 @@ function npmp_manage_preferences_shortcode() {
 	?>
 	<form method="post" class="npmp-manage-preferences" style="max-width:500px;">
 		<h3><?php esc_html_e( 'Email Notification Preferences', 'nonprofit-manager' ); ?></h3>
-		<p style="color:#666;"><?php /* translators: %s: subscriber's email address */ echo esc_html( sprintf( __( 'Choices for %s', 'nonprofit-manager' ), $email ) ); ?></p>
+		<p style="color:#6b7280;color:color-mix(in srgb, currentColor 75%, transparent);"><?php /* translators: %s: subscriber's email address */ echo esc_html( sprintf( __( 'Choices for %s', 'nonprofit-manager' ), $email ) ); ?></p>
 
 		<?php if ( $show_posts ) : ?>
 		<label style="display:block;margin:12px 0;"><input type="checkbox" name="npmp_notify_posts" value="1" <?php checked( $prefs['notify_posts'] ); ?> /> <?php esc_html_e( 'Email me when new posts are published', 'nonprofit-manager' ); ?></label>

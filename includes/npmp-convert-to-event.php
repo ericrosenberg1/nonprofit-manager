@@ -216,10 +216,10 @@ function npmp_convert_event_editor_button() {
 			var el = document.getElementById('npmp-convert-status');
 			el.style.display = 'block';
 			el.style.padding = '8px 12px';
-			el.style.borderRadius = '4px';
-			el.style.background = type === 'error' ? '#fef2f2' : '#f0fdf4';
-			el.style.color = type === 'error' ? '#991b1b' : '#166534';
-			el.style.border = '1px solid ' + (type === 'error' ? '#fca5a5' : '#86efac');
+			el.style.borderRadius = '8px';
+			el.style.background = type === 'error' ? '#fef2f2' : '#ecfdf5';
+			el.style.color = type === 'error' ? '#b32d2e' : '#0f766e';
+			el.style.border = '1px solid ' + (type === 'error' ? '#fca5a5' : '#a7f3d0');
 			el.innerHTML = msg;
 		}
 	}

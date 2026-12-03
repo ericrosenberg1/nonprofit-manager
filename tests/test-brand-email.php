@@ -1,0 +1,69 @@
+<?php
+/**
+ * Brand pass 2026-12: what subscribers receive does not change.
+ *
+ * Post, event, and digest emails carry the site owner's words under the
+ * owner's brand, so the brand pass leaves their HTML alone. The fixtures in
+ * tests/fixtures/email-main-*.php.txt are release 2026.12.2's files. Each
+ * function that builds one of those emails must match the fixture
+ * character for character, and the email "Powered by" line must too.
+ *
+ * The newsletter web page (a page, not an email) takes the light
+ * color-scheme metas.
+ *
+ * Run: php tests/test-brand-email.php
+ */
+
+require_once __DIR__ . '/bootstrap.php';
+
+$root = dirname( __DIR__ );
+
+/**
+ * The source of one function: from its "function name(" line to the first
+ * closing brace in column 0.
+ *
+ * @param string $src  File text.
+ * @param string $name Function name.
+ * @return string
+ */
+function brand_fn_source( $src, $name ) {
+	$start = strpos( $src, 'function ' . $name . '(' );
+	if ( false === $start ) {
+		return '';
+	}
+	$end = strpos( $src, "\n}\n", $start );
+	return false === $end ? '' : substr( $src, $start, $end - $start + 3 );
+}
+
+$now  = (string) file_get_contents( $root . '/includes/npmp-subscription-preferences.php' );
+$main = (string) file_get_contents( __DIR__ . '/fixtures/email-main-preferences.php.txt' );
+
+echo "Emails match release 2026.12.2:\n";
+foreach ( array( 'npmp_process_post_notification', 'npmp_process_weekly_digest', 'npmp_drain_digest_batch', 'npmp_email_recipient_footer' ) as $fn ) {
+	$expected = brand_fn_source( $main, $fn );
+	if ( '' === $expected ) {
+		// The footer builder lives in the can-spam file, which this pass never edits.
+		continue;
+	}
+	check( $fn . ' is not empty in the fixture', true, strlen( $expected ) > 200 );
+	check( $fn . ' builds the same email', true, $expected === brand_fn_source( $now, $fn ) );
+}
+check( 'no brand email wrapper anywhere', 0, (int) shell_exec( 'grep -rl npmp_notification_email_html ' . escapeshellarg( $root . '/includes' ) . ' | wc -l' ) );
+
+$pb_now  = (string) file_get_contents( $root . '/includes/npmp-powered-by.php' );
+$pb_main = (string) file_get_contents( __DIR__ . '/fixtures/email-main-powered-by.php.txt' );
+$email_lines = static function ( $src ) {
+	$a = strpos( $src, "'email' === \$context" );
+	$b = strpos( $src, "\$link = '<a href=\"' . \$url . '\" target", $a );
+	return substr( $src, $a, $b - $a );
+};
+check( 'email "Powered by" line is main\'s', true, $email_lines( $pb_main ) === $email_lines( $pb_now ) );
+
+echo "Newsletter web page (not an email):\n";
+$ar = (string) file_get_contents( $root . '/includes/email-newsletter/archive.php' );
+check( 'color-scheme light meta', true, false !== strpos( $ar, '<meta name="color-scheme" content="light">' ) );
+check( 'theme-color meta', true, false !== strpos( $ar, '<meta name="theme-color" content="#ffffff">' ) );
+check( 'color-scheme light in the css', true, false !== strpos( $ar, ':root{color-scheme:light}' ) );
+
+printf( "\n%d passed, %d failed\n", $pass, $fail );
+exit( $fail > 0 ? 1 : 0 );
