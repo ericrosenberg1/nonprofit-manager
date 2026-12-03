@@ -491,3 +491,6 @@ h1 .npmp-pro-badge {
 .npmp-org-city { width: 200px; }
 .npmp-org-state { width: 80px; }
 .npmp-org-zip { width: 120px; }
+
+/* Editor sidebar boxes: a select.widefat with padding overflowed the 232px sidebar by 38px (content-box). */
+.postbox select.widefat { box-sizing: border-box; max-width: 100%; }

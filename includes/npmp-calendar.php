@@ -1726,6 +1726,91 @@ function npmp_event_featured_image_size( $size, $post_id = 0 ) {
 add_filter( 'post_thumbnail_size', 'npmp_event_featured_image_size', 10, 2 );
 
 /**
+ * Whether the single event page shows its whole featured image in a block
+ * theme's Featured Image block.
+ *
+ * On by default. Returning the theme's size from npmp_event_featured_image_size
+ * turns it off along with the full-size file, and npmp_event_featured_image_uncrop
+ * turns it off alone.
+ *
+ * @param int $post_id Event ID.
+ * @return bool
+ */
+function npmp_event_featured_image_uncrops( $post_id ) {
+	$full = 'full' === apply_filters( 'npmp_event_featured_image_size', 'full', (int) $post_id, 'post-thumbnail' );
+
+	/**
+	 * Filter whether a single event page drops the Featured Image block's
+	 * aspect ratio and height, so the block shows the whole image.
+	 *
+	 * @param bool $uncrop  True unless npmp_event_featured_image_size keeps the theme's size.
+	 * @param int  $post_id Event ID.
+	 */
+	return (bool) apply_filters( 'npmp_event_featured_image_uncrop', $full, (int) $post_id );
+}
+
+/**
+ * Depth of Query Loop post templates we're inside, so a list of events on an
+ * event's page keeps its crop.
+ *
+ * @param int $change +1 entering a post template, -1 leaving, 0 to read.
+ * @return int
+ */
+function npmp_event_image_loop_depth( $change = 0 ) {
+	static $depth = 0;
+	$depth = max( 0, $depth + (int) $change );
+	return $depth;
+}
+
+/**
+ * Show the whole featured image on a single event page in a block theme.
+ *
+ * The Featured Image block crops through its aspectRatio (and height)
+ * attributes with object-fit: cover, so Twenty Twenty-Five's 3/2 cut the top
+ * and bottom off a wide poster even after we served the full file. For the
+ * queried event only, outside any Query Loop, we drop those two attributes
+ * before the block renders. Archives, lists, other posts, and a sizeSlug the
+ * theme set keep what they had.
+ *
+ * @param array $parsed_block Block being rendered.
+ * @return array
+ */
+function npmp_event_featured_image_block_data( $parsed_block ) {
+	$name = isset( $parsed_block['blockName'] ) ? (string) $parsed_block['blockName'] : '';
+	if ( 'core/post-template' === $name ) {
+		npmp_event_image_loop_depth( 1 );
+		return $parsed_block;
+	}
+	if ( 'core/post-featured-image' !== $name || npmp_event_image_loop_depth() > 0 ) {
+		return $parsed_block;
+	}
+	if ( is_admin() || is_feed() || ! is_singular( 'npmp_event' ) ) {
+		return $parsed_block;
+	}
+	$event_id = (int) get_queried_object_id();
+	if ( $event_id < 1 || (int) get_the_ID() !== $event_id || ! npmp_event_featured_image_uncrops( $event_id ) ) {
+		return $parsed_block;
+	}
+	$attrs = isset( $parsed_block['attrs'] ) && is_array( $parsed_block['attrs'] ) ? $parsed_block['attrs'] : array();
+	unset( $attrs['aspectRatio'], $attrs['height'] );
+	$parsed_block['attrs'] = $attrs;
+	return $parsed_block;
+}
+add_filter( 'render_block_data', 'npmp_event_featured_image_block_data', 10, 1 );
+
+/**
+ * Leave a Query Loop post template (pairs with npmp_event_featured_image_block_data()).
+ *
+ * @param string $content Rendered block.
+ * @return string
+ */
+function npmp_event_image_leave_loop( $content ) {
+	npmp_event_image_loop_depth( -1 );
+	return $content;
+}
+add_filter( 'render_block_core/post-template', 'npmp_event_image_leave_loop', 10, 1 );
+
+/**
  * Output an iCal feed when requested via ?npmp-ical=1.
  *
  * @return void
