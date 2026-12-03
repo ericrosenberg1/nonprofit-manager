@@ -134,10 +134,38 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   the first save of the Features screen and the setup wizard both took that path, and the newsletter queue
   drain (`npmp_process_queued_newsletters`), scheduled only from activation and `update_option_npmp_enabled_features`,
   was never scheduled: every newsletter queued, none sent, and the Scheduled Emails screen read "Sent to 2
-  members" with an empty mail log (plord12 on wordpress.org, 2026-11-19, ROS-4612). Every per-minute job now
-  re-arms itself on `init`, the way the weekly digest and the scheduled-email sweep always did. Hook a cron
+  members" with an empty mail log (plord12 on wordpress.org, 2026-11-19, ROS-4612). Hook a cron
   schedule to `init`, never to a settings write alone. Unit `tests/test-scheduled-emails.php`, rig
   `tests/rig/newsletter-queue-cron.php`.
+- **The email jobs run every minute only while work waits** (since the release after 2026.11.31). Armed forever,
+  the drain and the sweep were 2,880 targets a day for overlapping cron runs, and WordPress logged "Cron reschedule
+  event error ... could_not_set" when a slower run saved the cron list a faster run had just saved (reproduced with two
+  processes on WordPress 7.1.5, no email lost). Now `init` arms only `npmp_email_cron_watch` (5 minutes,
+  `npmp_five_minutes`, while newsletters are on). The watch, `queue_newsletter()`, the legacy queue migration,
+  `recover_stuck()`, and `npmp_scheduled_emails_insert_row()`/`_update_row()` arm the jobs, and each job clears
+  itself at the end of an idle run on the same test the watch uses (`npmp_newsletter_queue_work_waits()`: any pending
+  row, `npmp_scheduled_emails_work_waits()`: pending within 10 minutes or any `sending`). A new writer of either table
+  arms its job, or waits up to 5 minutes for the watch. A writer whose request read the cron list while the job was
+  armed can miss a job that cleared itself since (`wp_next_scheduled()` reads the request's copy), and that row also
+  waits for the watch (two-process check, 2026-12-02). `wp-cron.php` reads the due list once per pass, so a job armed
+  in a pass runs a pass later. On a site with cron every 15 minutes that cost a pass, so the watch runs the sweep and
+  one drain batch itself when work is due and the job wasn't armed, and the sweep mails the first batch of what it
+  queued (`npmp_newsletter_queue_drain_now()`). We keep batches at least 55 seconds apart inside the drain's lock:
+  `process_queue()` reads `npmp_newsletter_queue_last_batch` past the options cache (`npmp_newsletter_queue_last_batch()`),
+  mails nothing and leaves the drain armed when the last batch started under `BATCH_SPACING_SECONDS` (55) ago, and
+  writes the stamp before its first send. 55, not 60, so a per-minute event that fires a second early never skips a
+  minute. Arming and `drain_now()` aim a minute after the stamp, and `drain_now()` clears every drain event earlier than
+  that. Before this, a late pass on the per-minute grid (WordPress reschedules an overdue event to the next grid point,
+  2 seconds out for one 58 seconds late) and a stamp cached in the request each let two batches out seconds apart
+  (review of PR 113). Turning newsletters on only arms the jobs, so a settings save never mails.
+  `npmp_scheduled_emails_recover_stuck()` claims each stuck row with a compare-and-swap on `updated_at` before it queues,
+  since two overlapping recoveries each queued the newsletter and mailed every reader twice. A run that dies after the
+  claim leaves the row in `sending` with a fresh `updated_at`, and the next recovery 15 minutes later takes it.
+  When you downgrade to 2026.11.31, WordPress logs one "invalid_schedule" line for `npmp_email_cron_watch`, since that
+  version has no `npmp_five_minutes` schedule, and then drops the event. Unit `tests/test-email-cron-on-demand.php`,
+  `tests/test-email-cron-writers.php`, and `tests/test-newsletter-queue-retry.php`, rigs `tests/rig/email-cron-on-demand.php`,
+  `tests/rig/email-cron-passes.php`, and `tests/rig/recover-stuck-race.php` (real `wp-cron.php` requests and processes,
+  run on the released build too for a side-by-side count).
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant
   `NPMP_NEWSLETTER_QUEUE_DB_VERSION`, since the release after 2026.11.26). The old `npmp_newsletter_queue_table_created`
   flag ran dbDelta once, so an existing table never got a new column. We upgrade from the drain (inside its lock) and
