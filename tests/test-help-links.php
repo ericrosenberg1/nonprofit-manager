@@ -7,9 +7,12 @@
  * taxonomy, unmapped screens get no link, the title link opens the right
  * article in a new tab with escaped markup, the Help panel tab goes only on
  * mapped screens, and npmp_admin_page_title() prints the link before
- * hr.wp-header-end. When the site repo sits beside this one, every slug in
- * the map must have an article in wordpress/help/articles/, so a renamed
- * article can't leave a dead link in the plugin.
+ * hr.wp-header-end. Every slug in the map must have an article in the site
+ * repo's wordpress/help/articles/, so a renamed article can't leave a dead
+ * link in the plugin. We find the site repo through SITE_DIR, then inside this
+ * checkout, then at ~/Code/nonprofit-manager/nonprofit-manager-site, the way
+ * scripts/check-lockstep.sh does. A missing site repo fails, unless
+ * NPM_ALLOW_MISSING_REPOS=1 (a machine with only this repo).
  *
  * Run: php tests/test-help-links.php
  */
@@ -114,9 +117,19 @@ $panel = new T_Screen();
 npmp_help_add_tab( $panel );
 check( 'unmapped screen gets no tab', 0, count( $panel->tabs ) );
 
-$articles = dirname( __DIR__ ) . '/nonprofit-manager-site/wordpress/help/articles';
-if ( is_dir( $articles ) ) {
-	echo "\nEvery slug has an article\n";
+$site_dirs = array_filter( array( (string) getenv( 'SITE_DIR' ) ) );
+if ( ! $site_dirs ) {
+	$site_dirs = array( dirname( __DIR__ ) . '/nonprofit-manager-site', getenv( 'HOME' ) . '/Code/nonprofit-manager/nonprofit-manager-site' );
+}
+$articles = '';
+foreach ( $site_dirs as $site_dir ) {
+	if ( is_dir( $site_dir . '/wordpress/help/articles' ) ) {
+		$articles = $site_dir . '/wordpress/help/articles';
+		break;
+	}
+}
+if ( '' !== $articles ) {
+	echo "\nEvery slug has an article (in $articles)\n";
 	$have = array();
 	foreach ( glob( $articles . '/*/*.md' ) as $file ) {
 		$have[ basename( $file, '.md' ) ] = true;
@@ -124,8 +137,10 @@ if ( is_dir( $articles ) ) {
 	foreach ( array_unique( array_merge( array_values( $links ), array( 'shortcodes' ) ) ) as $slug ) {
 		check( "article exists: $slug", true, isset( $have[ $slug ] ) );
 	}
+} elseif ( '1' === getenv( 'NPM_ALLOW_MISSING_REPOS' ) ) {
+	echo "\n(site repo not found, article check skipped: NPM_ALLOW_MISSING_REPOS=1)\n";
 } else {
-	echo "\n(site repo not beside this one, article check skipped)\n";
+	check( 'site repo found for the article check (looked in ' . implode( ', ', $site_dirs ) . '; set SITE_DIR, or NPM_ALLOW_MISSING_REPOS=1)', true, false );
 }
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );

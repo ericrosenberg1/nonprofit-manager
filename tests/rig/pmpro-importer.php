@@ -128,8 +128,12 @@ $child = function ( $phase, $before = '' ) {
 	} ) ) );
 };
 
+// Stop before any change when the source plugin is missing, so setup never reads as a FAIL.
+if ( ! is_plugin_active( 'paid-memberships-pro/paid-memberships-pro.php' ) ) {
+	echo "  NEEDS  Paid Memberships Pro must be active, nothing changed. Run: wp plugin install paid-memberships-pro --activate\n";
+	exit( 2 );
+}
 echo "Setup\n";
-$ok( 'Paid Memberships Pro is active', is_plugin_active( 'paid-memberships-pro/paid-memberships-pro.php' ) );
 $ok( 'Pro is inactive', ! is_plugin_active( 'nonprofit-manager-pro/nonprofit-manager-pro.php' ) );
 $ok( 'membership tables exist', npmp_pmpro_has_tables() );
 $ok( 'Paid Memberships Pro is on Switch Plugins', isset( npmp_import_sources()['pmpro'] ) );

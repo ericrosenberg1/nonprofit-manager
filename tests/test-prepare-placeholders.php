@@ -81,17 +81,25 @@ function scan_for_bare_percents( $file ) {
 	return $problems;
 }
 
-$roots = array(
-	__DIR__ . '/../includes',
-	__DIR__ . '/../../nonprofit-manager-pro/includes',
-);
+// Pro: PRO_DIR, then the sibling checkout, then ~/Code/nonprofit-manager-pro. A
+// worktree under ~/Code/npm-wt/ has no Pro beside it, and this scan used to drop
+// Pro without a word there. Now a missing Pro fails, unless NPM_ALLOW_MISSING_REPOS=1.
+$pro_dirs = getenv( 'PRO_DIR' ) ? array( getenv( 'PRO_DIR' ) ) : array( __DIR__ . '/../../nonprofit-manager-pro', getenv( 'HOME' ) . '/Code/nonprofit-manager-pro' );
+$pro_inc  = '';
+foreach ( $pro_dirs as $d ) {
+	if ( is_dir( $d . '/includes' ) && is_file( $d . '/nonprofit-manager-pro.php' ) ) {
+		$pro_inc = $d . '/includes';
+		break;
+	}
+}
+$roots = array_filter( array( __DIR__ . '/../includes', $pro_inc ) );
+if ( '' === $pro_inc && '1' !== getenv( 'NPM_ALLOW_MISSING_REPOS' ) ) {
+	check( 'Pro found to scan (looked in ' . implode( ', ', $pro_dirs ) . '; set PRO_DIR, or NPM_ALLOW_MISSING_REPOS=1)', true, false );
+}
 
 $all = array();
 $scanned = 0;
 foreach ( $roots as $root ) {
-	if ( ! is_dir( $root ) ) {
-		continue;
-	}
 	$it = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root ) );
 	foreach ( $it as $f ) {
 		if ( 'php' !== strtolower( $f->getExtension() ) ) {
@@ -103,7 +111,7 @@ foreach ( $roots as $root ) {
 }
 
 echo "\n== Literal % inside \$wpdb->prepare() must be written %% ==\n";
-printf( "  scanned %d files across both plugins\n", $scanned );
+printf( "  scanned %d files in %s\n", $scanned, implode( ' and ', array_map( 'realpath', $roots ) ) );
 
 check( 'no unescaped percent signs in any prepare() call', 0, count( $all ) );
 foreach ( $all as $p ) {

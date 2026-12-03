@@ -51,10 +51,25 @@ Pro and `~/Code/nonprofit-mailer/edge/src/index.js` in the same pass.
 
 - All gates: `scripts/ci-gates.sh` (php -l, every `tests/test-*.php`, release lockstep). The
   pre-push hook runs it (`git config core.hooksPath .githooks`). GitHub Actions is retired on
-  purpose, there is no CI.
+  purpose, there is no CI. Git keeps `core.hooksPath` in the shared repo config, so every worktree
+  runs the hook. Check with `git rev-parse --git-path hooks` (prints `.githooks`), since
+  `git config --worktree core.hooksPath` reads only the worktree's own file and prints nothing.
+  Without `~/Code/_tools/infra-leak-guard` the hooks stop (`NPM_SKIP_LEAK_GUARD=1` on a machine
+  that never pushes here).
 - One test: `php tests/test-<name>.php`. Tests are plain PHP against `tests/bootstrap.php` stubs.
 - Lockstep across all three repos: `scripts/check-lockstep.sh` (versions, changelog entry,
-  release signature).
+  release signature). It reads each repo's working tree. `FREE_DIR`, `PRO_DIR`, and `SITE_DIR`
+  pick the checkouts, then the sibling paths, then the repos beside the main checkout git names for a
+  worktree (`git rev-parse --git-common-dir`), then `~/Code/nonprofit-manager`,
+  `~/Code/nonprofit-manager-pro`, and `~/Code/nonprofit-manager/nonprofit-manager-site`, so a push
+  from a worktree under `~/Code/npm-wt/` checks all three. The gate always checks its own checkout
+  as its side and prints a `using` line for each repo, with a WARN when one sits behind origin. A
+  repo it can't find fails the push. `NPM_ALLOW_MISSING_REPOS=1` skips a missing repo on a machine
+  with only one (it also covers the help-article check in `tests/test-help-links.php` and the Pro
+  scan in `tests/test-prepare-placeholders.php`). `tests/test-push-gate.php` pins all of this.
+  **The main checkout `~/Code/nonprofit-manager-pro` sits at an old version** (2026.11.29 and 19
+  commits behind origin on 2026-12-02), so never point `PRO_DIR` at it. Point `PRO_DIR` and
+  `SITE_DIR` at current worktrees of the branches you release together.
 - Build: `./build.sh` makes `dist/nonprofit-manager.zip` from `git archive HEAD`, so only committed
   code ships. Every dev-only file must be listed `export-ignore` in `.gitattributes` (this file is).
 
@@ -76,6 +91,9 @@ install`, symlink this repo into `wp-content/plugins/`, then `NPMP_RIG_WP=<wp di
 - To see which options you left behind, diff `SELECT option_name, MD5(option_value) FROM wp_options` before and after the run.
 - With Pro's `tests/rig/stripe-fake.php` in `mu-plugins/`, we record every message in option `rig_mail` through `pre_wp_mail` and send none, so take the fake out before you run a rig that reads mail (`event-ics.php`, `contact-form.php`, `newsletter-queue-cron.php`).
 - You can run the licence server locally for a licence test: `npm run build`, a dummy `dist/server/.dev.vars`, each `migrations/*.sql` through `wrangler d1 execute --local --persist-to <dir>`, then `wrangler dev --local --persist-to <dir>`. Send Pro's `nonprofitmanager.app/api/license/` calls to the local server with a `pre_http_request` mu-plugin, and play several public sites from one rig with a `home_url` filter.
+- When a rig needs a theme or another plugin, check for it first and stop with a `NEEDS` line, the
+  install command, and exit 2, before the rig changes anything. A missing dependency then never reads
+  as a FAIL in the code under test (see `tests/rig/newsletter-archive.php`).
 
 For SQL, run the exact statements against cloudpanel MySQL through `wp db query` with a throwaway
 table. Anything with infra behind it: verify against the real endpoint and SHA-256 diff uploads.
@@ -709,7 +727,12 @@ stays in R2 as `nonprofit-manager-pro-<version>.zip` and the download link names
 never changes bytes the server already advertises. Commit and tag all three repos first, because the
 pre-push gate compares all three.
 
-1. **Bump.** Free: `Version:` in `nonprofit-manager.php`, `Stable tag:` and a changelog entry in
+1. **Bump.** The version is `YYYY.MM.N`: the month we ship in, and N restarts at 1 each month. Read
+   today's date before you pick it. We shipped 2026.11.32 on 2026-12-02, and Eric corrected it: that
+   release should have been 2026.12.1, so the next one is 2026.12.1 (or its month's .1).
+   `scripts/check-lockstep.sh` fails a version whose month differs from the month of the commit that
+   set it, and an N above 1 with no earlier tag that month (`tests/test-push-gate.php`).
+   Free: `Version:` in `nonprofit-manager.php`, `Stable tag:` and a changelog entry in
    `readme.txt` (one short bullet per change, no why, memory `feedback_wporg_changelog_brief`),
    starting from the Pending changelog lines above, then empty that list.
    Pro: `Version:` and `NPMP_PRO_VERSION` in `nonprofit-manager-pro.php`. Site: in

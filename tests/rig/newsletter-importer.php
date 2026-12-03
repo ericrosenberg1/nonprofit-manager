@@ -112,8 +112,12 @@ $child = function ( $phase, $before = '' ) {
 	} ) ) );
 };
 
+// Stop before any change when the source plugin is missing, so setup never reads as a FAIL.
+if ( ! is_plugin_active( 'newsletter/plugin.php' ) ) {
+	echo "  NEEDS  The Newsletter Plugin must be active, nothing changed. Run: wp plugin install newsletter --activate, then visit wp-admin once\n";
+	exit( 2 );
+}
 echo "Setup\n";
-$ok( 'Newsletter is active', is_plugin_active( 'newsletter/plugin.php' ) );
 $ok( 'Pro is inactive', ! is_plugin_active( 'nonprofit-manager-pro/nonprofit-manager-pro.php' ) );
 $ok( 'subscriber table exists', '' !== npmp_tnp_table() );
 $ok( 'The Newsletter Plugin is on Switch Plugins', isset( npmp_import_sources()['newsletter'] ) );

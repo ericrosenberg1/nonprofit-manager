@@ -214,6 +214,14 @@ if ( 'remove' === $phase ) {
 	return;
 }
 
+// Stop before any change when a source plugin isn't installed, so setup never reads as a FAIL.
+$rig_not_installed = array_keys( array_filter( $plugin_files, function ( $plugin ) {
+	return ! file_exists( WP_PLUGIN_DIR . '/' . $plugin );
+} ) );
+if ( $rig_not_installed ) {
+	printf( "  NEEDS  %s not installed, nothing changed. Run: wp plugin install %s\n", implode( ', ', $rig_not_installed ), implode( ' ', $rig_not_installed ) );
+	exit( 2 );
+}
 echo 'Setup (Pro ' . ( $pro_on ? 'on' : 'off' ) . ")\n";
 foreach ( $plugin_files as $slug => $plugin ) {
 	if ( ! is_plugin_active( $plugin ) ) {

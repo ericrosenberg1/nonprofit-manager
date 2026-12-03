@@ -105,9 +105,12 @@ $child = function ( $phase ) {
 	} ) ) );
 };
 
+// Stop before any change when a source plugin is missing, so setup never reads as a FAIL.
+if ( ! is_plugin_active( $plugin_files['events-manager'] ) || ! is_plugin_active( $plugin_files['sugar-calendar'] ) ) {
+	echo "  NEEDS  Events Manager and Sugar Calendar Lite must be active, nothing changed. Run: wp plugin install events-manager sugar-calendar-lite --activate\n";
+	exit( 2 );
+}
 echo "Setup\n";
-$ok( 'Events Manager is active', is_plugin_active( $plugin_files['events-manager'] ) );
-$ok( 'Sugar Calendar is active', is_plugin_active( $plugin_files['sugar-calendar'] ) );
 $ok( 'Pro is inactive', ! is_plugin_active( 'nonprofit-manager-pro/nonprofit-manager-pro.php' ) );
 // Every expected time below is London time. The child phases read it from
 // the database, so set it there and put the site's own back at the end.

@@ -11,7 +11,9 @@
  * save, and the public page over HTTP (200, noindex, 404).
  *
  * Run inside a throwaway WordPress with members and newsletters on, pretty
- * permalinks, and the site served at its home URL (php -S works):
+ * permalinks, the themes twentytwentyfive and twentytwentyone installed
+ * (wp theme install twentytwentyone), and the site served at its home URL
+ * (php -S works):
  *   wp eval-file tests/rig/newsletter-archive.php
  * Run it twice, with Pro active and inactive. It deletes every newsletter and
  * contact first, and deletes the pages it made on exit.
@@ -28,6 +30,16 @@ $ok    = function ( $label, $cond ) use ( &$fails ) {
 if ( ! class_exists( 'NPMP_Member_Manager' ) || ! class_exists( 'NPMP_Newsletter_Manager' ) || ! function_exists( 'npmp_newsletter_archive_render' ) ) {
 	echo "  FAIL  members and newsletters must be on (npmp_enabled_features)\n";
 	exit( 1 );
+}
+// The public page runs inside a block theme and a classic theme. Stop before
+// the rig changes anything when either one is missing, so a missing theme reads
+// as setup and never as a FAIL in the archive.
+$rig_missing_themes = array_values( array_filter( array( 'twentytwentyfive', 'twentytwentyone' ), function ( $s ) {
+	return ! wp_get_theme( $s )->exists();
+} ) );
+if ( $rig_missing_themes ) {
+	printf( "  NEEDS  theme %s, nothing changed. Run: wp theme install %s\n", implode( ', ', $rig_missing_themes ), implode( ' ', $rig_missing_themes ) );
+	exit( 2 );
 }
 $pro = function_exists( 'npmp_pro_get_groups' );
 
@@ -313,10 +325,7 @@ update_option( 'npmp_calendar_page_id', $a );
 update_option( 'npmp_donation_page_id', $a );
 
 $url    = npmp_newsletter_archive_url( $a );
-$themes = array_values( array_filter( array( 'twentytwentyfive', 'twentytwentyone' ), function ( $s ) {
-	return wp_get_theme( $s )->exists();
-} ) );
-$ok( 'a block theme and a classic theme to test with (' . implode( ', ', $themes ) . ')', 2 === count( $themes ) );
+$themes = array( 'twentytwentyfive', 'twentytwentyone' );
 $theme_before = get_stylesheet();
 
 foreach ( $themes as $theme ) {
