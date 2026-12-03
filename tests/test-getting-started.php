@@ -207,6 +207,9 @@ check( 'the reminder waits for the Get started list rules', 1, preg_match( '/fun
 check( 'the reminder dismissal is nonce-guarded', true, false !== strpos( $wiring, "check_admin_referer( 'npmp_goal_nudge_dismiss' )" ) );
 check( 'imported and event newsletters never count as a first send', true, false !== strpos( $wiring, "'key'     => '_npmp_import_key',\n\t\t\t\t\t'compare' => 'NOT EXISTS'" ) && false !== strpos( $wiring, "'key'     => '_npmp_newsletter_scheduled_event'," ) );
 check( 'the reminder offers a hand', true, false !== strpos( $wiring, 'nonprofitmanager.app/contact/' ) );
+check( 'first setup stamps now', 5000, npmp_setup_goals_saved_at( 0, 5000 ) );
+check( 'a wizard rerun keeps the first date', 1000, npmp_setup_goals_saved_at( 1000, 5000 ) );
+check( 'the save reads the earlier date first', 1, preg_match( '/function npmp_setup_goals_save\([\s\S]*?npmp_setup_goals\(\)[\s\S]*?npmp_setup_goals_saved_at\( \$before\[\'saved_at\'\], time\(\) \)/', $wiring ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

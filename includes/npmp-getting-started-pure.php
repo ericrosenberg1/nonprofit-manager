@@ -417,6 +417,19 @@ if ( ! function_exists( 'npmp_getting_started_focus' ) ) {
 	}
 }
 
+if ( ! function_exists( 'npmp_setup_goals_saved_at' ) ) {
+	/**
+	 * The date to store with the setup answers: the first save's, or now.
+	 *
+	 * @param int $previous Stored saved_at, 0 for never.
+	 * @param int $now      Unix time.
+	 * @return int
+	 */
+	function npmp_setup_goals_saved_at( $previous, $now ) {
+		return (int) $previous > 0 ? (int) $previous : (int) $now;
+	}
+}
+
 if ( ! function_exists( 'npmp_goal_nudge_pick' ) ) {
 	/**
 	 * The step the goal reminder points to, or null when none should show.

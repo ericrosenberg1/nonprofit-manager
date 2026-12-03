@@ -237,19 +237,21 @@ function npmp_setup_goals() {
 }
 
 /**
- * Save the setup answers. The wizard calls this on Complete Setup.
+ * Save the setup answers. The wizard calls this on Complete Setup. A rerun of
+ * the wizard keeps the first save's date, so the nudge still counts from setup.
  *
  * @param array $clean npmp_setup_goals_clean().
  * @return void
  */
 function npmp_setup_goals_save( array $clean ) {
+	$before = npmp_setup_goals();
 	update_option(
 		NPMP_SETUP_GOALS_OPTION,
 		array(
 			'goals'    => $clean['goals'],
 			'role'     => $clean['role'],
 			'size'     => $clean['size'],
-			'saved_at' => time(),
+			'saved_at' => npmp_setup_goals_saved_at( $before['saved_at'], time() ),
 		),
 		false
 	);
