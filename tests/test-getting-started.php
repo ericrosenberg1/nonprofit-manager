@@ -177,6 +177,12 @@ check( 'goals in the order picked', 'contact,signup_page,newsletter,payment', t_
 check( 'and the rest after', 'donation_page,event,calendar_page', t_ids( $split['rest'] ) );
 check( 'nothing lost or doubled', 7, count( $split['focus'] ) + count( $split['rest'] ) );
 
+$every['payment_ready'] = true;
+$split                  = npmp_getting_started_focus( npmp_getting_started_items( $every ), array( 'donations' ) );
+check( 'a finished goal step moves behind the open ones', 'payment', end( $split['rest'] )['id'] ?? '' );
+check( 'and the open donation step leads', 'donation_page', $split['focus'][0]['id'] );
+unset( $every['payment_ready'] );
+
 $every['goals'] = array( 'switch' );
 $switch         = t_item( npmp_getting_started_items( $every ), 'contact' );
 check( 'switchers get Switch Plugins first', 'Move your contacts to Nonprofit Manager', $switch['title'] );
@@ -199,6 +205,7 @@ check( 'no setup time, no reminder', null, npmp_goal_nudge_pick( $items, array( 
 $wiring = file_get_contents( dirname( __DIR__ ) . '/includes/npmp-getting-started.php' );
 check( 'the reminder waits for the Get started list rules', 1, preg_match( '/function npmp_goal_nudge_item\(\)[\s\S]*?npmp_getting_started_should_show\(\)/', $wiring ) );
 check( 'the reminder dismissal is nonce-guarded', true, false !== strpos( $wiring, "check_admin_referer( 'npmp_goal_nudge_dismiss' )" ) );
+check( 'imported and event newsletters never count as a first send', true, false !== strpos( $wiring, "'key'     => '_npmp_import_key',\n\t\t\t\t\t'compare' => 'NOT EXISTS'" ) && false !== strpos( $wiring, "'key'     => '_npmp_newsletter_scheduled_event'," ) );
 check( 'the reminder offers a hand', true, false !== strpos( $wiring, 'nonprofitmanager.app/contact/' ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );

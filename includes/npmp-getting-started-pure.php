@@ -397,7 +397,19 @@ if ( ! function_exists( 'npmp_getting_started_focus' ) ) {
 		}
 		// Show at most $max steps up front, topped up from the rest when the
 		// goals matched fewer, and fold the others under "More steps".
-		$all = array_merge( $focus, $rest );
+		// Open steps go ahead of finished ones, so a done step never pushes an
+		// open one under "More steps".
+		$all  = array_merge( $focus, $rest );
+		$open = array();
+		$done = array();
+		foreach ( $all as $item ) {
+			if ( empty( $item['done'] ) ) {
+				$open[] = $item;
+			} else {
+				$done[] = $item;
+			}
+		}
+		$all = array_merge( $open, $done );
 		return array(
 			'focus' => array_slice( $all, 0, $max ),
 			'rest'  => array_slice( $all, $max ),

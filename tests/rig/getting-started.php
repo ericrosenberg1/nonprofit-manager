@@ -34,6 +34,13 @@ if ( ! function_exists( 'npmp_getting_started_make_pages' ) ) {
 	exit( 2 );
 }
 
+// The payment checks need the Donations module, which loads only when the
+// site had Donations on before this script started.
+if ( ! function_exists( 'npmp_payment_setup_gaps' ) ) {
+	echo "NEEDS: Donations on before the run: wp eval 'update_option( \"npmp_enabled_features\", array( \"members\" => true, \"newsletters\" => true, \"donations\" => true, \"calendar\" => true ) );'\n";
+	exit( 2 );
+}
+
 $npmp_rig_keep = array();
 foreach ( array( 'npmp_enabled_features', 'npmp_getting_started', 'npmp_getting_started_dismissed', 'npmp_getting_started_pages', 'npmp_calendar_page_id', 'npmp_donation_page_id', 'npmp_membership_form_settings', 'npmp_enabled_payment_gateways', 'npmp_paypal_email', 'npmp_setup_goals' ) as $npmp_rig_opt ) {
 	$npmp_rig_keep[ $npmp_rig_opt ] = get_option( $npmp_rig_opt, null );
@@ -50,6 +57,8 @@ foreach ( array( 'donation', 'signup', 'calendar' ) as $npmp_rig_kind ) {
 		wp_update_post( array( 'ID' => $npmp_rig_found, 'post_status' => 'private' ) );
 	}
 }
+
+delete_option( 'npmp_setup_goals' );
 
 echo "The wizard's pages\n";
 delete_option( 'npmp_calendar_page_id' );
@@ -113,8 +122,26 @@ $npmp_rig_list = ob_get_clean();
 npmp_rig_check( 'heading names the picks', true, false !== strpos( $npmp_rig_list, 'Get started with what you picked' ) );
 npmp_rig_check( 'the first event comes first', true, strpos( $npmp_rig_list, 'Add your first event' ) < strpos( $npmp_rig_list, 'Add your first contact' ) );
 npmp_rig_check( 'three steps fold under More steps', true, false !== strpos( $npmp_rig_list, 'More steps (3)' ) );
-npmp_rig_check( 'the fifth goal step folds first', true, strpos( $npmp_rig_list, 'Send your first newsletter' ) > strpos( $npmp_rig_list, 'More steps' ) );
+npmp_rig_check( 'open goal steps fill the front', true, strpos( $npmp_rig_list, 'Send your first newsletter' ) < strpos( $npmp_rig_list, 'More steps' ) );
+npmp_rig_check( 'and a finished page folds', true, strpos( $npmp_rig_list, 'Show your calendar to visitors' ) > strpos( $npmp_rig_list, 'More steps' ) );
 npmp_rig_check( 'the count still covers every step', true, false !== strpos( $npmp_rig_list, '2 of 7' ) );
+
+$npmp_rig_nl = array();
+foreach ( array( '_npmp_import_key' => 'mailpoet:rig1', '_npmp_newsletter_scheduled_event' => 1, '' => '' ) as $npmp_rig_key => $npmp_rig_val ) {
+	$npmp_rig_id = wp_insert_post( array( 'post_type' => 'npmp_newsletter', 'post_status' => 'publish', 'post_title' => 'Rig newsletter' ) );
+	update_post_meta( $npmp_rig_id, '_npmp_newsletter_status', 'sent' );
+	if ( '' !== $npmp_rig_key ) {
+		update_post_meta( $npmp_rig_id, $npmp_rig_key, $npmp_rig_val );
+	}
+	$npmp_rig_nl[] = $npmp_rig_id;
+	if ( 2 === count( $npmp_rig_nl ) ) {
+		npmp_rig_check( 'an imported or event newsletter leaves the step open', 0, npmp_getting_started_sent_newsletters() );
+	}
+}
+npmp_rig_check( 'a newsletter the owner sent counts', 1, npmp_getting_started_sent_newsletters() );
+foreach ( $npmp_rig_nl as $npmp_rig_id ) {
+	wp_delete_post( $npmp_rig_id, true );
+}
 
 define( 'WP_ADMIN', true );
 require_once ABSPATH . 'wp-admin/includes/screen.php';

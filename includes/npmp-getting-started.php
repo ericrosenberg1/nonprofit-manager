@@ -268,8 +268,23 @@ function npmp_getting_started_sent_newsletters() {
 			'posts_per_page' => 1,
 			'fields'         => 'ids',
 			'no_found_rows'  => true,
-			'meta_key'       => '_npmp_newsletter_status', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One row at most, on admin screens only.
-			'meta_value'     => 'sent', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- One row at most, on admin screens only.
+			// A newsletter the owner sent, never one imported from MailPoet or
+			// The Newsletter Plugin, and never an event email.
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One row at most, on admin screens only.
+				'relation' => 'AND',
+				array(
+					'key'   => '_npmp_newsletter_status',
+					'value' => 'sent',
+				),
+				array(
+					'key'     => '_npmp_import_key',
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => '_npmp_newsletter_scheduled_event',
+					'compare' => 'NOT EXISTS',
+				),
+			),
 		)
 	);
 	return count( $found );
