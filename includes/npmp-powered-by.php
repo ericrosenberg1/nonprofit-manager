@@ -89,14 +89,14 @@ if ( ! function_exists( 'npmp_powered_by_html' ) ) {
 		$label = esc_html__( 'Nonprofit Manager', 'nonprofit-manager' );
 
 		if ( 'email' === $context ) {
-			$link = '<a href="' . $url . '" style="color:#8a8a8a;text-decoration:underline;" target="_blank" rel="noopener">' . $label . '</a>';
-			return '<p style="margin:16px 0 0;padding:0;font-size:12px;line-height:1.5;color:#8a8a8a;text-align:center;">'
+			$link = '<a href="' . $url . '" style="color:#6b7280;text-decoration:underline;" target="_blank" rel="noopener">' . $label . '</a>';
+			return '<p style="margin:16px 0 0;padding:0;font-size:12px;line-height:1.5;color:#6b7280;text-align:center;">'
 				. sprintf( /* translators: %s: linked plugin name. */ esc_html__( 'Powered by %s', 'nonprofit-manager' ), $link )
 				. '</p>';
 		}
 
 		$link = '<a href="' . $url . '" target="_blank" rel="noopener">' . $label . '</a>';
-		return '<p class="npmp-powered-by" style="margin:12px 0 0;font-size:12px;color:#8a8a8a;text-align:center;">'
+		return '<p class="npmp-powered-by" style="margin:12px 0 0;font-size:12px;color:#6b7280;text-align:center;">'
 			. sprintf( /* translators: %s: linked plugin name. */ esc_html__( 'Powered by %s', 'nonprofit-manager' ), $link )
 			. '</p>';
 	}
