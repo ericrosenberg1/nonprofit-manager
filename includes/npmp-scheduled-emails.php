@@ -11,7 +11,11 @@
  *   UTC send time. Event rows come from the rules (npmp_event_email_rules)
  *   and npmp_scheduled_emails_sync_event() keeps them in step with the event.
  * - A per-minute WP-Cron sweep claims each due row with a guarded UPDATE, so
- *   two overlapping runs can never send the same row twice.
+ *   two overlapping runs can never send the same row twice. The sweep is on
+ *   the schedule only while a row is due within 10 minutes or stuck in
+ *   'sending' (npmp_scheduled_emails_work_waits()): a write arms it, it clears
+ *   itself when idle, and the 5-minute watch in activation-hooks.php arms it
+ *   for anything else.
  * - A due event row becomes a normal npmp_newsletter (placeholders filled in)
  *   and goes through NPMP_Newsletter_Manager::queue_newsletter(), so it gets
  *   the rate limit, tracking, unsubscribe links and a line in Reports.
@@ -1060,6 +1064,7 @@ function npmp_scheduled_emails_update_row( $id, $fields ) {
 	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated table.
 	$wpdb->update( npmp_scheduled_emails_table(), $fields, array( 'id' => (int) $id ) );
+	npmp_scheduled_emails_arm_for_write( $fields, false );
 }
 
 /**
@@ -1089,7 +1094,11 @@ function npmp_scheduled_emails_insert_row( $fields ) {
 	$fields['note'] = substr( (string) $fields['note'], 0, 255 );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated table.
 	$wpdb->insert( npmp_scheduled_emails_table(), $fields );
-	return (int) $wpdb->insert_id;
+	$id = (int) $wpdb->insert_id;
+	if ( $id ) {
+		npmp_scheduled_emails_arm_for_write( $fields, true );
+	}
+	return $id;
 }
 
 /**
@@ -1924,6 +1933,10 @@ function npmp_scheduled_emails_sweep() {
 	}
 	$table = npmp_scheduled_emails_table();
 	$now   = npmp_scheduled_emails_now();
+	// A drain armed now, by the newsletters this run queues, would wait for
+	// the next cron pass. Unless it was armed already, we mail its first
+	// batch at the end of this run.
+	$drain_armed = (bool) wp_next_scheduled( 'npmp_process_queued_newsletters' );
 
 	npmp_scheduled_emails_recover_stuck( $now );
 
@@ -1976,21 +1989,131 @@ function npmp_scheduled_emails_sweep() {
 		}
 	} while ( 50 === count( $due ) && $looked_at < 500 );
 
+	npmp_scheduled_emails_disarm_if_idle();
+	if ( $sent && function_exists( 'npmp_newsletter_queue_drain_now' ) ) {
+		npmp_newsletter_queue_drain_now( $drain_armed );
+	}
+
 	return $sent;
 }
 add_action( 'npmp_scheduled_emails_sweep', 'npmp_scheduled_emails_sweep' );
 
 /**
- * Keep the sweep on the per-minute schedule the newsletter queue uses.
+ * How far ahead a pending row arms the sweep. Longer than the watch's 5
+ * minutes, so the watch always arms the sweep before a row falls due.
+ */
+if ( ! defined( 'NPMP_SCHEDULED_EMAILS_ARM_AHEAD' ) ) {
+	define( 'NPMP_SCHEDULED_EMAILS_ARM_AHEAD', 600 );
+}
+
+/**
+ * Whether the sweep has work: a pending row due within the next 10 minutes
+ * (or already due), or a row left in 'sending', which recover_stuck() must
+ * look at. The watch arms the sweep on this test and the sweep clears itself
+ * on it, so the two never disagree.
+ *
+ * @return bool
+ */
+function npmp_scheduled_emails_work_waits() {
+	global $wpdb;
+	$table = npmp_scheduled_emails_table();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated table, read fresh for the cron decision.
+	$found = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT id FROM {$table} WHERE ( status = 'pending' AND send_at <= %s ) OR status = 'sending' LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+			gmdate( 'Y-m-d H:i:s', npmp_scheduled_emails_now() + NPMP_SCHEDULED_EMAILS_ARM_AHEAD )
+		)
+	);
+	return null !== $found;
+}
+
+/**
+ * Whether the sweep has work this minute: a pending row already due, or a
+ * row stuck in 'sending' long enough for recover_stuck() to take it. The
+ * watch runs the sweep itself on this test.
+ *
+ * @return bool
+ */
+function npmp_scheduled_emails_due_now() {
+	global $wpdb;
+	$table = npmp_scheduled_emails_table();
+	$now   = npmp_scheduled_emails_now();
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated table, read fresh for the cron decision.
+	$found = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT id FROM {$table} WHERE ( status = 'pending' AND send_at <= %s ) OR ( status = 'sending' AND updated_at <= %s ) LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+			gmdate( 'Y-m-d H:i:s', $now ),
+			gmdate( 'Y-m-d H:i:s', $now - 15 * 60 )
+		)
+	);
+	return null !== $found;
+}
+
+/**
+ * Put the sweep on the per-minute schedule.
+ *
+ * A writer in a request that read the cron list while the sweep was armed
+ * can miss a sweep that cleared itself after that read: wp_next_scheduled()
+ * answers from the request's copy, says armed, and we arm nothing. The watch
+ * finds the row within 5 minutes and runs or arms the sweep.
  *
  * @return void
  */
-function npmp_scheduled_emails_schedule_sweep() {
+function npmp_scheduled_emails_arm_sweep() {
 	if ( ! wp_next_scheduled( 'npmp_scheduled_emails_sweep' ) ) {
-		wp_schedule_event( time() + 60, 'every_minute', 'npmp_scheduled_emails_sweep' );
+		wp_schedule_event( time(), 'every_minute', 'npmp_scheduled_emails_sweep' );
 	}
 }
-add_action( 'init', 'npmp_scheduled_emails_schedule_sweep' );
+
+/**
+ * Arm the sweep for a row written as pending, when it falls due within the
+ * arm-ahead window. A row due later waits for the watch, which looks every 5
+ * minutes, 10 minutes ahead.
+ *
+ * @param array $fields Columns written.
+ * @param bool  $insert True for a new row (status defaults to pending).
+ * @return void
+ */
+function npmp_scheduled_emails_arm_for_write( $fields, $insert ) {
+	$status = isset( $fields['status'] ) ? (string) $fields['status'] : ( $insert ? 'pending' : '' );
+	if ( '' !== $status && 'pending' !== $status ) {
+		return;
+	}
+	$horizon = npmp_scheduled_emails_now() + NPMP_SCHEDULED_EMAILS_ARM_AHEAD;
+	if ( isset( $fields['send_at'] ) ) {
+		if ( npmp_scheduled_emails_utc_to_ts( $fields['send_at'] ) > $horizon ) {
+			return;
+		}
+		if ( 'pending' === $status ) {
+			npmp_scheduled_emails_arm_sweep();
+			return;
+		}
+	} elseif ( 'pending' !== $status ) {
+		return;
+	}
+	// The row's other half lives in the table: a send time moved on a row we
+	// didn't set the status of, or pending set on a row we didn't set the time of.
+	if ( npmp_scheduled_emails_work_waits() ) {
+		npmp_scheduled_emails_arm_sweep();
+	}
+}
+
+/**
+ * End of a sweep: clear the per-minute sweep once nothing is due soon. We
+ * look again after the clear, so a row written in between (its writer saw
+ * the sweep still armed) gets the sweep back right away.
+ *
+ * @return void
+ */
+function npmp_scheduled_emails_disarm_if_idle() {
+	if ( npmp_scheduled_emails_work_waits() ) {
+		return;
+	}
+	wp_clear_scheduled_hook( 'npmp_scheduled_emails_sweep' );
+	if ( npmp_scheduled_emails_work_waits() ) {
+		npmp_scheduled_emails_arm_sweep();
+	}
+}
 
 /**
  * A row left in 'sending' for 15 minutes means a run died partway. With no
@@ -2012,6 +2135,24 @@ function npmp_scheduled_emails_recover_stuck( $now ) {
 		)
 	);
 	foreach ( (array) $stuck as $row ) {
+		// Two overlapping runs can read the same stuck row. Claim it first by
+		// moving updated_at from the value we read, and go on only when our
+		// UPDATE changed the row. Without this both runs called
+		// queue_newsletter() and every reader got two rows and two emails.
+		// A run that dies after the claim leaves the row in 'sending' with a
+		// fresh updated_at, so a run 15 minutes later takes it again.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated table, compare-and-swap claim.
+		$claimed = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET updated_at = %s WHERE id = %d AND status = 'sending' AND updated_at = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+				gmdate( 'Y-m-d H:i:s', $now ),
+				(int) $row->id,
+				(string) $row->updated_at
+			)
+		);
+		if ( 1 !== (int) $claimed ) {
+			continue;
+		}
 		if ( ! (int) $row->newsletter_id ) {
 			npmp_scheduled_emails_release( $row->id );
 			continue;
@@ -2028,6 +2169,10 @@ function npmp_scheduled_emails_recover_stuck( $now ) {
 				$count = $queued;
 				update_post_meta( $row->newsletter_id, '_npmp_newsletter_status', 'queued' );
 				update_post_meta( $row->newsletter_id, '_npmp_newsletter_recipient_total', $queued );
+				// The run may have died before queue_newsletter() armed the drain.
+				if ( function_exists( 'npmp_newsletter_queue_arm' ) ) {
+					npmp_newsletter_queue_arm();
+				}
 			} else {
 				$count = NPMP_Newsletter_Manager::queue_newsletter( $row->newsletter_id );
 			}

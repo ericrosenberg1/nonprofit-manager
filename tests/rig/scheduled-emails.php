@@ -361,7 +361,9 @@ $ok( 'free screen shows the Pro teaser', npmp_is_pro() || false !== strpos( $pag
 ob_start();
 npmp_scheduled_emails_render_event_box( get_post( $a ) );
 $box = ob_get_clean();
-$ok( 'event box shows status and Send an update', false !== strpos( $box, 'Sent to 3 members' ) && false !== strpos( $box, 'Send an update' ) );
+// The rig runs no drain, so the newsletter stays queued and the box reads
+// "Sending to" (npmp_scheduled_emails_still_sending(), commit 1afff1c).
+$ok( 'event box shows status and Send an update', 1 === preg_match( '/Sen(t|ding) to 3 members/', $box ) && false !== strpos( $box, 'Send an update' ) );
 ob_start();
 npmp_scheduled_emails_render_send_later( get_post( $n ) );
 $later = ob_get_clean();
