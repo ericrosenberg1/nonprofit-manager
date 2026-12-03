@@ -234,6 +234,17 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `npmp_events_overview_cell`. The events post type sits outside core's menu, so the Events menu links
   Event Categories itself.
   Real-WordPress check: `tests/rig/events-loop.php`.
+- **The calendar has a crawl trap guard** (`includes/npmp-calendar.php`, 2026-12-02). Search Console held 2,144 `?npmp_view=&npmp_date=` URLs
+  on caccventura.com, dates to 2039, all answering 200. `npmp_calendar_date_bounds()` allows the first event month minus one through the last plus one
+  (an end date counts only within a year of its start) and always the current month, cached in transient `npmp_calendar_bounds`. A bad view, a
+  malformed or impossible date, or a month outside the bounds answers 404 (`npmp_calendar_template_redirect`, only on a page that holds the
+  shortcode, the block, or the Events-settings page). Parameter views send `X-Robots-Tag: noindex, follow` plus the `wp_robots` meta, because AIOSEO
+  prints its own robots tag. The base page gets no directive from us: on CACC the `noindex` is AIOSEO's per-page setting (`wp_aioseo_posts`
+  row for page 1245). Every toolbar link carries `rel="nofollow"`, and a link past the bounds renders as a disabled span.
+  The day loop in `npmp_calendar_query_events_by_day()` walks only the requested range, since an event ending in 9999 took 28 seconds per view.
+  Its overlap query compared an earlier start's end with the range end until review, so an event from Nov 28 to Dec 3 was missing from December.
+  Toolbar links keep `href` then `aria-label`, since Pro's `tests/rig/group-events.php` matches them side by side.
+  Unit `tests/test-calendar-crawl-trap.php`, rig `tests/rig/calendar-crawl-trap.php` (HTTP, needs `NPMP_RIG_URL`).
 - **Email bodies render through `npmp_email_the_content()`, never bare `apply_filters( 'the_content' )`**
   (since 2026.11.5). It takes browser-only callbacks from other plugins off the filter for the
   render and puts them back (list in `npmp_email_browser_only_content_filters()`, today Creative
