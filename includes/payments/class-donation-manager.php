@@ -183,18 +183,31 @@ class NPMP_Donation_Manager {
 		 * @param int   $post_id Donation post ID.
 		 * @param array $data    Donation fields (email, name, amount, frequency, gateway, currency).
 		 */
-		do_action(
-			'npmp_donation_recorded',
-			$post_id,
-			array(
-				'email'     => $email,
-				'name'      => $name,
-				'amount'    => $amount,
-				'frequency' => $frequency,
-				'gateway'   => $gateway,
-				'currency'  => $currency,
-			)
-		);
+		try {
+			do_action(
+				'npmp_donation_recorded',
+				$post_id,
+				array(
+					'email'     => $email,
+					'name'      => $name,
+					'amount'    => $amount,
+					'frequency' => $frequency,
+					'gateway'   => $gateway,
+					'currency'  => $currency,
+				)
+			);
+		} catch ( Throwable $e ) {
+			// The row is written and the gateway has the money. A listener
+			// that threw here used to end the request before the caller
+			// sent the thank-you, and every later request found the row
+			// and answered "duplicate", so the donor never got a receipt.
+			// Under Pro's recurring webhook, Stripe's retry logged the same
+			// payment twice. The log line names the class and the place,
+			// never the message, which can quote the donor.
+			if ( function_exists( 'npmp_payment_debug_log' ) ) {
+				npmp_payment_debug_log( sprintf( 'A listener on npmp_donation_recorded threw %1$s at %2$s:%3$d for donation %4$d, and the donation was kept.', get_class( $e ), basename( $e->getFile() ), $e->getLine(), (int) $post_id ) );
+			}
+		}
 
 		return $post_id;
 	}
