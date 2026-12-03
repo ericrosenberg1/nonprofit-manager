@@ -742,6 +742,10 @@ Free (`readme.txt`):
 - Fixed unreadable Pro badge on light admin menus.
 - Rounded corners to 8px on tour, banners, and buttons.
 - Improved muted text contrast in admin screens.
+- Fixed calendar title unreadable on dark themes.
+- Fixed contact form missing its styles.
+- Styled donation form inputs like signup.
+- Improved muted text legibility on dark themes.
 
 Pro (licence server changelog):
 - (none)

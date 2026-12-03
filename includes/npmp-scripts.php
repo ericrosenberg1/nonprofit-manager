@@ -75,7 +75,7 @@ function npmp_should_enqueue_form_styles() {
 			 */
 			$shortcodes = apply_filters(
 				'npmp_form_style_shortcodes',
-				array( 'npmp_email_signup', 'npmp_email_unsubscribe', 'npmp_manage_preferences', 'npmp_donation_form', 'npmp_join_form' )
+				array( 'npmp_email_signup', 'npmp_email_unsubscribe', 'npmp_manage_preferences', 'npmp_donation_form', 'npmp_join_form', 'npmp_contact_form' )
 			);
 			foreach ( $shortcodes as $shortcode ) {
 				if ( has_shortcode( $post->post_content, $shortcode ) ) {

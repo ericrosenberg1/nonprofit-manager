@@ -298,7 +298,7 @@ function npmp_manage_preferences_shortcode() {
 	?>
 	<form method="post" class="npmp-manage-preferences" style="max-width:500px;">
 		<h3><?php esc_html_e( 'Email Notification Preferences', 'nonprofit-manager' ); ?></h3>
-		<p style="color:#6b7280;"><?php /* translators: %s: subscriber's email address */ echo esc_html( sprintf( __( 'Choices for %s', 'nonprofit-manager' ), $email ) ); ?></p>
+		<p style="color:#6b7280;color:color-mix(in srgb, currentColor 75%, transparent);"><?php /* translators: %s: subscriber's email address */ echo esc_html( sprintf( __( 'Choices for %s', 'nonprofit-manager' ), $email ) ); ?></p>
 
 		<?php if ( $show_posts ) : ?>
 		<label style="display:block;margin:12px 0;"><input type="checkbox" name="npmp_notify_posts" value="1" <?php checked( $prefs['notify_posts'] ); ?> /> <?php esc_html_e( 'Email me when new posts are published', 'nonprofit-manager' ); ?></label>

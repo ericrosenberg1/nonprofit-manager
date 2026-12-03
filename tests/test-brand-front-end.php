@@ -100,7 +100,7 @@ check( 'no 4px payment button radius', false, brand_has( $pay, 'border-radius: 4
 
 echo "FF13 preferences page:\n";
 check( 'fieldset edge #6b7280 and 8px', true, brand_has( $prefs, 'border:1px solid #6b7280;border-radius:8px;' ) );
-check( 'helper text #6b7280', true, brand_has( $prefs, '<p style="color:#6b7280;">' ) );
+check( 'helper text #6b7280 first, then follows the theme', true, brand_has( $prefs, '<p style="color:#6b7280;color:color-mix(' ) );
 
 echo "FF4 cards:\n";
 check( 'event card text #1f2937 at zero specificity', true, brand_has( $cal, ":where(.npmp-event) {\n\tcolor: #1f2937;" ) );

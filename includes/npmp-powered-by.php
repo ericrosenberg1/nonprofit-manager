@@ -96,7 +96,7 @@ if ( ! function_exists( 'npmp_powered_by_html' ) ) {
 		}
 
 		$link = '<a href="' . $url . '" target="_blank" rel="noopener">' . $label . '</a>';
-		return '<p class="npmp-powered-by" style="margin:12px 0 0;font-size:12px;color:#6b7280;text-align:center;">'
+		return '<p class="npmp-powered-by" style="margin:12px 0 0;font-size:12px;color:#6b7280;color:color-mix(in srgb, currentColor 75%, transparent);text-align:center;">'
 			. sprintf( /* translators: %s: linked plugin name. */ esc_html__( 'Powered by %s', 'nonprofit-manager' ), $link )
 			. '</p>';
 	}

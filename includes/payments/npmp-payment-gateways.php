@@ -83,15 +83,15 @@ function npmp_render_multi_gateway_donation_form( $gateways ) {
 
 		<form id="npmp-multi-gateway-form">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-donation-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-donation-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( $ask_name ) : ?>
 				<p><label><?php esc_html_e( 'Your Name', 'nonprofit-manager' ); ?><br>
-				<input type="text" name="name" id="npmp-donation-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" style="width:100%;"></label></p>
+				<input type="text" name="name" id="npmp-donation-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" class="npmp-form-input" style="width:100%;"></label></p>
 			<?php endif; ?>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-donation-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-donation-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><strong><?php esc_html_e( 'Choose a payment method', 'nonprofit-manager' ); ?></strong></p>
 
@@ -473,13 +473,13 @@ function npmp_render_paypal_link_form() {
 
 		<form id="npmp-paypal-link-form" onsubmit="return npmpSubmitPayPalLink(event)">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php esc_html_e( 'Your Name', 'nonprofit-manager' ); ?><br>
-			<input type="text" name="name" id="npmp-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" style="width:100%;"></label></p>
+			<input type="text" name="name" id="npmp-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( npmp_has_multiple_frequencies( 'paypal_link' ) ) : ?>
 				<p><label><?php esc_html_e( 'Frequency', 'nonprofit-manager' ); ?><br>
@@ -564,10 +564,10 @@ function npmp_render_venmo_link_form() {
 
 		<form id="npmp-venmo-link-form" onsubmit="return npmpSubmitVenmoLink(event)">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="0.01" min="1" name="amount" id="npmp-venmo-amount" required style="width:100%;"></label></p>
+			<input type="number" step="0.01" min="1" name="amount" id="npmp-venmo-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-venmo-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-venmo-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<input type="hidden" id="npmp-venmo-handle" value="<?php echo esc_attr( $venmo_handle ); ?>">
 
@@ -715,10 +715,10 @@ function npmp_render_paypal_api_form() {
 
 		<form id="npmp-paypal-api-form">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-paypal-api-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-paypal-api-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-paypal-api-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-paypal-api-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( npmp_has_multiple_frequencies( 'paypal_api' ) ) : ?>
 				<p><label><?php esc_html_e( 'Frequency', 'nonprofit-manager' ); ?><br>
@@ -850,10 +850,10 @@ function npmp_render_stripe_form() {
 
 		<form id="npmp-stripe-form">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-stripe-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-stripe-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-stripe-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-stripe-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( npmp_has_multiple_frequencies( 'stripe' ) ) : ?>
 				<p><label><?php esc_html_e( 'Frequency', 'nonprofit-manager' ); ?><br>

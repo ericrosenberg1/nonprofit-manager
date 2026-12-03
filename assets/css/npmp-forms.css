@@ -283,6 +283,25 @@
 	box-shadow: 0 0 0 2px #fff;
 }
 
+/* Donation form inputs: the gateway markup adds this class. */
+.npmp-donation-form .npmp-form-input,
+.npmp-form-input {
+	box-sizing: border-box;
+	padding: 0.6rem 0.7rem;
+	font-size: 1rem;
+	line-height: 1.4;
+	border: 1px solid #6b7280;
+	border-radius: 8px;
+	background: #fff;
+	color: #111827;
+}
+.npmp-form-input:focus-visible {
+	border-color: var(--npmp-accent, #0f766e);
+	outline: 2px solid var(--npmp-accent, #0f766e);
+	outline-offset: 2px;
+	box-shadow: 0 0 0 2px #fff;
+}
+
 /* Donation form wrapper: modest spacing only. Gateway markup keeps its own layout. */
 .npmp-donation-form {
 	max-width: 32rem;

@@ -15,7 +15,6 @@
 	--npmp-cal-radius: 8px;
 	max-width: 100%;
 	margin: 0 0 1.5rem;
-	color: #1d2327;
 	font-size: 16px;
 	line-height: 1.4;
 }
@@ -36,6 +35,7 @@
 
 .npmp-calendar-title {
 	margin: 0;
+	color: inherit;
 	font-size: 1.5rem;
 	font-weight: 700;
 	flex: 1 1 auto;
@@ -45,7 +45,7 @@
 /* View switch tabs */
 .npmp-calendar-views {
 	display: inline-flex;
-	border: 1px solid var(--npmp-cal-border);
+	border: 1px solid #6b7280;
 	border-radius: var(--npmp-cal-radius);
 	overflow: hidden;
 }
@@ -56,10 +56,10 @@
 	min-height: 44px;
 	line-height: 1.7;
 	text-decoration: none;
-	color: #1d2327;
+	color: #1f2937;
 	background: #fff;
 	font-weight: 600;
-	border-left: 1px solid var(--npmp-cal-border);
+	border-left: 1px solid #6b7280;
 }
 
 .npmp-calendar-views a:first-child {
@@ -99,9 +99,9 @@
 	min-height: 44px;
 	padding: 0 0.7rem;
 	text-decoration: none;
-	color: #1d2327;
+	color: #1f2937;
 	background: #fff;
-	border: 1px solid var(--npmp-cal-border);
+	border: 1px solid #6b7280;
 	border-radius: var(--npmp-cal-radius);
 	font-weight: 600;
 }
@@ -187,6 +187,7 @@
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
+	color: #1f2937;
 	border: 1px solid var(--npmp-cal-border);
 	border-radius: var(--npmp-cal-radius);
 	overflow: hidden;
@@ -279,7 +280,7 @@
 	border-radius: 6px;
 	background: color-mix(in srgb, var(--npmp-cal-accent) 12%, #fff);
 	border-left: 3px solid var(--npmp-cal-accent);
-	color: #1d2327;
+	color: #1f2937;
 	text-decoration: none;
 	font-size: 0.85rem;
 	overflow: hidden;
@@ -611,7 +612,8 @@
 .npmp-events-empty {
 	padding: 1.5rem;
 	text-align: center;
-	color: var(--npmp-cal-muted);
+	color: #6b7280;
+	color: color-mix(in srgb, currentColor 75%, transparent);
 	border: 1px dashed var(--npmp-cal-border);
 	border-radius: var(--npmp-cal-radius);
 }
