@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.11.31
+Stable tag: 2026.11.32
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -186,11 +186,21 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 
 == Changelog ==
 
-= 2026.11.31 =
+= 2026.11.32 =
 * Added your contacts and gifts to WordPress's export and erase tools.
 * Added suggested privacy policy text.
 * Added a way to mark a plan you canceled in Stripe.
 * Fixed queued emails reaching readers who unsubscribed mid-send.
+* Fixed cropped featured images on event pages.
+* Added a "Settings saved." notice to Newsletter Settings.
+* Changed email cron jobs to run each minute only while email waits.
+* Fixed "could_not_set" cron warnings from overlapping cron runs.
+* Fixed late cron runs sending newsletter batches back to back.
+* Fixed a stuck scheduled email queuing twice.
+* Stopped calendar links at the first and last event month.
+* Added nofollow and noindex to calendar date views.
+* Fixed slow calendar views for events with far-off end dates.
+* Fixed the Email Template menu overflowing the event editor sidebar.
 
 = 2026.11.29 =
 * Fixed errors on hosts without the mbstring PHP extension in event hashtags, newsletter link tracking, and gift CSV imports.
@@ -718,8 +728,8 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 
 == Upgrade Notice ==
 
-= 2026.11.31 =
-Update to answer data export and erase requests from WordPress's own Tools screens.
+= 2026.11.32 =
+Update to answer data export and erase requests from WordPress's own Tools screens and to quiet email cron warnings.
 
 = 2026.11.29 =
 Update to keep newsletters sending on hosts without the mbstring PHP extension.
