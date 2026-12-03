@@ -34,8 +34,15 @@ if ( ! function_exists( 'npmp_getting_started_make_pages' ) ) {
 	exit( 2 );
 }
 
+// The payment checks need the Donations module, which loads only when the
+// site had Donations on before this script started.
+if ( ! function_exists( 'npmp_payment_setup_gaps' ) ) {
+	echo "NEEDS: Donations on before the run: wp eval 'update_option( \"npmp_enabled_features\", array( \"members\" => true, \"newsletters\" => true, \"donations\" => true, \"calendar\" => true ) );'\n";
+	exit( 2 );
+}
+
 $npmp_rig_keep = array();
-foreach ( array( 'npmp_enabled_features', 'npmp_getting_started', 'npmp_getting_started_dismissed', 'npmp_getting_started_pages', 'npmp_calendar_page_id', 'npmp_donation_page_id', 'npmp_membership_form_settings', 'npmp_enabled_payment_gateways', 'npmp_paypal_email' ) as $npmp_rig_opt ) {
+foreach ( array( 'npmp_enabled_features', 'npmp_getting_started', 'npmp_getting_started_dismissed', 'npmp_getting_started_pages', 'npmp_calendar_page_id', 'npmp_donation_page_id', 'npmp_membership_form_settings', 'npmp_enabled_payment_gateways', 'npmp_paypal_email', 'npmp_setup_goals' ) as $npmp_rig_opt ) {
 	$npmp_rig_keep[ $npmp_rig_opt ] = get_option( $npmp_rig_opt, null );
 }
 $npmp_rig_admin = get_users( array( 'role' => 'administrator', 'number' => 1 ) );
@@ -50,6 +57,8 @@ foreach ( array( 'donation', 'signup', 'calendar' ) as $npmp_rig_kind ) {
 		wp_update_post( array( 'ID' => $npmp_rig_found, 'post_status' => 'private' ) );
 	}
 }
+
+delete_option( 'npmp_setup_goals' );
 
 echo "The wizard's pages\n";
 delete_option( 'npmp_calendar_page_id' );
@@ -96,8 +105,64 @@ ob_start();
 npmp_getting_started_render();
 $npmp_rig_list = ob_get_clean();
 npmp_rig_check( 'shows to an administrator', true, false !== strpos( $npmp_rig_list, 'npmp-getting-started' ) );
-npmp_rig_check( 'counts 2 of 6 done (both live pages)', true, false !== strpos( $npmp_rig_list, '2 of 6' ) );
+npmp_rig_check( 'counts 2 of 7 done (both live pages)', true, false !== strpos( $npmp_rig_list, '2 of 7' ) );
 npmp_rig_check( 'the Pro notice waits', false, npmp_pro_notice_should_show() );
+
+echo "\nGoals from setup\n";
+delete_option( 'npmp_setup_goals' );
+npmp_rig_check( 'no goals: plain heading', true, false !== strpos( $npmp_rig_list, '>Get started<' ) );
+npmp_setup_goals_save( npmp_setup_goals_clean( array( 'email', 'events' ), 'board', 'under_100' ) );
+$npmp_rig_goals = npmp_setup_goals();
+npmp_rig_check( 'goals saved in wizard order', array( 'events', 'email' ), $npmp_rig_goals['goals'] );
+npmp_rig_check( 'with a time', true, abs( time() - (int) $npmp_rig_goals['saved_at'] ) < 60 );
+npmp_rig_check( 'and never autoloaded', true, in_array( $GLOBALS['wpdb']->get_var( "SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = 'npmp_setup_goals'" ), array( 'no', 'off' ), true ) );
+ob_start();
+npmp_getting_started_render();
+$npmp_rig_list = ob_get_clean();
+npmp_rig_check( 'heading names the picks', true, false !== strpos( $npmp_rig_list, 'Get started with what you picked' ) );
+npmp_rig_check( 'the first event comes first', true, strpos( $npmp_rig_list, 'Add your first event' ) < strpos( $npmp_rig_list, 'Add your first contact' ) );
+npmp_rig_check( 'three steps fold under More steps', true, false !== strpos( $npmp_rig_list, 'More steps (3)' ) );
+npmp_rig_check( 'open goal steps fill the front', true, strpos( $npmp_rig_list, 'Send your first newsletter' ) < strpos( $npmp_rig_list, 'More steps' ) );
+npmp_rig_check( 'and a finished page folds', true, strpos( $npmp_rig_list, 'Show your calendar to visitors' ) > strpos( $npmp_rig_list, 'More steps' ) );
+npmp_rig_check( 'the count still covers every step', true, false !== strpos( $npmp_rig_list, '2 of 7' ) );
+
+$npmp_rig_nl = array();
+foreach ( array( '_npmp_import_key' => 'mailpoet:rig1', '_npmp_newsletter_scheduled_event' => 1, '' => '' ) as $npmp_rig_key => $npmp_rig_val ) {
+	$npmp_rig_id = wp_insert_post( array( 'post_type' => 'npmp_newsletter', 'post_status' => 'publish', 'post_title' => 'Rig newsletter' ) );
+	update_post_meta( $npmp_rig_id, '_npmp_newsletter_status', 'sent' );
+	if ( '' !== $npmp_rig_key ) {
+		update_post_meta( $npmp_rig_id, $npmp_rig_key, $npmp_rig_val );
+	}
+	$npmp_rig_nl[] = $npmp_rig_id;
+	if ( 2 === count( $npmp_rig_nl ) ) {
+		npmp_rig_check( 'an imported or event newsletter leaves the step open', 0, npmp_getting_started_sent_newsletters() );
+	}
+}
+npmp_rig_check( 'a newsletter the owner sent counts', 1, npmp_getting_started_sent_newsletters() );
+foreach ( $npmp_rig_nl as $npmp_rig_id ) {
+	wp_delete_post( $npmp_rig_id, true );
+}
+
+define( 'WP_ADMIN', true );
+require_once ABSPATH . 'wp-admin/includes/screen.php';
+require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+set_current_screen( 'nonprofit-manager_page_npmp_general_settings' );
+npmp_rig_check( 'no reminder on day one', null, npmp_goal_nudge_item() );
+$npmp_rig_goals['saved_at'] = time() - 4 * DAY_IN_SECONDS;
+update_option( 'npmp_setup_goals', $npmp_rig_goals, false );
+$npmp_rig_nudge = npmp_goal_nudge_item();
+npmp_rig_check( 'on day four the reminder names the first event', 'event', $npmp_rig_nudge['id'] ?? '' );
+ob_start();
+do_action( 'admin_notices' );
+$npmp_rig_notices = ob_get_clean();
+npmp_rig_check( 'the notice prints with a hand offered', true, false !== strpos( $npmp_rig_notices, 'Want a hand?' ) );
+npmp_rig_check( 'and no Pro notice beside it', false, false !== strpos( $npmp_rig_notices, 'See Pro plans' ) );
+set_current_screen( 'toplevel_page_npmp_main' );
+npmp_rig_check( 'no reminder over the list itself', null, npmp_goal_nudge_item() );
+set_current_screen( 'nonprofit-manager_page_npmp_general_settings' );
+update_user_meta( get_current_user_id(), NPMP_GOAL_NUDGE_DISMISSED, 1 );
+npmp_rig_check( 'dismissed: gone', null, npmp_goal_nudge_item() );
+delete_user_meta( get_current_user_id(), NPMP_GOAL_NUDGE_DISMISSED );
 
 update_option( 'npmp_enabled_payment_gateways', array( 'paypal_link' ) );
 update_option( 'npmp_paypal_email', 'rig@example.test' );

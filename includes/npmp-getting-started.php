@@ -26,6 +26,8 @@ require_once __DIR__ . '/npmp-getting-started-pure.php';
 const NPMP_GETTING_STARTED_OPTION    = 'npmp_getting_started';
 const NPMP_GETTING_STARTED_DISMISSED = 'npmp_getting_started_dismissed';
 const NPMP_GETTING_STARTED_PAGES     = 'npmp_getting_started_pages';
+const NPMP_SETUP_GOALS_OPTION        = 'npmp_setup_goals';
+const NPMP_GOAL_NUDGE_DISMISSED      = 'npmp_goal_nudge_dismissed';
 
 /**
  * Turn the list on. The wizard calls it on Complete Setup and on Skip.
@@ -222,6 +224,73 @@ function npmp_getting_started_page_info( $id ) {
 }
 
 /**
+ * The goals, role, and size the owner picked in setup. Every part is optional.
+ *
+ * @return array goals (list), role, size, saved_at (Unix time, 0 for never).
+ */
+function npmp_setup_goals() {
+	$saved = get_option( NPMP_SETUP_GOALS_OPTION, array() );
+	$saved = is_array( $saved ) ? $saved : array();
+	$clean = npmp_setup_goals_clean( $saved['goals'] ?? array(), $saved['role'] ?? '', $saved['size'] ?? '' );
+	$clean['saved_at'] = isset( $saved['saved_at'] ) ? (int) $saved['saved_at'] : 0;
+	return $clean;
+}
+
+/**
+ * Save the setup answers. The wizard calls this on Complete Setup.
+ *
+ * @param array $clean npmp_setup_goals_clean().
+ * @return void
+ */
+function npmp_setup_goals_save( array $clean ) {
+	update_option(
+		NPMP_SETUP_GOALS_OPTION,
+		array(
+			'goals'    => $clean['goals'],
+			'role'     => $clean['role'],
+			'size'     => $clean['size'],
+			'saved_at' => time(),
+		),
+		false
+	);
+}
+
+/**
+ * How many newsletters this site has sent (stops counting at one).
+ *
+ * @return int
+ */
+function npmp_getting_started_sent_newsletters() {
+	$found = get_posts(
+		array(
+			'post_type'      => 'npmp_newsletter',
+			'post_status'    => 'any',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			// A newsletter the owner sent, never one imported from MailPoet or
+			// The Newsletter Plugin, and never an event email.
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One row at most, on admin screens only.
+				'relation' => 'AND',
+				array(
+					'key'   => '_npmp_newsletter_status',
+					'value' => 'sent',
+				),
+				array(
+					'key'     => '_npmp_import_key',
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => '_npmp_newsletter_scheduled_event',
+					'compare' => 'NOT EXISTS',
+				),
+			),
+		)
+	);
+	return count( $found );
+}
+
+/**
  * Read the site into the state npmp_getting_started_items() takes.
  *
  * @return array
@@ -230,17 +299,22 @@ function npmp_getting_started_state() {
 	$features = wp_parse_args(
 		(array) get_option( 'npmp_enabled_features', array() ),
 		array(
-			'members'   => true,
-			'donations' => true,
-			'calendar'  => false,
+			'members'     => true,
+			'newsletters' => false,
+			'donations'   => true,
+			'calendar'    => false,
 		)
 	);
 	$pages    = npmp_getting_started_existing_pages();
 	$contacts = wp_count_posts( 'npmp_contact' );
 	$events   = wp_count_posts( 'npmp_event' );
 
+	$goals = npmp_setup_goals();
+
 	return array(
 		'features'      => $features,
+		'goals'         => $goals['goals'],
+		'newsletters'   => npmp_getting_started_sent_newsletters(),
 		'contacts'      => (int) ( $contacts->publish ?? 0 ) + (int) ( $contacts->private ?? 0 ),
 		'payment_ready' => npmp_getting_started_payment_ready(),
 		'events'        => (int) ( $events->publish ?? 0 ),
@@ -252,6 +326,8 @@ function npmp_getting_started_state() {
 		'urls'          => array(
 			'add_contact'       => admin_url( 'admin.php?page=npmp_members&action=new' ),
 			'import'            => admin_url( 'admin.php?page=npmp_import' ),
+			'switch_plugins'    => admin_url( 'admin.php?page=npmp_import_hub' ),
+			'add_newsletter'    => admin_url( 'post-new.php?post_type=npmp_newsletter' ),
 			'payment_settings'  => admin_url( 'admin.php?page=npmp_payment_settings' ),
 			'donation_settings' => admin_url( 'admin.php?page=npmp_donation_settings' ),
 			'add_event'         => admin_url( 'post-new.php?post_type=npmp_event' ),
@@ -313,7 +389,51 @@ add_action(
 );
 
 /**
+ * Print one step of the list.
+ *
+ * @param array $item  The step.
+ * @param int   $n     Its number in its list, from 1.
+ * @param bool  $first Whether no filled button printed yet. Passed by reference.
+ * @return void
+ */
+function npmp_getting_started_render_item( array $item, $n, &$first ) {
+	?>
+	<li class="<?php echo $item['done'] ? 'is-done' : 'is-open'; ?>">
+		<span class="npmp-getting-started__mark" aria-hidden="true"><?php echo $item['done'] ? '&#10003;' : esc_html( (string) $n ); ?></span>
+		<span class="npmp-getting-started__body">
+			<span class="npmp-getting-started__title">
+				<?php echo esc_html( $item['title'] ); ?>
+				<?php if ( $item['done'] ) : ?>
+					<span class="screen-reader-text"><?php esc_html_e( '(done)', 'nonprofit-manager' ); ?></span>
+				<?php endif; ?>
+			</span>
+			<span class="npmp-getting-started__hint"><?php echo esc_html( $item['hint'] ); ?></span>
+			<?php if ( ! empty( $item['links'] ) ) : ?>
+				<span class="npmp-getting-started__links">
+					<?php
+					foreach ( $item['links'] as $label => $link ) {
+						$go    = $first && ! $item['done'];
+						$first = $first && ! $go;
+						printf(
+							'<a class="button%1$s" href="%2$s">%3$s</a>',
+							$go ? ' npmp-getting-started__go' : '',
+							esc_url( $link ),
+							esc_html( $label )
+						);
+					}
+					?>
+				</span>
+			<?php endif; ?>
+		</span>
+	</li>
+	<?php
+}
+
+/**
  * Print the list. The Overview screen calls it under its notices.
+ *
+ * When the owner picked goals in setup, the steps for those goals come first,
+ * in the order of the goals, and every other step waits under "More steps".
  *
  * @return void
  */
@@ -321,9 +441,13 @@ function npmp_getting_started_render() {
 	if ( ! npmp_getting_started_should_show() ) {
 		return;
 	}
-	$items    = npmp_getting_started_current_items();
-	$total    = count( $items );
-	$done     = $total - npmp_getting_started_open_count( $items );
+	$goals    = npmp_setup_goals();
+	$all      = npmp_getting_started_current_items();
+	$split    = npmp_getting_started_focus( $all, $goals['goals'] );
+	$items    = $split['focus'];
+	$rest     = $split['rest'];
+	$total    = count( $all );
+	$done     = $total - npmp_getting_started_open_count( $all );
 	$hide_url = wp_nonce_url( admin_url( 'admin.php?page=npmp_main&npmp_getting_started=hide' ), 'npmp_getting_started_hide' );
 	$first    = true;
 	?>
@@ -342,10 +466,12 @@ function npmp_getting_started_render() {
 		.npmp-getting-started__links .button { margin: 0 6px 6px 0; }
 		.npmp-getting-started a.npmp-getting-started__go, .npmp-getting-started a.npmp-getting-started__go:visited { background: #0f766e; border-color: #0f766e; color: #fff; }
 		.npmp-getting-started a.npmp-getting-started__go:hover, .npmp-getting-started a.npmp-getting-started__go:focus { background: #115e59; border-color: #115e59; color: #fff; }
+		.npmp-getting-started__more { margin: 8px 0 0; }
+		.npmp-getting-started__more summary { cursor: pointer; color: #0f766e; font-weight: 600; padding: 6px 0; }
 		.npmp-getting-started__hide { margin: 8px 0 0; }
 	</style>
 	<div class="npmp-getting-started" role="region" aria-labelledby="npmp-getting-started-title">
-		<h2 id="npmp-getting-started-title"><?php esc_html_e( 'Get started', 'nonprofit-manager' ); ?></h2>
+		<h2 id="npmp-getting-started-title"><?php echo esc_html( $goals['goals'] ? __( 'Get started with what you picked', 'nonprofit-manager' ) : __( 'Get started', 'nonprofit-manager' ) ); ?></h2>
 		<p class="npmp-getting-started__count">
 			<?php
 			echo esc_html(
@@ -359,38 +485,115 @@ function npmp_getting_started_render() {
 			?>
 		</p>
 		<ol>
-			<?php foreach ( $items as $n => $item ) : ?>
-				<li class="<?php echo $item['done'] ? 'is-done' : 'is-open'; ?>">
-					<span class="npmp-getting-started__mark" aria-hidden="true"><?php echo $item['done'] ? '&#10003;' : esc_html( (string) ( $n + 1 ) ); ?></span>
-					<span class="npmp-getting-started__body">
-						<span class="npmp-getting-started__title">
-							<?php echo esc_html( $item['title'] ); ?>
-							<?php if ( $item['done'] ) : ?>
-								<span class="screen-reader-text"><?php esc_html_e( '(done)', 'nonprofit-manager' ); ?></span>
-							<?php endif; ?>
-						</span>
-						<span class="npmp-getting-started__hint"><?php echo esc_html( $item['hint'] ); ?></span>
-						<?php if ( ! empty( $item['links'] ) ) : ?>
-							<span class="npmp-getting-started__links">
-								<?php
-								foreach ( $item['links'] as $label => $link ) {
-									$go    = $first && ! $item['done'];
-									$first = $first && ! $go;
-									printf(
-										'<a class="button%1$s" href="%2$s">%3$s</a>',
-										$go ? ' npmp-getting-started__go' : '',
-										esc_url( $link ),
-										esc_html( $label )
-									);
-								}
-								?>
-							</span>
-						<?php endif; ?>
-					</span>
-				</li>
-			<?php endforeach; ?>
+			<?php
+			foreach ( $items as $n => $item ) {
+				npmp_getting_started_render_item( $item, $n + 1, $first );
+			}
+			?>
 		</ol>
+		<?php if ( $rest ) : ?>
+			<details class="npmp-getting-started__more">
+				<summary>
+					<?php
+					echo esc_html(
+						sprintf(
+							/* translators: %d: number of steps. */
+							_n( 'More steps (%d)', 'More steps (%d)', count( $rest ), 'nonprofit-manager' ),
+							count( $rest )
+						)
+					);
+					?>
+				</summary>
+				<ol start="<?php echo esc_attr( (string) ( count( $items ) + 1 ) ); ?>">
+					<?php
+					$later = false;
+					foreach ( $rest as $n => $item ) {
+						npmp_getting_started_render_item( $item, count( $items ) + $n + 1, $later );
+					}
+					?>
+				</ol>
+			</details>
+		<?php endif; ?>
 		<p class="npmp-getting-started__hide"><a href="<?php echo esc_url( $hide_url ); ?>"><?php esc_html_e( 'Hide this list', 'nonprofit-manager' ); ?></a></p>
 	</div>
 	<?php
 }
+
+/**
+ * The step the goal reminder names for this administrator now, or null.
+ *
+ * One reminder, three days after setup, for the first open step of the goals
+ * the owner picked. It shows only while the Get started list still has a
+ * step to do, since the Pro notice and the tour wait on that same list, so
+ * the reminder never stacks with either. It skips the Overview, where the
+ * list itself shows, and the setup wizard, and waits for the Powered by ask
+ * and the review nudge.
+ *
+ * @return array|null
+ */
+function npmp_goal_nudge_item() {
+	if ( ! npmp_getting_started_should_show() ) {
+		return null;
+	}
+	if ( get_user_meta( get_current_user_id(), NPMP_GOAL_NUDGE_DISMISSED, true ) ) {
+		return null;
+	}
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+	$id     = $screen ? (string) $screen->id : '';
+	if ( false === strpos( $id, 'npmp' ) || false !== strpos( $id, 'npmp_setup_wizard' ) || 'toplevel_page_npmp_main' === $id ) {
+		return null;
+	}
+	if ( function_exists( 'npmp_credit_ask_should_show' ) && npmp_credit_ask_should_show() ) {
+		return null;
+	}
+	if ( function_exists( 'npmp_review_nudge_should_show' ) && npmp_review_nudge_should_show() ) {
+		return null;
+	}
+	$goals = npmp_setup_goals();
+	return npmp_goal_nudge_pick( npmp_getting_started_current_items(), $goals['goals'], $goals['saved_at'], time() );
+}
+
+/*
+ * Dismiss the reminder for this administrator, nonce-guarded.
+ */
+add_action(
+	'admin_init',
+	static function () {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The nonce is checked below, before anything is saved.
+		if ( ! isset( $_GET['npmp_goal_nudge'] ) || 'dismiss' !== sanitize_key( wp_unslash( $_GET['npmp_goal_nudge'] ) ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		check_admin_referer( 'npmp_goal_nudge_dismiss' );
+		update_user_meta( get_current_user_id(), NPMP_GOAL_NUDGE_DISMISSED, time() );
+		wp_safe_redirect( remove_query_arg( array( 'npmp_goal_nudge', '_wpnonce' ) ) );
+		exit;
+	}
+);
+
+add_action(
+	'admin_notices',
+	static function () {
+		$item = npmp_goal_nudge_item();
+		if ( ! $item ) {
+			return;
+		}
+		$link        = $item['links'] ? (string) reset( $item['links'] ) : admin_url( 'admin.php?page=npmp_main' );
+		$label       = $item['links'] ? (string) key( $item['links'] ) : __( 'Open the Get started list', 'nonprofit-manager' );
+		$dismiss_url = wp_nonce_url( add_query_arg( 'npmp_goal_nudge', 'dismiss' ), 'npmp_goal_nudge_dismiss' );
+		$help_url    = 'https://nonprofitmanager.app/contact/?utm_source=plugin&utm_medium=admin-notice&utm_campaign=goal_nudge';
+		?>
+		<div class="notice notice-info npmp-goal-nudge" style="border-left-color:#10B981;">
+			<p>
+				<strong><?php esc_html_e( 'Your next step', 'nonprofit-manager' ); ?>:</strong>
+				<?php echo esc_html( $item['title'] ); ?>.
+				<?php echo esc_html( $item['hint'] ); ?>
+			</p>
+			<p>
+				<a class="button button-primary" style="background:#0f766e;border-color:#0f766e;" href="<?php echo esc_url( $link ); ?>"><?php echo esc_html( $label ); ?></a>
+				<a class="button" href="<?php echo esc_url( $help_url ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Want a hand? Ask us', 'nonprofit-manager' ); ?></a>
+				<a href="<?php echo esc_url( $dismiss_url ); ?>" style="margin-left:8px;"><?php esc_html_e( 'Don\'t remind me again', 'nonprofit-manager' ); ?></a>
+			</p>
+		</div>
+		<?php
+	}
+);

@@ -56,6 +56,13 @@ function checked( $checked, $current = true, $echo = true ) {
 	}
 	return $out;
 }
+function selected( $selected, $current = true, $echo = true ) {
+	$out = (string) $selected === (string) $current ? ' selected=\'selected\'' : '';
+	if ( $echo ) {
+		echo $out;
+	}
+	return $out;
+}
 function wp_nonce_field( $action = -1, $name = '_wpnonce', $referer = true, $display = true ) {
 	echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="nonce">';
 }
