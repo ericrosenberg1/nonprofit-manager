@@ -59,12 +59,17 @@ Pro and `~/Code/nonprofit-mailer/edge/src/index.js` in the same pass.
 - One test: `php tests/test-<name>.php`. Tests are plain PHP against `tests/bootstrap.php` stubs.
 - Lockstep across all three repos: `scripts/check-lockstep.sh` (versions, changelog entry,
   release signature). It reads each repo's working tree. `FREE_DIR`, `PRO_DIR`, and `SITE_DIR`
-  pick the checkouts, then the sibling paths, then `~/Code/nonprofit-manager`,
+  pick the checkouts, then the sibling paths, then the repos beside the main checkout git names for a
+  worktree (`git rev-parse --git-common-dir`), then `~/Code/nonprofit-manager`,
   `~/Code/nonprofit-manager-pro`, and `~/Code/nonprofit-manager/nonprofit-manager-site`, so a push
   from a worktree under `~/Code/npm-wt/` checks all three. The gate always checks its own checkout
-  as its side. A repo it can't find fails, and so does a stale one that disagrees, named on its
-  `using` line. `NPM_ALLOW_MISSING_REPOS=1` skips a missing repo on a machine with only one (it
-  also covers the help-article check in `tests/test-help-links.php`).
+  as its side and prints a `using` line for each repo, with a WARN when one sits behind origin. A
+  repo it can't find fails the push. `NPM_ALLOW_MISSING_REPOS=1` skips a missing repo on a machine
+  with only one (it also covers the help-article check in `tests/test-help-links.php` and the Pro
+  scan in `tests/test-prepare-placeholders.php`). `tests/test-push-gate.php` pins all of this.
+  **The main checkout `~/Code/nonprofit-manager-pro` sits at an old version** (2026.11.29 and 19
+  commits behind origin on 2026-12-02), so never point `PRO_DIR` at it. Point `PRO_DIR` and
+  `SITE_DIR` at current worktrees of the branches you release together.
 - Build: `./build.sh` makes `dist/nonprofit-manager.zip` from `git archive HEAD`, so only committed
   code ships. Every dev-only file must be listed `export-ignore` in `.gitattributes` (this file is).
 
