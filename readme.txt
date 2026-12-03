@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.1
+Stable tag: 2026.12.2
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -185,6 +185,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and gateways
 
 == Changelog ==
+
+= 2026.12.2 =
+* Changed each Pro preview page to show one Upgrade button, with no Pro notice or tour window over it.
 
 = 2026.12.1 =
 * Added a Get started list to the Overview, and setup now makes a Donate, Events Calendar, and Join page for you.
@@ -734,6 +737,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.2 =
+Update for a Get started list, ready-made Donate, Events Calendar, and Join pages, and an Unsubscribe link in every email footer.
 
 = 2026.12.1 =
 Update for a Get started list, ready-made Donate, Events Calendar, and Join pages, and an Unsubscribe link in every email footer.
