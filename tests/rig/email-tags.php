@@ -61,6 +61,9 @@ update_post_meta( $nl, '_npmp_newsletter_levels', array( '__all__' ) );
 update_post_meta( $nl, '_npmp_newsletter_preheader', 'News for [first_name default="you"]' );
 
 NPMP_Newsletter_Manager::queue_newsletter( $nl );
+// process_queue() mails nothing within 55 seconds of the last batch, and each
+// drain here stands for a later cron minute.
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 
 $ada  = $mails['rig-tags-ada@example.org'] ?? null;
@@ -100,6 +103,7 @@ rig_check( '[first_name] is left for the send', true, false !== strpos( $html, '
 $mails = array();
 update_post_meta( $built, '_npmp_newsletter_template', 'none' );
 NPMP_Newsletter_Manager::queue_newsletter( $built );
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 rig_check( 'Event email greets Ada by name', true, false !== strpos( $mails['rig-tags-ada@example.org']['message'] ?? '', 'Hi Ada,' ) );
 rig_check( 'Event email subject', 'Rig Talk next week', $mails['rig-tags-ada@example.org']['subject'] ?? null );

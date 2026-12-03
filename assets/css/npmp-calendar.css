@@ -741,3 +741,9 @@
 		min-height: 0;
 	}
 }
+
+/* Past the first or last event month the nav button stays but does nothing. */
+.npmp-calendar-nav span[aria-disabled="true"] {
+	opacity: 0.4;
+	cursor: not-allowed;
+}

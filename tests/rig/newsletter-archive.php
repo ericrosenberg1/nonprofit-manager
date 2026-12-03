@@ -143,6 +143,8 @@ $catch  = static function ( $null, $atts ) use ( &$caught ) {
 };
 add_filter( 'pre_wp_mail', $catch, 10, 2 );
 NPMP_Newsletter_Manager::queue_newsletter( $a );
+// process_queue() mails nothing within 55 seconds of the last batch.
+delete_option( 'npmp_newsletter_queue_last_batch' );
 NPMP_Newsletter_Manager::process_queue();
 remove_filter( 'pre_wp_mail', $catch, 10 );
 $mail = $caught ? (string) $caught[0]['message'] : '';

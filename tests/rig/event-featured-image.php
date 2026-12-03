@@ -59,7 +59,7 @@ if ( ! is_dir( $mu_dir ) ) {
 file_put_contents(
 	$mu_file,
 	"<?php\nadd_action( 'after_setup_theme', function () { add_theme_support( 'post-thumbnails' ); set_post_thumbnail_size( 840, 560, true ); }, 99 );\n" .
-	"add_action( 'init', function () { if ( get_option( 'npmp_rig_fix_off' ) ) { remove_filter( 'post_thumbnail_size', 'npmp_event_featured_image_size', 10 ); } }, 99 );\n"
+	"add_action( 'init', function () { if ( get_option( 'npmp_rig_fix_off' ) ) { remove_filter( 'post_thumbnail_size', 'npmp_event_featured_image_size', 10 ); remove_filter( 'render_block_data', 'npmp_event_featured_image_block_data', 10 ); } }, 99 );\n"
 );
 // The crop must exist while the image is uploaded, so register it here too.
 add_theme_support( 'post-thumbnails' );
@@ -141,11 +141,23 @@ if ( $e1 ) {
 	$ok( 'Event srcset lists more than one width', count( $widths( $e1[0] ) ) > 1 );
 	$ok( 'Event srcset reaches the original 1672', in_array( 1672, $widths( $e1[0] ), true ) );
 }
+// Twenty Twenty-Five's Featured Image block crops through aspectRatio 3/2 and object-fit: cover.
+$crops = function ( $tag ) {
+	return (bool) preg_match( '#style="[^"]*aspect-ratio#', $tag );
+};
+if ( 'block' === $theme && $e0 && $e1 ) {
+	$ok( 'Before: the block crops the event image through aspect-ratio', $crops( $e0[0] ) );
+	$ok( 'After: the event image has no aspect-ratio, so the block shows it whole', ! $crops( $e1[0] ) );
+	$ok( 'After: the normal post image keeps its aspect-ratio crop', $p1 && $crops( $p1[0] ) );
+}
 if ( $p0 && $p1 ) {
 	$ok( 'Normal post image is the same before and after', $p0[0] === $p1[0] );
 	$ok( 'Normal post image is still the cropped file', (bool) preg_match( '#-840x560\.jpg$#', $src( $p1[0] ) ) );
 }
-if ( 'classic' === $theme && $e1 ) {
+if ( 'classic' === $theme && $e1 && 'rig-classic' !== get_stylesheet() ) {
+	// Only the rig theme prints another event's thumbnail on the page (Twenty Twenty-One prints none).
+	echo '  SKIP  another event on the page: ' . get_stylesheet() . " prints no related event image\n";
+} elseif ( 'classic' === $theme && $e1 ) {
 	// The rig theme prints another event's thumbnail in an aside on the same page.
 	$ok( 'Another event printed on the page keeps its crop', isset( $e1[1] ) && (bool) preg_match( '#-840x560\.jpg$#', $src( $e1[1] ) ) );
 	$ok( 'The related event image is the same before and after', isset( $e0[1], $e1[1] ) && $e0[1] === $e1[1] );
@@ -160,6 +172,9 @@ $ok( 'The event archive answers', ! is_wp_error( $arch ) && 200 === wp_remote_re
 if ( ! is_wp_error( $arch ) ) {
 	preg_match_all( '#<img\b[^>]*wp-post-image[^>]*>#', wp_remote_retrieve_body( $arch ), $am );
 	$ok( 'Event archive thumbnails keep the cropped size', ! empty( $am[0] ) && 0 === count( array_filter( $am[0], function ( $t ) { return false !== strpos( $t, 'size-full' ); } ) ) );
+	if ( 'block' === $theme ) {
+		$ok( 'Event archive images keep the block\'s aspect-ratio crop', ! empty( $am[0] ) && count( $am[0] ) === count( array_filter( $am[0], $crops ) ) );
+	}
 }
 
 echo "Opt-out filter\n";
@@ -167,6 +182,9 @@ update_option( 'npmp_rig_fix_off', 0, false );
 file_put_contents( $mu_file, file_get_contents( $mu_file ) . "add_filter( 'npmp_event_featured_image_size', function ( \$picked, \$id, \$asked ) { return \$asked; }, 10, 3 );\n" );
 $e2 = $imgs( $event );
 $ok( 'Returning the theme size brings the crop back', ! empty( $e2 ) && (bool) preg_match( '#-840x560\.jpg$#', $src( $e2[0] ) ) );
+if ( 'block' === $theme ) {
+	$ok( 'Returning the theme size brings the block\'s aspect-ratio back', ! empty( $e2 ) && $crops( $e2[0] ) );
+}
 
 printf( "\n%s: %d failed\n", $fails ? 'FAIL' : 'PASS', $fails );
 exit( $fails ? 1 : 0 );

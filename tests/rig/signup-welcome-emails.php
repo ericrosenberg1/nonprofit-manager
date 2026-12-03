@@ -222,6 +222,8 @@ if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $queue ) ) === $queu
 	$wpdb->query( "DELETE FROM {$queue}" ); // phpcs:ignore
 	$wpdb->insert( $queue, array( 'email' => 'rig-swe-reader@example.org', 'status' => 'pending', 'queued_at' => current_time( 'mysql' ) ) );
 	update_option( 'npmp_digest_pending_content', array( 'subject' => 'Rig digest', 'content' => '<p>Rig digest body</p>' ) );
+	// The drain skips a reader who turned the digest off, so turn it on.
+	npmp_save_subscriber_preferences( (int) $reader, array( 'notify_posts' => true, 'notify_events' => false, 'weekly_digest' => true ) );
 	$GLOBALS['rig_mails'] = array();
 	npmp_drain_digest_batch();
 	$mail = rig_mail_to( 'rig-swe-reader@example.org' );

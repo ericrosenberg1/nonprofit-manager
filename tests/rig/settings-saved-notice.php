@@ -41,6 +41,13 @@ register_shutdown_function(
 	}
 );
 
+// options.php saves every setting in the group, so a field we leave out of
+// the post comes back empty (the CAN-SPAM footer, for one). We put the
+// site's values back at the end, so a rig that runs after this one sees the
+// footer it had.
+global $wpdb;
+$rig_before = $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'npmp\\_%'", OBJECT_K ); // phpcs:ignore
+
 $admin = get_users( array( 'role' => 'administrator', 'number' => 1 ) );
 $uid   = $admin[0]->ID;
 $exp   = time() + HOUR_IN_SECONDS;
@@ -109,6 +116,18 @@ $ok( 'We print no other slug\'s error (its section prints its own)', 0 === subst
 $ok( 'No "Settings saved." beside an error, as in core', 0 === $saved( $after2 ) );
 unlink( $mu_file );
 delete_option( 'npmp_rig_other' );
+
+foreach ( $wpdb->get_results( "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE 'npmp\\_newsletter\\_%'", OBJECT_K ) as $name => $row ) { // phpcs:ignore
+	if ( ! isset( $rig_before[ $name ] ) ) {
+		$wpdb->delete( $wpdb->options, array( 'option_name' => $name ) ); // phpcs:ignore
+	}
+}
+foreach ( $rig_before as $name => $row ) {
+	$wpdb->update( $wpdb->options, array( 'option_value' => $row->option_value ), array( 'option_name' => $name ) ); // phpcs:ignore
+}
+wp_cache_flush();
+$footer_now = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'npmp_newsletter_can_spam_footer' ) ); // phpcs:ignore
+$ok( 'The site keeps its CAN-SPAM footer after the rig', ( isset( $rig_before['npmp_newsletter_can_spam_footer'] ) ? $rig_before['npmp_newsletter_can_spam_footer']->option_value : null ) === $footer_now );
 
 printf( "\n%s: %d failed\n", $fails ? 'FAIL' : 'PASS', $fails );
 exit( $fails ? 1 : 0 );

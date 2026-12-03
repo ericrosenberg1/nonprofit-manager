@@ -8,9 +8,9 @@
 // and the SVG keep their addresses, and the SVG is named in the notice the
 // author gets. A second send makes no second copy.
 //
-// Needs the Creative Commons plugin active (wp plugin install creative-commons
-// --activate): the same send carries no attribution box, and a normal page
-// still gets one. Without the plugin the rig stops before it changes anything.
+// With the Creative Commons plugin active (copy it into wp-content/plugins and
+// activate it), the same send carries no attribution box, and a normal page
+// still gets one. Without the plugin that part prints SKIP.
 //
 // Needs the members and newsletters modules on (option npmp_enabled_features).
 // Leaves nothing behind.
@@ -19,15 +19,19 @@ $_SERVER['HTTP_HOST']       = '127.0.0.1';
 $_SERVER['REQUEST_URI']     = '/';
 $_SERVER['SERVER_PROTOCOL'] = 'HTTP/1.1';
 $GLOBALS['rig_errors'] = array();
-// Count notices from this plugin only. A worktree path like ~/Code/npm-wt/... holds
-// the rig's WordPress too, so match the plugin's real folder, never a name fragment.
-$rig_plugin_dirs = array_filter( array( realpath( $wp_root . '/wp-content/plugins/nonprofit-manager' ), realpath( $wp_root . '/wp-content/plugins/nonprofit-manager-pro' ) ) );
-set_error_handler( function ( $no, $str, $errfile, $line ) use ( $rig_plugin_dirs ) {
-	$real = realpath( $errfile ) ?: $errfile;
-	$mine = array_filter( $rig_plugin_dirs, function ( $d ) use ( $real ) {
-		return 0 === strpos( $real, $d . '/' );
-	} );
-	if ( $mine ) {
+set_error_handler( function ( $no, $str, $errfile, $line ) {
+	// Our plugins only. PHP names a symlinked plugin by its real path. The old
+	// 'npm-' match caught every file on a rig under ~/Code/npm-wt, Creative
+	// Commons' included, so we match the real plugin folders once WordPress names them.
+	static $roots = null;
+	if ( null === $roots && defined( 'WP_PLUGIN_DIR' ) ) {
+		$roots = array_values( array_filter( array( realpath( WP_PLUGIN_DIR . '/nonprofit-manager' ), realpath( WP_PLUGIN_DIR . '/nonprofit-manager-pro' ) ) ) );
+	}
+	$ours = false;
+	foreach ( (array) $roots as $root ) {
+		$ours = $ours || 0 === strpos( $errfile, $root . '/' );
+	}
+	if ( $ours || ( ! $roots && false !== strpos( $errfile, 'nonprofit-manager' ) ) ) {
 		$GLOBALS['rig_errors'][] = "$str @ " . basename( $errfile ) . ":$line";
 	}
 	return false;
@@ -44,10 +48,6 @@ function rig_check( $label, $expected, $actual ) {
 }
 if ( ! class_exists( 'NPMP_Newsletter_Manager' ) ) {
 	fwrite( STDERR, "Turn on the members and newsletters modules first.\n" );
-	exit( 2 );
-}
-if ( ! class_exists( 'CreativeCommonsImage' ) ) {
-	echo "  NEEDS  the Creative Commons plugin must be active, nothing changed. Run: wp plugin install creative-commons --activate\n";
 	exit( 2 );
 }
 
@@ -87,7 +87,7 @@ $body = '<!-- wp:html -->'
 $nl = wp_insert_post( array( 'post_type' => 'npmp_newsletter', 'post_status' => 'publish', 'post_title' => 'Rig formats', 'post_content' => $body ) );
 update_post_meta( $nl, '_npmp_newsletter_template', 'none' );
 
-$has_cc = true;
+$has_cc = class_exists( 'CreativeCommonsImage' );
 $had_box_option = get_option( 'enable_attribution_box' );
 if ( $has_cc && ! has_filter( 'the_content', array( CreativeCommonsImage::get_instance(), 'add_attribution_boxes' ) ) ) {
 	// The plugin hooks its box at load when its option is on. Hook it the same way here.
@@ -176,6 +176,8 @@ if ( $has_cc ) {
 	rig_check( 'an image in the template arrives', true, false !== strpos( $wrapped, 'alt="Header"' ) );
 	rig_check( 'and the template adds no attribution box either', false, strpos( $wrapped, 'cc-attribution-box' ) );
 	wp_delete_post( $wrapper, true );
+} else {
+	echo "  SKIP  the Creative Commons plugin isn't active on this rig\n";
 }
 
 // Clean up.

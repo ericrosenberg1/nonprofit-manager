@@ -52,7 +52,7 @@ if ( isset( $argv[1] ) && 'return' === $argv[1] ) {
 						'currency'         => 'usd',
 						'customer_details' => array( 'email' => $email, 'name' => 'Race Donor' ),
 						'customer_email'   => $email,
-						'metadata'         => array( 'gateway' => 'stripe', 'frequency' => 'one_time' ),
+						'metadata'         => array( 'gateway' => 'stripe', 'frequency' => 'one_time', 'npmp_site' => npmp_stripe_site_tag() ),
 						'mode'             => 'payment',
 						'payment_status'   => 'paid',
 						'status'           => 'complete',
