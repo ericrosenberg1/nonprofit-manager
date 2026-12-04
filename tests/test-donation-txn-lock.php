@@ -40,7 +40,13 @@ function get_gmt_from_date( $date ) { return $date; }
 function do_action( $tag, ...$args ) {
 	if ( 'npmp_donation_recorded' === $tag ) {
 		$GLOBALS['t_recorded']++;
+		if ( ! empty( $GLOBALS['t_listener_throws'] ) ) {
+			throw new RuntimeException( 'a listener threw for donor@example.com' );
+		}
 	}
+}
+function npmp_payment_debug_log( $message ) {
+	$GLOBALS['t_debug_log'][] = $message;
 }
 function wp_insert_post( $postarr, $wp_error = false ) {
 	$GLOBALS['t_inserts']++;
@@ -186,6 +192,28 @@ gift( 'cs_test_one' );
 gift( 'cs_test_two' );
 check( 'each takes its own lock', array( $lock_name, 'donation_txn_' . md5( 'cs_test_two' ) ), $GLOBALS['t_lock_tries'] );
 check( 'and both are written', 2, $GLOBALS['t_inserts'] );
+
+echo "\n== 9. A listener on npmp_donation_recorded throws ==\n";
+fresh();
+$GLOBALS['t_listener_throws'] = true;
+$GLOBALS['t_debug_log']       = array();
+$thrown                       = null;
+try {
+	$id = gift( 'cs_test_one' );
+} catch ( Throwable $e ) {
+	$thrown = get_class( $e );
+	$id     = null;
+}
+$GLOBALS['t_listener_throws'] = false;
+check( 'the caller sees no exception', null, $thrown );
+check( 'the gift\'s id comes back, so the caller thanks the donor', 500, $id );
+check( 'with $created true', true, $GLOBALS['t_created'] );
+check( 'the listener did run', 1, $GLOBALS['t_recorded'] );
+check( 'the lock is released', array( $lock_name ), $GLOBALS['t_unlocked'] );
+check( 'one log line', 1, count( $GLOBALS['t_debug_log'] ) );
+check( 'that names the class', true, false !== strpos( $GLOBALS['t_debug_log'][0] ?? '', 'RuntimeException' ) );
+check( 'and never the message, which can quote the donor', false, strpos( $GLOBALS['t_debug_log'][0] ?? '', 'donor@example.com' ) );
+check( 'a second call finds the row and writes nothing', 1, ( gift( 'cs_test_one' ) ? $GLOBALS['t_inserts'] : -1 ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );
