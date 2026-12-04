@@ -772,6 +772,7 @@ Free (`readme.txt`):
 - Fixed personal data erase and export missing an address stored with a space or in an older latin1 table.
 - Sped up General Settings on sites with many open erase requests.
 - Fixed "I canceled this plan in Stripe" marking a plan that recovered and lapsed again after the page loaded.
+- Pointed Membership > Dashboard's Help link at the Membership Dashboard article.
 
 Pro (licence server changelog):
 - Personal data erase and export find an automation log address stored with a space or in an older latin1 table.

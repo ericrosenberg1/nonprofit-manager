@@ -49,7 +49,7 @@ function npmp_help_links() {
 		'npmp_setup_wizard'                 => 'setup-wizard',
 		'npmp_general_settings'             => 'general-settings',
 		'npmp_members'                      => 'manage-contacts',
-		'npmp_membership'                   => 'manage-contacts',
+		'npmp_membership'                   => 'membership-dashboard',
 		'npmp_membership_forms'             => 'membership-levels',
 		'npmp_import'                       => 'import-overview',
 		'npmp_import_hub'                   => 'switch-plugins',

@@ -71,6 +71,8 @@ foreach ( $links as $key => $slug ) {
 echo "\nURLs\n";
 check( 'article url', 'https://nonprofitmanager.app/help/setup-wizard/?utm_source=plugin&utm_medium=wp-admin&utm_campaign=help', npmp_help_url( 'setup-wizard' ) );
 check( 'home url', 'https://nonprofitmanager.app/help/?utm_source=plugin&utm_medium=wp-admin&utm_campaign=help', npmp_help_url() );
+check( 'Membership > Dashboard opens its own article', 'membership-dashboard', $links['npmp_membership'] ?? '' );
+check( 'Contacts keeps the contacts article', 'manage-contacts', $links['npmp_members'] ?? '' );
 
 echo "\nScreen lookup\n";
 $_GET = array( 'page' => 'npmp_email_settings' );
