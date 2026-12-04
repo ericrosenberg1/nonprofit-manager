@@ -861,8 +861,8 @@ check( 'the stored value is trimmed, so trail@ with a space matches', true, fals
 check( 'a utf8mb4 column runs no CONVERT()', false, false !== strpos( $t_match( 'email', 'josé@example.org', 'npmp_members' ), 'CONVERT' ) );
 $GLOBALS['wpdb']->charsets['wp_npmp_members.email'] = 'latin1';
 check( 'a latin1 column converts both sides to utf8mb4', "HEX( LOWER( CONVERT( TRIM( email ) USING utf8mb4 ) ) ) = HEX( LOWER( CONVERT( 'josé@example.org' USING utf8mb4 ) ) )", $t_match( 'email', 'josé@example.org', 'npmp_members' ) );
-$GLOBALS['wpdb']->charsets['wp_npmp_contacts.email'] = 'binary';
-check( 'a binary column converts too, so LOWER() works', true, false !== strpos( $t_match( 'email', 'Bob@example.org', 'npmp_contacts' ), 'CONVERT( TRIM( email ) USING utf8mb4 )' ) );
+$GLOBALS['wpdb']->charsets['wp_npmp_contacts.email'] = false;
+check( 'a binary column (WordPress answers false) runs no CONVERT()', false, false !== strpos( $t_match( 'email', 'Bob@example.org', 'npmp_contacts' ), 'CONVERT' ) );
 $GLOBALS['wpdb']->charsets['wp_npmp_digest_queue.email'] = 'utf8';
 check( 'a utf8 (utf8mb3) column runs no CONVERT()', false, false !== strpos( $t_match( 'email', 'a@example.org', 'npmp_digest_queue' ), 'CONVERT' ) );
 $GLOBALS['wpdb']->charsets['wp_npmp_digest_queue.email'] = false;
@@ -870,6 +870,61 @@ check( 'a column with no charset answer runs no CONVERT()', false, false !== str
 $asked = count( $GLOBALS['wpdb']->asked );
 $t_match( 'email', 'a@example.org' );
 check( 'no table named: no charset lookup', $asked, count( $GLOBALS['wpdb']->asked ) );
+unset( $GLOBALS['wpdb'] );
+
+echo "\nThe batched contact lookup's own SQL, on SQLite (review 4, F2)\n";
+if ( ! defined( 'ARRAY_N' ) ) {
+	define( 'ARRAY_N', 'ARRAY_N' );
+}
+if ( ! defined( 'ARRAY_A' ) ) {
+	define( 'ARRAY_A', 'ARRAY_A' );
+}
+$GLOBALS['wpdb'] = new class() {
+	public $prefix   = 'wp_';
+	public $posts    = 'wp_posts';
+	public $postmeta = 'wp_postmeta';
+	public $pdo;
+	public $fail     = '';
+	public $queries  = 0;
+	public function __construct() {
+		$this->pdo = new PDO( 'sqlite::memory:' );
+		$this->pdo->exec( 'CREATE TABLE wp_posts ( ID INTEGER PRIMARY KEY, post_type TEXT, post_status TEXT )' );
+		$this->pdo->exec( 'CREATE TABLE wp_postmeta ( meta_id INTEGER PRIMARY KEY AUTOINCREMENT, post_id INTEGER, meta_key TEXT, meta_value TEXT )' );
+	}
+	public function prepare( $sql, ...$args ) {
+		$args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
+		$pdo  = $this->pdo;
+		return vsprintf( $sql, array_map( static function ( $v ) use ( $pdo ) { return $pdo->quote( (string) $v ); }, $args ) );
+	}
+	private function run( $sql ) {
+		++$this->queries;
+		if ( '' !== $this->fail && false !== strpos( $sql, $this->fail ) ) {
+			return null;
+		}
+		return $this->pdo->query( $sql );
+	}
+	public function get_row( $sql, $mode ) {
+		$st = $this->run( $sql );
+		return $st ? $st->fetch( PDO::FETCH_NUM ) : null;
+	}
+	public function get_results( $sql, $mode ) {
+		$st = $this->run( $sql );
+		return $st ? $st->fetchAll( PDO::FETCH_ASSOC ) : null;
+	}
+};
+foreach ( array( 1 => 'ann@example.org', 2 => 'ANN@example.org ', 3 => 'bob@example.org', 4 => 'cara@example.org', 5 => 'ann@example.org' ) as $t_id => $t_mail ) {
+	$GLOBALS['wpdb']->pdo->exec( "INSERT INTO wp_posts VALUES ( $t_id, " . ( 5 === $t_id ? "'npmp_donation'" : "'npmp_contact'" ) . ", 'publish' )" );
+	$GLOBALS['wpdb']->pdo->exec( "INSERT INTO wp_postmeta ( post_id, meta_key, meta_value ) VALUES ( $t_id, " . ( 5 === $t_id ? "'_npmp_donation_email'" : "'npmp_email'" ) . ", '$t_mail' )" );
+}
+$t_store = new NPMP_Privacy_Store();
+$t_found = $t_store->contact_ids_by_email( array( 'ann@example.org', ' Bob@Example.org ', 'nobody@example.org' ) );
+check( 'every address answered, keyed by the trimmed address', array( 'ann@example.org' => array( 1, 2 ), 'Bob@Example.org' => array( 3 ), 'nobody@example.org' => array() ), $t_found );
+check( 'two queries for the batch', 2, $GLOBALS['wpdb']->queries );
+check( 'same IDs as contacts() per address', array( array( 1, 2 ), array( 3 ) ), array( wp_list_pluck( $t_store->contacts( 'ann@example.org' ), 'id' ), wp_list_pluck( $t_store->contacts( 'Bob@Example.org' ), 'id' ) ) );
+$GLOBALS['wpdb']->fail = 'AS k0';
+check( 'a failed batch falls back to one lookup per address', array( 'ann@example.org' => array( 1, 2 ), 'bob@example.org' => array( 3 ) ), $t_store->contact_ids_by_email( array( 'ann@example.org', 'bob@example.org' ) ) );
+$GLOBALS['wpdb']->fail = 'IN (';
+check( 'a failed IN query falls back too', array( 'cara@example.org' => array( 4 ) ), $t_store->contact_ids_by_email( array( 'cara@example.org' ) ) );
 unset( $GLOBALS['wpdb'] );
 
 echo "\nPolicy text\n";

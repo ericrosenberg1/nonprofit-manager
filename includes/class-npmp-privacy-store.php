@@ -72,7 +72,7 @@ class NPMP_Privacy_Store {
 	 * @param string $column Column, as written in the SQL.
 	 * @param string $email  Address.
 	 * @param string $table  Prefix-less table that holds the column, so a
-	 *                       latin1 or binary column converts first.
+	 *                       column in another charset (latin1) converts first.
 	 * @return string
 	 */
 	private static function match_email( $column, $email, $table = '' ) {
@@ -86,9 +86,11 @@ class NPMP_Privacy_Store {
 	 * The two sides of an email match: the stored value as lowercase hex,
 	 * and the same for one %s placeholder.
 	 *
-	 * On a latin1 or binary column, é is one byte (E9) or no letter at all,
-	 * so we convert both sides to utf8mb4 before LOWER() and HEX(). We
-	 * convert only there, so a utf8mb4 site, and SQLite, run the plain SQL.
+	 * On a latin1 column, é is one byte (E9), so we convert both sides to
+	 * utf8mb4 before LOWER() and HEX(). We convert only there, so a utf8mb4
+	 * site, and SQLite, run the plain SQL. A binary column has no charset
+	 * (get_col_charset() answers false), so it stays on the plain SQL and
+	 * matches its bytes exactly, as before.
 	 *
 	 * @param string $column Column, as written in the SQL.
 	 * @param string $table  Prefix-less table, or '' to skip the charset check.
@@ -208,10 +210,20 @@ class NPMP_Privacy_Store {
 		$sides = self::email_sql( 'e.meta_value', 'postmeta' );
 		foreach ( array_chunk( array_keys( $want ), 500 ) as $chunk ) {
 			// Each address as MySQL folds it, so PHP never guesses MySQL's LOWER().
-			$fold = implode( ', ', array_fill( 0, count( $chunk ), $sides[1] ) );
+			$fold = array();
+			foreach ( array_keys( $chunk ) as $i ) {
+				$fold[] = $sides[1] . ' AS k' . (int) $i;
+			}
+			$fold = implode( ', ', $fold );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $fold holds one fixed expression per %s, one per address.
-			$keys = (array) $wpdb->get_row( $wpdb->prepare( "SELECT {$fold}", $chunk ), ARRAY_N );
-			$by   = array();
+			$keys = $wpdb->get_row( $wpdb->prepare( "SELECT {$fold}", $chunk ), ARRAY_N );
+			if ( ! is_array( $keys ) ) {
+				// The query failed: ask per address, so one bad address
+				// costs only its own answer.
+				$want = $this->contact_ids_one_by_one( $chunk, $want );
+				continue;
+			}
+			$by = array();
 			foreach ( $chunk as $i => $email ) {
 				if ( isset( $keys[ $i ] ) && '' !== (string) $keys[ $i ] ) {
 					$by[ (string) $keys[ $i ] ][] = $email;
@@ -234,7 +246,11 @@ class NPMP_Privacy_Store {
 				ARRAY_A
 			);
 			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			foreach ( (array) $rows as $row ) {
+			if ( ! is_array( $rows ) ) {
+				$want = $this->contact_ids_one_by_one( $chunk, $want );
+				continue;
+			}
+			foreach ( $rows as $row ) {
 				foreach ( $by[ (string) $row['k'] ] ?? array() as $email ) {
 					$id = (int) $row['id'];
 					if ( ! in_array( $id, $want[ $email ], true ) ) {
@@ -242,6 +258,21 @@ class NPMP_Privacy_Store {
 					}
 				}
 			}
+		}
+		return $want;
+	}
+
+	/**
+	 * Contact IDs through contacts(), one address at a time, for a batch
+	 * whose query failed.
+	 *
+	 * @param string[]            $emails Trimmed addresses.
+	 * @param array<string,int[]> $want   Answers so far.
+	 * @return array<string,int[]>
+	 */
+	private function contact_ids_one_by_one( array $emails, array $want ) {
+		foreach ( $emails as $email ) {
+			$want[ $email ] = array_map( 'intval', wp_list_pluck( $this->contacts( $email ), 'id' ) );
 		}
 		return $want;
 	}
@@ -592,7 +623,7 @@ class NPMP_Privacy_Store {
 			'status'            => (string) ( $row['status'] ?? '' ),
 			'frequency'         => (string) ( $row['frequency'] ?? '' ),
 			'payment_method'    => (string) ( $row['payment_method'] ?? '' ),
-			'failed_attempts'   => array_key_exists( 'failed_attempts', $row ) ? (int) $row['failed_attempts'] : null,
+			'failed_attempts'   => isset( $row['failed_attempts'] ) ? (int) $row['failed_attempts'] : null,
 			'next_payment_date' => array_key_exists( 'next_payment_date', $row ) ? (string) $row['next_payment_date'] : null,
 		);
 	}

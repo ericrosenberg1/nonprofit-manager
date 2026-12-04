@@ -678,8 +678,8 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   email with `HEX( LOWER( TRIM( column ) ) ) = HEX( LOWER( %s ) )` on the trimmed address across every post status
   (`NPMP_Privacy_Store::match_email()` in `includes/class-npmp-privacy-store.php`, and Pro's three queries through
   `npmp_pro_privacy_email_sql()`). `TRIM()` finds a row someone wrote straight to the database with a space, and on a
-  column `$wpdb->get_col_charset()` calls latin1 or binary, both sides go through `CONVERT( ... USING utf8mb4 )` first, so
-  é reads the same bytes (review 4, F1). Every writer of `npmp_email`, `_npmp_donation_email`, the queue and digest
+  column `$wpdb->get_col_charset()` calls latin1 (any charset but utf8), both sides go through `CONVERT( ... USING utf8mb4 )`
+  first, so é reads the same bytes (review 4, F1). A binary column gets `false` from core and stays on the plain SQL. Every writer of `npmp_email`, `_npmp_donation_email`, the queue and digest
   `email` columns, and Pro's `recipient_email` runs `sanitize_email()`, so no stored row needed rewriting. MySQL lowercases accented capitals on
   both sides (JOSÉ finds josé), and HEX() compares the bytes, since a plain `=` goes through the column's collation and
   `utf8mb4_unicode_520_ci` reads josé@ as jose@, a different mailbox (review 3, L3). PHP compares use `npmp_mb_lower()`. Core's own request
@@ -710,7 +710,10 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `npmp_privacy_mark_plan_<id>`, a required tick, a JS confirm, and only while the row has the status the admin saw: the form posts `plan_status`,
   `npmp_privacy_mark_refusal()` answers `changed` on a mismatch, and the UPDATE matches that status). The form also posts
   `plan_version` (`npmp_privacy_plan_version()`: status, `failed_attempts`, `next_payment_date`), and the UPDATE matches
-  those columns too, so a plan that recovered and lapsed again after the card loaded refuses (review 4, F3). The card and the
+  those columns too, so a plan that recovered and lapsed again after the card loaded refuses (review 4, F3). A round trip that
+  changes only the status (Stripe's `customer.subscription.updated` writes status alone, say failed, active, failed with no
+  paid invoice) still reads the same version. Pro's table has no `updated_at` or row version, so closing that needs a Pro
+  schema change. The card and the
   action read every open erase request, 500 rows a page with no cache priming (`open_erase_emails()`), never only the newest
   100. The card finds every request's contacts in one batched query per 500 addresses (`contact_ids_by_email()`) and their
   plans in one read: 0.04 s and 6 queries for 1,000 requests and 20,000 contacts, down from 8.4 s and 1,909 (rig
