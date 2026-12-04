@@ -1206,6 +1206,7 @@ if ( rig_privacy_has_table( 'npmp_recurring_donations' ) ) {
 	rig_privacy_check( 'card lists the held plan with an open request', true, false !== strpos( $card, 'name="plan_id" value="' . $mark_plan . '"' ) );
 	rig_privacy_check( 'card leaves out a plan with no request', false, false !== strpos( $card, 'name="plan_id" value="' . $nomark_plan . '"' ) );
 	rig_privacy_check( 'card posts the status the admin saw', true, false !== strpos( $card, 'name="plan_status" value="lapsed"' ) );
+	rig_privacy_check( 'card posts the version the admin saw', true, false !== strpos( $card, 'name="plan_version" value="' . npmp_privacy_plan_version( npmp_privacy_store()->plan( $mark_plan ) ) . '"' ) );
 	rig_privacy_check( 'card says marking cancels nothing at Stripe', true, false !== strpos( $card, 'Marking a plan here cancels nothing at Stripe.' ) );
 	rig_privacy_check( 'card posts to admin-post.php with a nonce', true, false !== strpos( $card, 'admin-post.php' ) && false !== strpos( $card, '_wpnonce' ) );
 
@@ -1213,17 +1214,22 @@ if ( rig_privacy_has_table( 'npmp_recurring_donations' ) ) {
 		throw new RuntimeException( 'redirect:' . $location );
 	};
 	add_filter( 'wp_redirect', $rig_redirect, PHP_INT_MAX );
-	$rig_mark = static function ( $plan, $nonce_plan, $confirm, $method = 'POST', $seen = null ) use ( $wpdb ) {
+	$rig_mark = static function ( $plan, $nonce_plan, $confirm, $method = 'POST', $seen = null, $version = null ) use ( $wpdb ) {
+		$now = npmp_privacy_store()->plan( $plan );
 		if ( null === $seen ) {
 			// What the card would show now.
-			$seen = (string) $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$wpdb->prefix}npmp_recurring_donations WHERE id = %d", $plan ) );
+			$seen = (string) ( $now['status'] ?? '' );
+		}
+		if ( null === $version ) {
+			$version = $now ? npmp_privacy_plan_version( $now ) : '';
 		}
 		$_SERVER['REQUEST_METHOD'] = $method;
 		$_POST                     = array(
-			'action'      => 'npmp_privacy_mark_plan_cancelled',
-			'plan_id'     => (string) $plan,
-			'plan_status' => $seen,
-			'_wpnonce'    => wp_create_nonce( 'npmp_privacy_mark_plan_' . $nonce_plan ),
+			'action'       => 'npmp_privacy_mark_plan_cancelled',
+			'plan_id'      => (string) $plan,
+			'plan_status'  => $seen,
+			'plan_version' => $version,
+			'_wpnonce'     => wp_create_nonce( 'npmp_privacy_mark_plan_' . $nonce_plan ),
 		);
 		if ( $confirm ) {
 			$_POST['npmp_cancelled_in_stripe'] = '1';
@@ -1257,6 +1263,20 @@ if ( rig_privacy_has_table( 'npmp_recurring_donations' ) ) {
 	rig_privacy_check( 'no status posted (an older form): refused', true, false !== strpos( $rig_mark( $mark_plan, $mark_plan, true, 'POST', '' ), 'npmp_privacy_error=changed' ) );
 	rig_privacy_check( 'no audit entry for a refusal', array(), (array) get_option( 'npmp_privacy_plan_overrides', array() ) );
 	$wpdb->update( $wpdb->prefix . 'npmp_recurring_donations', array( 'status' => 'lapsed' ), array( 'id' => $mark_plan ) );
+	// Review 4, F3: the card showed Lapsed, a payment recovered the row (next
+	// date moved, attempts reset), and a later failure lapsed it again.
+	$rig_seen_version = npmp_privacy_plan_version( npmp_privacy_store()->plan( $mark_plan ) );
+	$wpdb->update( $wpdb->prefix . 'npmp_recurring_donations', array( 'status' => 'active', 'failed_attempts' => 0, 'next_payment_date' => '2027-01-15 00:00:00' ), array( 'id' => $mark_plan ) );
+	$wpdb->update( $wpdb->prefix . 'npmp_recurring_donations', array( 'status' => 'lapsed', 'failed_attempts' => 1 ), array( 'id' => $mark_plan ) );
+	rig_privacy_check( 'changed and changed back to Lapsed: refused', true, false !== strpos( $rig_mark( $mark_plan, $mark_plan, true, 'POST', 'lapsed', $rig_seen_version ), 'npmp_privacy_error=changed' ) );
+	rig_privacy_check( 'that row stays open with its payment method', 'lapsed/pm_rig_mark', $rig_status( $mark_plan ) );
+	rig_privacy_check( 'no version posted (a card from before): refused', true, false !== strpos( $rig_mark( $mark_plan, $mark_plan, true, 'POST', 'lapsed', '' ), 'npmp_privacy_error=changed' ) );
+	// The store's UPDATE checks the same columns, so a write between our read
+	// and our UPDATE also refuses.
+	$rig_read = npmp_privacy_store()->plan( $mark_plan );
+	$wpdb->update( $wpdb->prefix . 'npmp_recurring_donations', array( 'failed_attempts' => 2 ), array( 'id' => $mark_plan ) );
+	rig_privacy_check( 'the UPDATE refuses a row that moved after our read', false, npmp_privacy_store()->mark_plan_cancelled( $mark_plan, 'lapsed', $rig_read ) );
+	rig_privacy_check( 'and leaves it open', 'lapsed/pm_rig_mark', $rig_status( $mark_plan ) );
 	rig_privacy_check( 'confirmed: sent back with the plan marked', true, false !== strpos( $rig_mark( $mark_plan, $mark_plan, true ), 'npmp_privacy_marked=' . $mark_plan ) );
 	rig_privacy_check( 'the row reads cancelled with no payment method', 'cancelled/', $rig_status( $mark_plan ) );
 	$rig_log = (array) get_option( 'npmp_privacy_plan_overrides', array() );
