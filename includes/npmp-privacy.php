@@ -33,7 +33,8 @@
  *   - An admin who cancelled a held plan in the Stripe dashboard marks the
  *     row cancelled on General Settings, Personal data requests
  *     (npmp_privacy_mark_plan_cancelled()), only while the row still has
- *     the status the card showed. We cancel nothing at Stripe.
+ *     the status, failed attempts, and next payment date the card showed.
+ *     We cancel nothing at Stripe.
  *   - Stores no name on an erased gift. The Donations screen prints
  *     "Erased on request" from _npmp_privacy_erased, in the reader's language.
  *   - Never calls a payment gateway and never touches a WordPress user.
@@ -711,11 +712,41 @@ add_action( 'admin_init', 'npmp_privacy_policy_content' );
  * @return array<int,array{email:string,plan:array}>
  */
 function npmp_privacy_held_plans() {
-	$store = npmp_privacy_store();
-	$out   = array();
-	foreach ( $store->open_erase_emails() as $email ) {
-		$ids = array_map( 'intval', wp_list_pluck( $store->contacts( $email ), 'id' ) );
-		foreach ( $store->plans( $ids ) as $plan ) {
+	$store  = npmp_privacy_store();
+	$emails = $store->open_erase_emails();
+	if ( ! $emails ) {
+		return array();
+	}
+	// One lookup for every address and one plan read for every contact
+	// (review 4, F2). A store without the batch method asks per address.
+	if ( method_exists( $store, 'contact_ids_by_email' ) ) {
+		$found = $store->contact_ids_by_email( $emails );
+	} else {
+		$found = array();
+		foreach ( $emails as $email ) {
+			$found[ trim( (string) $email ) ] = array_map( 'intval', wp_list_pluck( $store->contacts( $email ), 'id' ) );
+		}
+	}
+	$all = array();
+	foreach ( $found as $ids ) {
+		foreach ( (array) $ids as $id ) {
+			$all[ (int) $id ] = true;
+		}
+	}
+	$by_member = array();
+	foreach ( $all ? $store->plans( array_keys( $all ) ) : array() as $plan ) {
+		$by_member[ (int) $plan['member_id'] ][] = $plan;
+	}
+	$out = array();
+	foreach ( $emails as $email ) {
+		$plans = array();
+		foreach ( (array) ( $found[ trim( (string) $email ) ] ?? array() ) as $id ) {
+			foreach ( $by_member[ (int) $id ] ?? array() as $plan ) {
+				$plans[ (int) $plan['id'] ] = $plan;
+			}
+		}
+		ksort( $plans );
+		foreach ( $plans as $plan ) {
 			if ( npmp_privacy_plan_can_charge( $plan ) ) {
 				$out[] = array(
 					'email' => $email,
@@ -725,6 +756,30 @@ function npmp_privacy_held_plans() {
 		}
 	}
 	return $out;
+}
+
+/**
+ * A short mark of what the card showed for a plan: its status, failed
+ * attempts, and next payment date. The mark action compares it, so a plan
+ * that recovered and lapsed again after the card loaded reads as changed,
+ * though its status reads the same (review 4, F3).
+ *
+ * @param array $plan Plan row from the store.
+ * @return string
+ */
+function npmp_privacy_plan_version( array $plan ) {
+	$attempts = $plan['failed_attempts'] ?? null;
+	$next     = $plan['next_payment_date'] ?? null;
+	return md5(
+		implode(
+			'|',
+			array(
+				(string) ( $plan['status'] ?? '' ),
+				null === $attempts ? '-' : (string) (int) $attempts,
+				null === $next ? '-' : (string) $next,
+			)
+		)
+	);
 }
 
 /**
@@ -824,6 +879,7 @@ function npmp_privacy_held_plans_section() {
 			echo '<input type="hidden" name="action" value="npmp_privacy_mark_plan_cancelled">';
 			echo '<input type="hidden" name="plan_id" value="' . esc_attr( (string) $id ) . '">';
 			echo '<input type="hidden" name="plan_status" value="' . esc_attr( (string) $plan['status'] ) . '">';
+			echo '<input type="hidden" name="plan_version" value="' . esc_attr( npmp_privacy_plan_version( $plan ) ) . '">';
 			wp_nonce_field( 'npmp_privacy_mark_plan_' . $id );
 			echo '<label><input type="checkbox" name="npmp_cancelled_in_stripe" value="1" required> ' . esc_html__( 'I canceled this plan in my Stripe dashboard.', 'nonprofit-manager' ) . '</label> ';
 			echo '<button type="submit" class="button">' . esc_html__( 'I canceled this plan in Stripe', 'nonprofit-manager' ) . '</button>';
@@ -855,19 +911,25 @@ function npmp_privacy_held_plans_section() {
 /**
  * Why we refuse to mark a plan canceled, or '' to go ahead. We go ahead only
  * for a plan that can still charge, held by an open erase request, whose
- * status still reads what the admin saw on the card.
+ * status and version still read what the admin saw on the card.
  *
- * @param array|null $plan   Plan row from the store, or null.
- * @param string     $seen   Status the card showed, posted with the form.
- * @param bool       $holder Whether the plan's contact has an open erase request.
+ * @param array|null $plan    Plan row from the store, or null.
+ * @param string     $seen    Status the card showed, posted with the form.
+ * @param bool       $holder  Whether the plan's contact has an open erase request.
+ * @param string     $version npmp_privacy_plan_version() the card showed, posted with the form.
  * @return string '', held, or changed.
  */
-function npmp_privacy_mark_refusal( $plan, $seen, $holder ) {
+function npmp_privacy_mark_refusal( $plan, $seen, $holder, $version = '' ) {
 	// A closed or one-time plan, a replay, or a person with no open request.
 	if ( ! is_array( $plan ) || ! $holder || ! npmp_privacy_plan_can_charge( $plan ) ) {
 		return 'held';
 	}
 	if ( '' === (string) $seen || (string) $seen !== (string) $plan['status'] ) {
+		return 'changed';
+	}
+	// No version (a card from before this release) or another one: the row
+	// may have moved and come back, so the admin loads the card again.
+	if ( '' === (string) $version || ! hash_equals( npmp_privacy_plan_version( $plan ), (string) $version ) ) {
 		return 'changed';
 	}
 	return '';
@@ -897,12 +959,14 @@ function npmp_privacy_mark_plan_cancelled() {
 		exit;
 	}
 
-	// The status the card showed. We mark the row only while it still reads
-	// that, so a plan Stripe recovered after the admin loaded the page stays open.
-	$seen   = isset( $_POST['plan_status'] ) ? sanitize_key( wp_unslash( $_POST['plan_status'] ) ) : '';
-	$store  = npmp_privacy_store();
-	$plan   = $id ? $store->plan( $id ) : null;
-	$holder = false;
+	// The status and version the card showed. We mark the row only while it
+	// still reads both, so a plan Stripe recovered after the admin loaded the
+	// page stays open, even when a later failure put the old status back.
+	$seen    = isset( $_POST['plan_status'] ) ? sanitize_key( wp_unslash( $_POST['plan_status'] ) ) : '';
+	$version = isset( $_POST['plan_version'] ) ? sanitize_key( wp_unslash( $_POST['plan_version'] ) ) : '';
+	$store   = npmp_privacy_store();
+	$plan    = $id ? $store->plan( $id ) : null;
+	$holder  = false;
 	if ( $plan && npmp_privacy_plan_can_charge( $plan ) ) {
 		$address = npmp_mb_lower( trim( (string) get_post_meta( $plan['member_id'], 'npmp_email', true ) ) );
 		foreach ( $store->open_erase_emails() as $email ) {
@@ -912,8 +976,8 @@ function npmp_privacy_mark_plan_cancelled() {
 			}
 		}
 	}
-	$refusal = npmp_privacy_mark_refusal( $plan, $seen, $holder );
-	if ( '' === $refusal && ! $store->mark_plan_cancelled( $id, $seen ) ) {
+	$refusal = npmp_privacy_mark_refusal( $plan, $seen, $holder, $version );
+	if ( '' === $refusal && ! $store->mark_plan_cancelled( $id, $seen, $plan ) ) {
 		// The row changed between our read and our write.
 		$refusal = 'changed';
 	}

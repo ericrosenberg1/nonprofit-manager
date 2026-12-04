@@ -669,14 +669,49 @@ $GLOBALS['t_pro_eraser']  = false;
 $GLOBALS['t_holds_clear'] = false;
 
 echo "\nMarking a plan canceled: the status the admin saw (L1)\n";
-$plan = array( 'id' => 7, 'member_id' => 20, 'status' => 'lapsed', 'frequency' => 'monthly', 'payment_method' => 'pm_x' );
-check( 'same status, open request: go ahead', '', npmp_privacy_mark_refusal( $plan, 'lapsed', true ) );
+$plan = array( 'id' => 7, 'member_id' => 20, 'status' => 'lapsed', 'frequency' => 'monthly', 'payment_method' => 'pm_x', 'failed_attempts' => 2, 'next_payment_date' => '2026-11-01 00:00:00' );
+$seen_version = npmp_privacy_plan_version( $plan );
+check( 'same status and version, open request: go ahead', '', npmp_privacy_mark_refusal( $plan, 'lapsed', true, $seen_version ) );
 check( 'the row went active after the admin saw lapsed: refused', 'changed', npmp_privacy_mark_refusal( array_merge( $plan, array( 'status' => 'active' ) ), 'lapsed', true ) );
 check( 'no status posted (an old form): refused', 'changed', npmp_privacy_mark_refusal( $plan, '', true ) );
 check( 'no open request: held', 'held', npmp_privacy_mark_refusal( $plan, 'lapsed', false ) );
 check( 'closed since: held', 'held', npmp_privacy_mark_refusal( array_merge( $plan, array( 'status' => 'cancelled' ) ), 'lapsed', true ) );
 check( 'one-time row: held', 'held', npmp_privacy_mark_refusal( array_merge( $plan, array( 'frequency' => 'one_time' ) ), 'lapsed', true ) );
 check( 'missing row: held', 'held', npmp_privacy_mark_refusal( null, 'lapsed', true ) );
+
+echo "\nMarking a plan canceled: a row that changed and changed back (review 4, F3)\n";
+// The card showed Lapsed. A payment recovered the row (active, next date
+// moved, attempts reset), then a later failure lapsed it again.
+$back = array_merge( $plan, array( 'failed_attempts' => 1, 'next_payment_date' => '2026-12-01 00:00:00' ) );
+check( 'same status, other version: refused', 'changed', npmp_privacy_mark_refusal( $back, 'lapsed', true, $seen_version ) );
+check( 'a new failed attempt alone changes the version', true, $seen_version !== npmp_privacy_plan_version( array_merge( $plan, array( 'failed_attempts' => 3 ) ) ) );
+check( 'a moved next payment date alone changes the version', true, $seen_version !== npmp_privacy_plan_version( array_merge( $plan, array( 'next_payment_date' => '2026-12-01 00:00:00' ) ) ) );
+check( 'a version the card showed for the row now: go ahead', '', npmp_privacy_mark_refusal( $back, 'lapsed', true, npmp_privacy_plan_version( $back ) ) );
+check( 'no version posted (a card from before this release): refused', 'changed', npmp_privacy_mark_refusal( $plan, 'lapsed', true, '' ) );
+check( 'the payment method never reaches the version', $seen_version, npmp_privacy_plan_version( array_merge( $plan, array( 'payment_method' => 'pm_other' ) ) ) );
+$old_table = array( 'id' => 8, 'member_id' => 20, 'status' => 'lapsed', 'frequency' => 'monthly', 'payment_method' => 'pm_x', 'failed_attempts' => null, 'next_payment_date' => null );
+check( 'a table with neither column still marks on its version', '', npmp_privacy_mark_refusal( $old_table, 'lapsed', true, npmp_privacy_plan_version( $old_table ) ) );
+check( 'a NULL date and a missing column read differently', true, npmp_privacy_plan_version( array_merge( $old_table, array( 'next_payment_date' => '' ) ) ) !== npmp_privacy_plan_version( $old_table ) );
+
+$GLOBALS['wpdb'] = new class() {
+	public $prefix  = 'wp_';
+	public $queries = array();
+	public function prepare( $sql, ...$args ) {
+		$args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
+		return vsprintf( str_replace( '%s', "'%s'", $sql ), $args );
+	}
+	public function query( $sql ) {
+		$this->queries[] = $sql;
+		return 1;
+	}
+};
+( new NPMP_Privacy_Store() )->mark_plan_cancelled( 7, 'lapsed', $plan );
+check( 'the UPDATE matches status, attempts, and date', "UPDATE wp_npmp_recurring_donations SET status = 'cancelled', payment_method = '' WHERE id = 7 AND status = 'lapsed' AND failed_attempts = 2 AND next_payment_date = '2026-11-01 00:00:00'", end( $GLOBALS['wpdb']->queries ) );
+( new NPMP_Privacy_Store() )->mark_plan_cancelled( 7, 'lapsed', array_merge( $plan, array( 'next_payment_date' => '' ) ) );
+check( 'a NULL date matches IS NULL', true, false !== strpos( end( $GLOBALS['wpdb']->queries ), 'AND next_payment_date IS NULL' ) );
+( new NPMP_Privacy_Store() )->mark_plan_cancelled( 8, 'lapsed', $old_table );
+check( 'an older table matches the status alone', "UPDATE wp_npmp_recurring_donations SET status = 'cancelled', payment_method = '' WHERE id = 8 AND status = 'lapsed'", end( $GLOBALS['wpdb']->queries ) );
+unset( $GLOBALS['wpdb'] );
 
 echo "\nOpen erase requests: every page, not the newest 100 (L4)\n";
 $GLOBALS['t_requests'] = array();
@@ -685,13 +720,27 @@ for ( $i = 1; $i <= 1203; $i++ ) {
 }
 $GLOBALS['t_requests'][1204] = 'PERSON1@example.org';
 $GLOBALS['t_get_posts']      = array();
+$GLOBALS['t_post_fields']    = 0;
 function get_posts( $args ) {
 	$GLOBALS['t_get_posts'][] = $args;
 	$ids                      = array_keys( $GLOBALS['t_requests'] );
 	rsort( $ids );
-	return array_slice( $ids, ( $args['paged'] - 1 ) * $args['posts_per_page'], $args['posts_per_page'] );
+	$ids = array_slice( $ids, ( $args['paged'] - 1 ) * $args['posts_per_page'], $args['posts_per_page'] );
+	if ( 'ids' === ( $args['fields'] ?? '' ) ) {
+		return $ids;
+	}
+	return array_map(
+		static function ( $id ) {
+			return (object) array(
+				'ID'         => $id,
+				'post_title' => $GLOBALS['t_requests'][ $id ],
+			);
+		},
+		$ids
+	);
 }
 function get_post_field( $field, $id ) {
+	++$GLOBALS['t_post_fields'];
 	return $GLOBALS['t_requests'][ $id ] ?? '';
 }
 $open = ( new NPMP_Privacy_Store() )->open_erase_emails();
@@ -700,15 +749,127 @@ check( 'the oldest request is on the list', true, in_array( 'person1@example.org
 check( 'newest first', 'PERSON1@example.org', $open[0] );
 check( 'three pages of 500', array( 1, 2, 3 ), array_column( $GLOBALS['t_get_posts'], 'paged' ) );
 check( 'open statuses only', array( 'request-pending', 'request-confirmed' ), $GLOBALS['t_get_posts'][0]['post_status'] );
+check( 'titles come with the page, no query per request (review 4, F2)', 0, $GLOBALS['t_post_fields'] );
+check( 'no cache priming for the request rows', array( false, false, false ), array( $GLOBALS['t_get_posts'][0]['cache_results'] ?? null, $GLOBALS['t_get_posts'][0]['update_post_meta_cache'] ?? null, $GLOBALS['t_get_posts'][0]['update_post_term_cache'] ?? null ) );
+
+echo "\nHeld plans: one batched lookup for every open request (review 4, F2)\n";
+/** T_Store that answers the open requests and counts lookups. */
+class T_Batch_Store extends T_Store {
+	public $open          = array();
+	public $contact_calls = 0;
+	public $batch_calls   = 0;
+	public $plan_calls    = 0;
+	public function open_erase_emails() {
+		return $this->open;
+	}
+	public function contacts( $email ) {
+		++$this->contact_calls;
+		return parent::contacts( $email );
+	}
+	public function plans( array $ids ) {
+		++$this->plan_calls;
+		$rows = parent::plans( $ids );
+		usort(
+			$rows,
+			static function ( $a, $b ) {
+				return $a['id'] - $b['id'];
+			}
+		);
+		return $rows;
+	}
+	public function contact_ids_by_email( array $emails ) {
+		++$this->batch_calls;
+		$out = array();
+		foreach ( $emails as $email ) {
+			$out[ trim( $email ) ] = array_map( 'intval', wp_list_pluck( parent::contacts( trim( $email ) ), 'id' ) );
+		}
+		return $out;
+	}
+}
+/** The same store without the batch method, as an older or test store. */
+class T_Per_Email_Store extends T_Store {
+	public $open = array();
+	public function open_erase_emails() {
+		return $this->open;
+	}
+	public function plans( array $ids ) {
+		$rows = parent::plans( $ids );
+		usort(
+			$rows,
+			static function ( $a, $b ) {
+				return $a['id'] - $b['id'];
+			}
+		);
+		return $rows;
+	}
+}
+$t_held_seed = static function ( $store ) {
+	$store->contacts = array(
+		20 => array( 'email' => 'Donor@Example.org', 'status' => 'donor', 'post_status' => 'publish', 'title' => 'D', 'meta' => array() ),
+		21 => array( 'email' => 'donor@example.org', 'status' => 'donor', 'post_status' => 'draft', 'title' => 'D2', 'meta' => array() ),
+		30 => array( 'email' => 'gone@example.org', 'status' => 'unsubscribed', 'post_status' => 'publish', 'title' => 'G', 'meta' => array() ),
+		40 => array( 'email' => 'other@example.org', 'status' => 'subscribed', 'post_status' => 'publish', 'title' => 'O', 'meta' => array() ),
+	);
+	$store->plans = array(
+		array( 'id' => 5, 'member_id' => 21, 'status' => 'active', 'frequency' => 'monthly', 'payment_method' => 'pm_a' ),
+		array( 'id' => 3, 'member_id' => 20, 'status' => 'lapsed', 'frequency' => 'monthly', 'payment_method' => 'pm_b' ),
+		array( 'id' => 4, 'member_id' => 20, 'status' => 'cancelled', 'frequency' => 'monthly', 'payment_method' => '' ),
+		array( 'id' => 6, 'member_id' => 30, 'status' => 'paused', 'frequency' => 'annual', 'payment_method' => 'pm_c' ),
+		array( 'id' => 7, 'member_id' => 40, 'status' => 'active', 'frequency' => 'monthly', 'payment_method' => 'pm_d' ),
+		array( 'id' => 8, 'member_id' => 30, 'status' => 'failed', 'frequency' => 'monthly', 'payment_method' => 'pm_e', ),
+	);
+	$store->open = array( 'gone@example.org', 'DONOR@example.org', 'nobody@example.org' );
+	return $store;
+};
+$per_email = npmp_privacy_store( $t_held_seed( new T_Per_Email_Store() ) );
+$expected  = npmp_privacy_held_plans();
+$batch     = npmp_privacy_store( $t_held_seed( new T_Batch_Store() ) );
+$got       = npmp_privacy_held_plans();
+check( 'same rows as one lookup per address', $expected, $got );
+check( 'rows by request, plans oldest first', array( 'gone@example.org:6', 'gone@example.org:8', 'DONOR@example.org:3', 'DONOR@example.org:5' ), array_map( static function ( $r ) { return $r['email'] . ':' . $r['plan']['id']; }, $got ) );
+check( 'one batched contact lookup', 1, $batch->batch_calls );
+check( 'no contact lookup per address', 0, $batch->contact_calls );
+check( 'one plan read for every contact', 1, $batch->plan_calls );
+$batch->open = array();
+$batch->plan_calls = 0;
+check( 'no open request: no rows', array(), npmp_privacy_held_plans() );
+check( 'no open request: no plan read', 0, $batch->plan_calls );
+npmp_privacy_store( new T_Store() );
 
 echo "\nEmail match: exact letters, any case (L3)\n";
 $GLOBALS['wpdb'] = new class() {
+	public $prefix   = 'wp_';
+	public $charsets = array();
+	public $asked    = array();
 	public function prepare( $sql, ...$args ) {
+		$args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
 		return vsprintf( str_replace( '%s', "'%s'", $sql ), $args );
 	}
+	public function get_col_charset( $table, $column ) {
+		$this->asked[] = $table . '.' . $column;
+		return $this->charsets[ $table . '.' . $column ] ?? 'utf8mb4';
+	}
 };
-$match = ( new ReflectionMethod( 'NPMP_Privacy_Store', 'match_email' ) )->invoke( null, 'e.meta_value', ' José@Example.org ' );
-check( 'compares lowercase bytes, never the collation', "HEX( LOWER( e.meta_value ) ) = HEX( LOWER( 'José@Example.org' ) )", $match );
+$t_match = static function ( $column, $email, $table = '' ) {
+	return ( new ReflectionMethod( 'NPMP_Privacy_Store', 'match_email' ) )->invoke( null, $column, $email, $table );
+};
+check( 'compares lowercase bytes, never the collation', "HEX( LOWER( TRIM( e.meta_value ) ) ) = HEX( LOWER( 'José@Example.org' ) )", $t_match( 'e.meta_value', ' José@Example.org ', 'postmeta' ) );
+check( 'the charset comes from the right table and column', 'wp_postmeta.meta_value', end( $GLOBALS['wpdb']->asked ) );
+
+echo "\nEmail match: a stored space or a latin1 column (review 4, F1)\n";
+check( 'the stored value is trimmed, so trail@ with a space matches', true, false !== strpos( $t_match( 'email', 'trail@example.org', 'npmp_newsletter_queue' ), 'TRIM( email )' ) );
+check( 'a utf8mb4 column runs no CONVERT()', false, false !== strpos( $t_match( 'email', 'josé@example.org', 'npmp_members' ), 'CONVERT' ) );
+$GLOBALS['wpdb']->charsets['wp_npmp_members.email'] = 'latin1';
+check( 'a latin1 column converts both sides to utf8mb4', "HEX( LOWER( CONVERT( TRIM( email ) USING utf8mb4 ) ) ) = HEX( LOWER( CONVERT( 'josé@example.org' USING utf8mb4 ) ) )", $t_match( 'email', 'josé@example.org', 'npmp_members' ) );
+$GLOBALS['wpdb']->charsets['wp_npmp_contacts.email'] = 'binary';
+check( 'a binary column converts too, so LOWER() works', true, false !== strpos( $t_match( 'email', 'Bob@example.org', 'npmp_contacts' ), 'CONVERT( TRIM( email ) USING utf8mb4 )' ) );
+$GLOBALS['wpdb']->charsets['wp_npmp_digest_queue.email'] = 'utf8';
+check( 'a utf8 (utf8mb3) column runs no CONVERT()', false, false !== strpos( $t_match( 'email', 'a@example.org', 'npmp_digest_queue' ), 'CONVERT' ) );
+$GLOBALS['wpdb']->charsets['wp_npmp_digest_queue.email'] = false;
+check( 'a column with no charset answer runs no CONVERT()', false, false !== strpos( $t_match( 'email', 'a@example.org', 'npmp_digest_queue' ), 'CONVERT' ) );
+$asked = count( $GLOBALS['wpdb']->asked );
+$t_match( 'email', 'a@example.org' );
+check( 'no table named: no charset lookup', $asked, count( $GLOBALS['wpdb']->asked ) );
 unset( $GLOBALS['wpdb'] );
 
 echo "\nPolicy text\n";

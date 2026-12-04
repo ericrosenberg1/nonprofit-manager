@@ -675,8 +675,12 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
 - **WordPress's personal data tools** (`includes/npmp-privacy.php`, loaded on every request, since the release after
   2026.11.29). We add exporters `nonprofit-manager-contact` and `nonprofit-manager-gifts` and eraser `nonprofit-manager`
   to Tools, Export and Erase Personal Data, plus suggested privacy policy text and a card on General Settings. We match
-  email with `HEX( LOWER( column ) ) = HEX( LOWER( %s ) )` on the trimmed address across every post status
-  (`NPMP_Privacy_Store::match_email()`, and Pro's three queries the same way). MySQL lowercases accented capitals on
+  email with `HEX( LOWER( TRIM( column ) ) ) = HEX( LOWER( %s ) )` on the trimmed address across every post status
+  (`NPMP_Privacy_Store::match_email()` in `includes/class-npmp-privacy-store.php`, and Pro's three queries through
+  `npmp_pro_privacy_email_sql()`). `TRIM()` finds a row someone wrote straight to the database with a space, and on a
+  column `$wpdb->get_col_charset()` calls latin1 or binary, both sides go through `CONVERT( ... USING utf8mb4 )` first, so
+  é reads the same bytes (review 4, F1). Every writer of `npmp_email`, `_npmp_donation_email`, the queue and digest
+  `email` columns, and Pro's `recipient_email` runs `sanitize_email()`, so no stored row needed rewriting. MySQL lowercases accented capitals on
   both sides (JOSÉ finds josé), and HEX() compares the bytes, since a plain `=` goes through the column's collation and
   `utf8mb4_unicode_520_ci` reads josé@ as jose@, a different mailbox (review 3, L3). PHP compares use `npmp_mb_lower()`. Core's own request
   flow runs `sanitize_email()`, which drops accented letters, so an accented address reaches us only through a direct
@@ -704,8 +708,13 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   or old, else off) and, when Pro's Cancel can't reach Stripe, links the card, where `admin_post_npmp_privacy_mark_plan_cancelled`
   marks one held plan row of a person with an open erase request cancelled (POST, `manage_options`, nonce
   `npmp_privacy_mark_plan_<id>`, a required tick, a JS confirm, and only while the row has the status the admin saw: the form posts `plan_status`,
-  `npmp_privacy_mark_refusal()` answers `changed` on a mismatch, and the UPDATE matches that status). The card and the
-  action read every open erase request, 500 IDs a page (`open_erase_emails()`), never only the newest 100.
+  `npmp_privacy_mark_refusal()` answers `changed` on a mismatch, and the UPDATE matches that status). The form also posts
+  `plan_version` (`npmp_privacy_plan_version()`: status, `failed_attempts`, `next_payment_date`), and the UPDATE matches
+  those columns too, so a plan that recovered and lapsed again after the card loaded refuses (review 4, F3). The card and the
+  action read every open erase request, 500 rows a page with no cache priming (`open_erase_emails()`), never only the newest
+  100. The card finds every request's contacts in one batched query per 500 addresses (`contact_ids_by_email()`) and their
+  plans in one read: 0.04 s and 6 queries for 1,000 requests and 20,000 contacts, down from 8.4 s and 1,909 (rig
+  `tests/rig/privacy-review-4.php`, review 4, F2).
   Pro's eraser blanks the payment method only on plans `npmp_privacy_plan_can_charge()` calls closed.
   We cancel nothing at Stripe there and log plan, user, time, and old status in `npmp_privacy_plan_overrides`, never
   the address. A gift title is stored empty after an erase: read names through `npmp_donation_donor_name( $title,
@@ -760,10 +769,12 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- (none)
+- Fixed personal data erase and export missing an address stored with a space or in an older latin1 table.
+- Sped up General Settings on sites with many open erase requests.
+- Fixed "I canceled this plan in Stripe" marking a plan that recovered and lapsed again after the page loaded.
 
 Pro (licence server changelog):
-- (none)
+- Personal data erase and export find an automation log address stored with a space or in an older latin1 table.
 
 ## Releasing: three systems, always in this order
 

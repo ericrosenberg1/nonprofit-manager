@@ -64,14 +64,62 @@ class NPMP_Privacy_Store {
 	 * collation, and utf8mb4_unicode_520_ci reads é and e as one letter, so
 	 * josé@ would match jose@, a different mailbox.
 	 *
+	 * We TRIM() the stored value, as the PHP compares trim(), so a row
+	 * written straight to the database with a space at either end still
+	 * matches (review 4, F1). Every writer in both plugins stores the
+	 * address through sanitize_email(), which drops spaces.
+	 *
 	 * @param string $column Column, as written in the SQL.
 	 * @param string $email  Address.
+	 * @param string $table  Prefix-less table that holds the column, so a
+	 *                       latin1 or binary column converts first.
 	 * @return string
 	 */
-	private static function match_email( $column, $email ) {
+	private static function match_email( $column, $email, $table = '' ) {
 		global $wpdb;
 		$email = trim( (string) $email );
-		return $wpdb->prepare( "HEX( LOWER( {$column} ) ) = HEX( LOWER( %s ) )", $email ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed column name from our own code.
+		$sides = self::email_sql( $column, $table );
+		return $wpdb->prepare( "{$sides[0]} = {$sides[1]}", $email ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Fixed column name from our own code, and one %s inside $sides[1].
+	}
+
+	/**
+	 * The two sides of an email match: the stored value as lowercase hex,
+	 * and the same for one %s placeholder.
+	 *
+	 * On a latin1 or binary column, é is one byte (E9) or no letter at all,
+	 * so we convert both sides to utf8mb4 before LOWER() and HEX(). We
+	 * convert only there, so a utf8mb4 site, and SQLite, run the plain SQL.
+	 *
+	 * @param string $column Column, as written in the SQL.
+	 * @param string $table  Prefix-less table, or '' to skip the charset check.
+	 * @return array{0:string,1:string}
+	 */
+	private static function email_sql( $column, $table ) {
+		if ( self::column_needs_convert( $table, $column ) ) {
+			return array( "HEX( LOWER( CONVERT( TRIM( {$column} ) USING utf8mb4 ) ) )", 'HEX( LOWER( CONVERT( %s USING utf8mb4 ) ) )' );
+		}
+		return array( "HEX( LOWER( TRIM( {$column} ) ) )", 'HEX( LOWER( %s ) )' );
+	}
+
+	/**
+	 * Whether a column stores text in a charset other than utf8, so an
+	 * accented letter's bytes differ from the address we're given.
+	 *
+	 * @param string $table  Prefix-less table.
+	 * @param string $column Column, with or without a table alias.
+	 * @return bool
+	 */
+	private static function column_needs_convert( $table, $column ) {
+		global $wpdb;
+		if ( '' === (string) $table || ! is_object( $wpdb ) || ! method_exists( $wpdb, 'get_col_charset' ) ) {
+			return false;
+		}
+		$bare    = (string) preg_replace( '/^.*\./', '', (string) $column );
+		$charset = $wpdb->get_col_charset( $wpdb->prefix . $table, $bare );
+		if ( ! is_string( $charset ) || '' === $charset ) {
+			return false;
+		}
+		return ! in_array( strtolower( $charset ), array( 'utf8mb4', 'utf8', 'utf8mb3' ), true );
 	}
 
 	/**
@@ -108,7 +156,7 @@ class NPMP_Privacy_Store {
 	 */
 	public function contacts( $email ) {
 		global $wpdb;
-		$match = self::match_email( 'e.meta_value', $email );
+		$match = self::match_email( 'e.meta_value', $email, 'postmeta' );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $match comes from match_email(), which runs $wpdb->prepare().
 		$rows = $wpdb->get_results(
 			"SELECT p.ID AS id, p.post_status AS post_status, COALESCE( s.meta_value, '' ) AS status
@@ -135,6 +183,67 @@ class NPMP_Privacy_Store {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Contact IDs for many addresses at once, with the same match as
+	 * contacts(). The General Settings card asks for every open erase
+	 * request, so one contacts() call per address cost a scan of every
+	 * npmp_email row each (9.5 s for 1,000 requests and 20,000 contacts,
+	 * review 4, F2). Here MySQL folds the addresses in one query and reads
+	 * the npmp_email rows once, 500 addresses at a time.
+	 *
+	 * @param string[] $emails Addresses.
+	 * @return array<string,int[]> Contact IDs, oldest first, by the trimmed address given.
+	 */
+	public function contact_ids_by_email( array $emails ) {
+		global $wpdb;
+		$want = array();
+		foreach ( $emails as $email ) {
+			$email = trim( (string) $email );
+			if ( '' !== $email ) {
+				$want[ $email ] = array();
+			}
+		}
+		$sides = self::email_sql( 'e.meta_value', 'postmeta' );
+		foreach ( array_chunk( array_keys( $want ), 500 ) as $chunk ) {
+			// Each address as MySQL folds it, so PHP never guesses MySQL's LOWER().
+			$fold = implode( ', ', array_fill( 0, count( $chunk ), $sides[1] ) );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $fold holds one fixed expression per %s, one per address.
+			$keys = (array) $wpdb->get_row( $wpdb->prepare( "SELECT {$fold}", $chunk ), ARRAY_N );
+			$by   = array();
+			foreach ( $chunk as $i => $email ) {
+				if ( isset( $keys[ $i ] ) && '' !== (string) $keys[ $i ] ) {
+					$by[ (string) $keys[ $i ] ][] = $email;
+				}
+			}
+			if ( ! $by ) {
+				continue;
+			}
+			$in = implode( ', ', array_fill( 0, count( $by ), '%s' ) );
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Fixed expression from email_sql(), and $in holds one %s per key.
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT p.ID AS id, {$sides[0]} AS k
+					 FROM {$wpdb->postmeta} e
+					 INNER JOIN {$wpdb->posts} p ON p.ID = e.post_id
+					 WHERE e.meta_key = 'npmp_email' AND p.post_type = 'npmp_contact' AND {$sides[0]} IN ( {$in} )
+					 ORDER BY p.ID ASC",
+					array_map( 'strval', array_keys( $by ) )
+				),
+				ARRAY_A
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+			foreach ( (array) $rows as $row ) {
+				foreach ( $by[ (string) $row['k'] ] ?? array() as $email ) {
+					$id = (int) $row['id'];
+					if ( ! in_array( $id, $want[ $email ], true ) ) {
+						$want[ $email ][] = $id;
+					}
+				}
+			}
+		}
+		return $want;
 	}
 
 	/**
@@ -350,7 +459,7 @@ class NPMP_Privacy_Store {
 	 */
 	public function gifts( $email, $limit, $offset ) {
 		global $wpdb;
-		$match = self::match_email( 'e.meta_value', $email );
+		$match = self::match_email( 'e.meta_value', $email, 'postmeta' );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $match comes from match_email(), which runs $wpdb->prepare().
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
@@ -390,7 +499,7 @@ class NPMP_Privacy_Store {
 	 */
 	public function gift_ids_to_strip( $email, $limit ) {
 		global $wpdb;
-		$match = self::match_email( 'e.meta_value', $email );
+		$match = self::match_email( 'e.meta_value', $email, 'postmeta' );
 		// IDs only: the eraser needs no amount, currency, or gateway.
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $match comes from match_email(), which runs $wpdb->prepare().
 		$ids = $wpdb->get_col(
@@ -448,7 +557,7 @@ class NPMP_Privacy_Store {
 	 * the answer holds with Pro off, on an older Pro, or on a newer one.
 	 *
 	 * @param int[] $ids Contact IDs.
-	 * @return array<int,array{id:int,member_id:int,status:string,frequency:string,payment_method:string}>
+	 * @return array<int,array{id:int,member_id:int,status:string,frequency:string,payment_method:string,failed_attempts:int|null,next_payment_date:string|null}>
 	 */
 	public function plans( array $ids ) {
 		global $wpdb;
@@ -461,15 +570,31 @@ class NPMP_Privacy_Store {
 		$rows = $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}npmp_recurring_donations WHERE member_id IN ({$in}) ORDER BY id", ARRAY_A );
 		$out  = array();
 		foreach ( (array) $rows as $row ) {
-			$out[] = array(
-				'id'             => (int) $row['id'],
-				'member_id'      => (int) ( $row['member_id'] ?? 0 ),
-				'status'         => (string) ( $row['status'] ?? '' ),
-				'frequency'      => (string) ( $row['frequency'] ?? '' ),
-				'payment_method' => (string) ( $row['payment_method'] ?? '' ),
-			);
+			$out[] = self::plan_row( $row );
 		}
 		return $out;
+	}
+
+	/**
+	 * One plan row as the privacy tools read it. failed_attempts and
+	 * next_payment_date are null when the table has no such column (an older
+	 * Pro), and next_payment_date is '' for a NULL date. Both move when a
+	 * payment fails or recovers, so with the status they tell a row that
+	 * changed and changed back from one that never moved (review 4, F3).
+	 *
+	 * @param array $row Database row.
+	 * @return array{id:int,member_id:int,status:string,frequency:string,payment_method:string,failed_attempts:int|null,next_payment_date:string|null}
+	 */
+	private static function plan_row( array $row ) {
+		return array(
+			'id'                => (int) $row['id'],
+			'member_id'         => (int) ( $row['member_id'] ?? 0 ),
+			'status'            => (string) ( $row['status'] ?? '' ),
+			'frequency'         => (string) ( $row['frequency'] ?? '' ),
+			'payment_method'    => (string) ( $row['payment_method'] ?? '' ),
+			'failed_attempts'   => array_key_exists( 'failed_attempts', $row ) ? (int) $row['failed_attempts'] : null,
+			'next_payment_date' => array_key_exists( 'next_payment_date', $row ) ? (string) $row['next_payment_date'] : null,
+		);
 	}
 
 	/**
@@ -497,7 +622,7 @@ class NPMP_Privacy_Store {
 		}
 		if ( $this->has_table( 'npmp_automation_log' ) ) {
 			// match_email() runs $wpdb->prepare(), so $match is already prepared.
-			$match  = self::match_email( 'recipient_email', $email );
+			$match  = self::match_email( 'recipient_email', $email, 'npmp_automation_log' );
 			$count += (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}npmp_automation_log WHERE {$match}" );
 		}
 		if ( $this->has_table( 'npmp_mailer_queue' ) ) {
@@ -590,7 +715,7 @@ class NPMP_Privacy_Store {
 		if ( ! $this->has_table( 'npmp_newsletter_queue' ) ) {
 			return 0;
 		}
-		$match = self::match_email( 'email', $email );
+		$match = self::match_email( 'email', $email, 'npmp_newsletter_queue' );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $match comes from match_email(), which runs $wpdb->prepare().
 		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}npmp_newsletter_queue WHERE status = 'sent' AND {$match}" );
 	}
@@ -606,15 +731,15 @@ class NPMP_Privacy_Store {
 	 */
 	public function delete_queue( $email, array $ids = array() ) {
 		global $wpdb;
-		$match   = self::match_email( 'email', $email );
 		$ids     = self::int_ids( $ids );
 		$deleted = 0;
 		if ( $this->has_table( 'npmp_newsletter_queue' ) ) {
+			$match    = self::match_email( 'email', $email, 'npmp_newsletter_queue' );
 			$where    = $ids ? '( ' . $match . ' OR user_id IN (' . implode( ',', $ids ) . ') )' : $match;
 			$deleted += $this->delete_ids( 'npmp_newsletter_queue', $this->ids_where( 'npmp_newsletter_queue', $where ) );
 		}
 		if ( $this->has_table( 'npmp_digest_queue' ) ) {
-			$deleted += $this->delete_ids( 'npmp_digest_queue', $this->ids_where( 'npmp_digest_queue', $match ) );
+			$deleted += $this->delete_ids( 'npmp_digest_queue', $this->ids_where( 'npmp_digest_queue', self::match_email( 'email', $email, 'npmp_digest_queue' ) ) );
 		}
 		return $deleted;
 	}
@@ -679,12 +804,12 @@ class NPMP_Privacy_Store {
 	 */
 	public function legacy_rows( $email ) {
 		global $wpdb;
-		$out   = array();
-		$match = self::match_email( 'email', $email );
+		$out = array();
 		foreach ( self::LEGACY_COLUMNS as $name => $columns ) {
 			if ( ! $this->has_table( $name ) ) {
 				continue;
 			}
+			$match = self::match_email( 'email', $email, $name );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name, prepared match.
 			$rows = (array) $wpdb->get_results( "SELECT * FROM {$wpdb->prefix}{$name} WHERE {$match} ORDER BY id", ARRAY_A );
 			foreach ( $rows as $row ) {
@@ -709,8 +834,7 @@ class NPMP_Privacy_Store {
 	 */
 	public function erase_legacy( $email ) {
 		global $wpdb;
-		$match = self::match_email( 'email', $email );
-		$out   = array(
+		$out = array(
 			'removed'  => 0,
 			'retained' => 0,
 		);
@@ -718,6 +842,7 @@ class NPMP_Privacy_Store {
 			if ( ! $this->has_table( $name ) ) {
 				continue;
 			}
+			$match = self::match_email( 'email', $email, $name );
 			// Old gift rows stay for the books without the name and email.
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name, prepared match.
 			if ( 'npmp_donations' === $name ) {
@@ -742,31 +867,31 @@ class NPMP_Privacy_Store {
 			return null;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, member_id, status, frequency, payment_method FROM {$wpdb->prefix}npmp_recurring_donations WHERE id = %d", (int) $id ), ARRAY_A );
-		if ( ! $row ) {
-			return null;
-		}
-		return array(
-			'id'             => (int) $row['id'],
-			'member_id'      => (int) $row['member_id'],
-			'status'         => (string) $row['status'],
-			'frequency'      => (string) $row['frequency'],
-			'payment_method' => (string) $row['payment_method'],
-		);
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->prefix}npmp_recurring_donations WHERE id = %d", (int) $id ), ARRAY_A );
+		return $row ? self::plan_row( $row ) : null;
 	}
 
 	/**
 	 * Mark a plan row cancelled and drop its payment method, only while the
-	 * row still has the status the admin saw.
+	 * row still reads what we read: its status and, when the row was given,
+	 * its failed attempts and next payment date.
 	 *
-	 * @param int    $id     Plan row ID.
-	 * @param string $status Status the row has now.
+	 * @param int        $id     Plan row ID.
+	 * @param string     $status Status the row has now.
+	 * @param array|null $plan   The row as plan() read it, or null for the status alone.
 	 * @return bool Whether the row changed.
 	 */
-	public function mark_plan_cancelled( $id, $status ) {
+	public function mark_plan_cancelled( $id, $status, $plan = null ) {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		return 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}npmp_recurring_donations SET status = 'cancelled', payment_method = '' WHERE id = %d AND status = %s", (int) $id, (string) $status ) );
+		$where = $wpdb->prepare( 'id = %d AND status = %s', (int) $id, (string) $status );
+		if ( is_array( $plan ) && isset( $plan['failed_attempts'] ) ) {
+			$where .= $wpdb->prepare( ' AND failed_attempts = %d', (int) $plan['failed_attempts'] );
+		}
+		if ( is_array( $plan ) && isset( $plan['next_payment_date'] ) ) {
+			$where .= '' === $plan['next_payment_date'] ? ' AND next_payment_date IS NULL' : $wpdb->prepare( ' AND next_payment_date = %s', $plan['next_payment_date'] );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name, $where built from prepare() alone.
+		return 1 === (int) $wpdb->query( "UPDATE {$wpdb->prefix}npmp_recurring_donations SET status = 'cancelled', payment_method = '' WHERE {$where}" );
 	}
 
 	/**
@@ -780,26 +905,30 @@ class NPMP_Privacy_Store {
 		$out  = array();
 		$page = 1;
 		do {
-			$ids = (array) get_posts(
+			// Whole rows in one query a page, with no cache priming, so the
+			// titles cost no query per request (review 4, F2).
+			$posts = (array) get_posts(
 				array(
-					'post_type'      => 'user_request',
-					'name'           => 'remove_personal_data',
-					'post_status'    => array( 'request-pending', 'request-confirmed' ),
-					'posts_per_page' => self::OPEN_REQUESTS_PAGE,
-					'paged'          => $page,
-					'fields'         => 'ids',
-					'orderby'        => 'ID',
-					'order'          => 'DESC',
-					'no_found_rows'  => true,
+					'post_type'              => 'user_request',
+					'name'                   => 'remove_personal_data',
+					'post_status'            => array( 'request-pending', 'request-confirmed' ),
+					'posts_per_page'         => self::OPEN_REQUESTS_PAGE,
+					'paged'                  => $page,
+					'orderby'                => 'ID',
+					'order'                  => 'DESC',
+					'no_found_rows'          => true,
+					'cache_results'          => false,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
 				)
 			);
-			foreach ( $ids as $id ) {
-				$email = trim( (string) get_post_field( 'post_title', (int) $id ) );
+			foreach ( $posts as $post ) {
+				$email = trim( (string) ( is_object( $post ) ? $post->post_title : '' ) );
 				if ( '' !== $email && ! isset( $out[ npmp_mb_lower( $email ) ] ) ) {
 					$out[ npmp_mb_lower( $email ) ] = $email;
 				}
 			}
-			$count = count( $ids );
+			$count = count( $posts );
 			++$page;
 		} while ( self::OPEN_REQUESTS_PAGE === $count );
 		return array_values( $out );
