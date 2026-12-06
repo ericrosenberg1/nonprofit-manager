@@ -6,7 +6,10 @@
  * owner's brand, so the brand pass leaves their HTML alone. The fixtures in
  * tests/fixtures/email-main-*.php.txt are release 2026.12.2's files. Each
  * function that builds one of those emails must match the fixture
- * character for character, and the email "Powered by" line must too.
+ * character for character once we take out the lines that call the email
+ * frame (decision 194d), and the email "Powered by" line must match too.
+ * tests/test-email-wrapper.php runs the senders and compares the emails
+ * themselves, byte for byte, with the frame on and off.
  *
  * The newsletter web page (a page, not an email) takes the light
  * color-scheme metas.
@@ -36,6 +39,17 @@ function brand_fn_source( $src, $name ) {
 }
 
 $now  = (string) file_get_contents( $root . '/includes/npmp-subscription-preferences.php' );
+// The email frame's lines, and nothing else, come out before we compare.
+$frame_lines = array(
+	"\t// The email frame (Newsletter Settings, off on sites from before it\n\t// shipped) goes around the finished body and never changes it.\n\t\$wrap = function_exists( 'npmp_email_wrapper_enabled' )\n\t\t&& npmp_email_wrapper_enabled( 'npmp_event' === \$post->post_type ? 'event' : 'post' );\n\n",
+	"\t\tif ( \$wrap ) {\n\t\t\t\$body = npmp_email_wrap( \$body );\n\t\t}\n",
+	"\t\tif ( \$wrap ) {\n\t\t\t\$personal_body = npmp_email_wrap( \$personal_body );\n\t\t}\n",
+	"\n\t// The email frame (Newsletter Settings), around the finished body only.\n\t\$wrap = function_exists( 'npmp_email_wrapper_enabled' ) && npmp_email_wrapper_enabled( 'digest' );\n",
+);
+foreach ( $frame_lines as $line ) {
+	check( 'frame line found once', 1, substr_count( $now, $line ) );
+}
+$now = str_replace( $frame_lines, '', $now );
 $main = (string) file_get_contents( __DIR__ . '/fixtures/email-main-preferences.php.txt' );
 
 echo "Emails match release 2026.12.2:\n";
@@ -48,7 +62,7 @@ foreach ( array( 'npmp_process_post_notification', 'npmp_process_weekly_digest',
 	check( $fn . ' is not empty in the fixture', true, strlen( $expected ) > 200 );
 	check( $fn . ' builds the same email', true, $expected === brand_fn_source( $now, $fn ) );
 }
-check( 'no brand email wrapper anywhere', 0, (int) shell_exec( 'grep -rl npmp_notification_email_html ' . escapeshellarg( $root . '/includes' ) . ' | wc -l' ) );
+check( 'no 12-03 wrapper that restyled the body', 0, (int) shell_exec( 'grep -rl npmp_notification_email_html ' . escapeshellarg( $root . '/includes' ) . ' | wc -l' ) );
 
 $pb_now  = (string) file_get_contents( $root . '/includes/npmp-powered-by.php' );
 $pb_main = (string) file_get_contents( __DIR__ . '/fixtures/email-main-powered-by.php.txt' );
