@@ -66,6 +66,18 @@ if ( ! function_exists( 'npmp_pro_notice_should_show' ) ) {
 		if ( function_exists( 'npmp_review_nudge_should_show' ) && npmp_review_nudge_should_show() ) {
 			return false;
 		}
+		// A new owner gets the Get started list first (npmp-getting-started.php).
+		// The notice waits until every step is done or the list is hidden.
+		if ( function_exists( 'npmp_getting_started_should_show' ) && npmp_getting_started_should_show() ) {
+			return false;
+		}
+		// A Pro preview page (npmp-pro-feature-pages.php) carries its own
+		// Upgrade button for that feature. On 2026-12-03 the Automations page
+		// showed this notice about recurring giving above it, two asks for two
+		// different features on one screen.
+		if ( function_exists( 'npmp_pro_feature_page_slug' ) && '' !== npmp_pro_feature_page_slug() ) {
+			return false;
+		}
 		return true;
 	}
 }
@@ -149,7 +161,7 @@ add_action(
 			</p>
 			<p style="margin:.75em 0;">
 				<a href="<?php echo esc_url( $pricing ); ?>" class="button button-primary" target="_blank" rel="noopener"><?php echo esc_html( $lines['cta'] ); ?></a>
-				<a href="<?php echo esc_url( $dismiss_link ); ?>" class="button-link" style="margin-left:8px;color:#64748b;"><?php esc_html_e( 'Dismiss', 'nonprofit-manager' ); ?></a>
+				<a href="<?php echo esc_url( $dismiss_link ); ?>" class="button-link" style="margin-left:8px;color:#6b7280;"><?php esc_html_e( 'Dismiss', 'nonprofit-manager' ); ?></a>
 			</p>
 		</div>
 		<?php

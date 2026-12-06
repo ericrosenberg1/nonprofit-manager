@@ -165,7 +165,7 @@ add_action(
 				</p>
 				<p style="margin:.5em 0;">
 					<button type="submit" name="npmp_credit_ask_choice" value="save" class="button button-primary"><?php esc_html_e( 'Save', 'nonprofit-manager' ); ?></button>
-					<button type="submit" name="npmp_credit_ask_choice" value="no" class="button-link" style="margin-left:8px;color:#64748b;"><?php esc_html_e( 'No thanks', 'nonprofit-manager' ); ?></button>
+					<button type="submit" name="npmp_credit_ask_choice" value="no" class="button-link" style="margin-left:8px;color:#6b7280;"><?php esc_html_e( 'No thanks', 'nonprofit-manager' ); ?></button>
 				</p>
 				<p class="description" style="margin:.5em 0 0;"><?php echo wp_kses_post( $settings_link ); ?></p>
 			</form>

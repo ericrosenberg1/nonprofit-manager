@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.11.32
+Stable tag: 2026.12.5
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -177,14 +177,51 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 
 1. Overview with membership and donation totals
 2. Contacts and members with filters, tags, and lifetime value
-3. Donation form with PayPal, Venmo, and Stripe
+3. Donation form with PayPal and Stripe
 4. Newsletter editor with audience selection
 5. Events overview with upcoming and past events
 6. Setup wizard on first activation
-7. Membership Manager view: members, donations and newsletters, no settings
+7. Membership Manager view: members, donations, and newsletters, no settings
 8. Payment settings with currency and gateways
 
 == Changelog ==
+
+= 2026.12.5 =
+* Replaced the plugin icon with the tile mark.
+* Added an Email Frame setting under Newsletter Settings.
+* Matched calendar and archive cards to dark themes.
+* Fixed the Overview cards overflowing the screen.
+* Fixed data erase and export missing older addresses.
+* Sped up General Settings with many erase requests.
+* Fixed Stripe cancel marking a recovered plan.
+* Fixed the Membership Dashboard Help link.
+
+= 2026.12.4 =
+* Kept your first setup date when you rerun the setup wizard.
+
+= 2026.12.3 =
+* Added a first setup question about your goals, and the Get started list now puts the steps for those goals first.
+* Added a reminder three days after setup that names your next step and offers a hand.
+* Added a first-newsletter step to the Get started list.
+* Changed the setup guide opt-in to say what it sends and where, with a link to the privacy policy.
+* Improved form text contrast and input edges, dark themes included.
+* Added visible keyboard focus rings to forms, the calendar, and admin screens.
+* Styled the contact form and donation inputs like the signup form.
+* Matched the donate button to your form color.
+* Fixed the calendar title on dark themes and sharpened weekday text.
+* Improved Venmo button label contrast.
+* Fixed the Pro badge on light admin menus.
+* Rounded corners to 8px on the tour, banners, and buttons.
+
+= 2026.12.2 =
+* Changed each Pro preview page to show one Upgrade button, with no Pro notice or tour window over it.
+
+= 2026.12.1 =
+* Added a Get started list to the Overview, and setup now makes a Donate, Events Calendar, and Join page for you.
+* Added a Payment Settings link for site admins on a Donate page with no payment method.
+* Added an Unsubscribe link to any email footer you saved without one.
+* Fixed the recurring giving note naming the PayPal API.
+* Added Add a contact and Import links to an empty Contacts screen.
 
 = 2026.11.32 =
 * Added your contacts and gifts to WordPress's export and erase tools.
@@ -727,6 +764,21 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.5 =
+Update for the new plugin icon, an optional email frame, and dark-theme calendar cards.
+
+= 2026.12.4 =
+Update to keep your first setup date when you rerun the setup wizard.
+
+= 2026.12.3 =
+Update for a setup question about your goals, clearer forms and calendars on dark themes, and visible keyboard focus rings.
+
+= 2026.12.2 =
+Update for a Get started list, ready-made Donate, Events Calendar, and Join pages, and an Unsubscribe link in every email footer.
+
+= 2026.12.1 =
+Update for a Get started list, ready-made Donate, Events Calendar, and Join pages, and an Unsubscribe link in every email footer.
 
 = 2026.11.32 =
 Update to answer data export and erase requests from WordPress's own Tools screens and to quiet email cron warnings.

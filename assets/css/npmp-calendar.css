@@ -5,17 +5,67 @@
  * targets, a clear "today", readable event chips, and a layout that collapses
  * sensibly on phones. Accent color is driven by the --npmp-cal-accent variable,
  * set inline from the Calendar Settings screen.
+ *
+ * Theme colors (decision 194e, since the release after 2026.12.4): the ground
+ * and text follow the theme. --npmp-ground and --npmp-ink read Perdita's tokens
+ * first, then the block theme's base and contrast pair, then the light values
+ * we shipped before. includes/npmp-theme-colors.php prints the block pair
+ * (--npmp-theme-ground and --npmp-theme-ink) only when the theme names both, so
+ * we never put one theme color beside one of our fallbacks. Every other
+ * surface, edge, and muted tone mixes those two, so a dark theme gets a dark
+ * calendar and a light theme looks as before.
+ *
+ * Accent text and rings read --npmp-cal-accent-text, which we set only on a
+ * dark ground: Perdita's dark mode (.perdita-dark-ready under a dark color
+ * scheme) or a block theme with a dark base (.npmp-theme-dark). There we
+ * raise the accent's lightness to at least 0.75 in oklch, or use the theme
+ * text in a browser without relative colors. On a light ground the variable
+ * stays unset and you see the accent as is, with no color math.
  */
+
+.npmp-calendar-wrapper,
+.npmp-events-list {
+	--npmp-ground: var(--perdita-color-surface, var(--npmp-theme-ground, #fff));
+	--npmp-ink: var(--perdita-color-text, var(--npmp-theme-ink, #1f2937));
+}
+
+.npmp-theme-dark .npmp-calendar-wrapper,
+.npmp-theme-dark .npmp-events-list {
+	--npmp-cal-accent-text: var(--npmp-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+	.perdita-dark-ready .npmp-calendar-wrapper,
+	.perdita-dark-ready .npmp-events-list {
+		--npmp-cal-accent-text: var(--npmp-ink);
+	}
+}
+
+@supports (color: oklch(from red l c h)) {
+	.npmp-theme-dark .npmp-calendar-wrapper,
+	.npmp-theme-dark .npmp-events-list {
+		--npmp-cal-accent-text: oklch(from var(--npmp-cal-accent) max(l, 0.75) c h);
+	}
+
+	@media (prefers-color-scheme: dark) {
+		.perdita-dark-ready .npmp-calendar-wrapper,
+		.perdita-dark-ready .npmp-events-list {
+			--npmp-cal-accent-text: oklch(from var(--npmp-cal-accent) max(l, 0.75) c h);
+		}
+	}
+}
 
 .npmp-calendar-wrapper {
 	--npmp-cal-accent: #0f766e;
-	--npmp-cal-border: #dcdfe3;
-	--npmp-cal-muted: #6a7178;
-	--npmp-cal-today: #fff8e5;
+	--npmp-cal-border: var(--perdita-color-border, color-mix(in srgb, var(--npmp-ink) 16%, var(--npmp-ground)));
+	--npmp-cal-muted: var(--perdita-color-muted, color-mix(in srgb, var(--npmp-ink) 75%, var(--npmp-ground)));
+	--npmp-cal-control-edge: color-mix(in srgb, var(--npmp-ink) 62%, var(--npmp-ground));
+	--npmp-cal-weekday: var(--npmp-ink);
+	--npmp-cal-today: color-mix(in srgb, #ffb900 10%, var(--npmp-ground));
+	--npmp-cal-shade: color-mix(in srgb, var(--npmp-ink) 6%, var(--npmp-ground));
 	--npmp-cal-radius: 8px;
 	max-width: 100%;
 	margin: 0 0 1.5rem;
-	color: #1d2327;
 	font-size: 16px;
 	line-height: 1.4;
 }
@@ -36,6 +86,7 @@
 
 .npmp-calendar-title {
 	margin: 0;
+	color: inherit;
 	font-size: 1.5rem;
 	font-weight: 700;
 	flex: 1 1 auto;
@@ -45,33 +96,42 @@
 /* View switch tabs */
 .npmp-calendar-views {
 	display: inline-flex;
-	border: 1px solid var(--npmp-cal-border);
+	border: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 	border-radius: var(--npmp-cal-radius);
 	overflow: hidden;
 }
 
-.npmp-calendar-views a {
+.npmp-calendar-wrapper .npmp-calendar-views a {
 	display: inline-block;
 	padding: 0.55rem 1rem;
 	min-height: 44px;
 	line-height: 1.7;
 	text-decoration: none;
-	color: #1d2327;
-	background: #fff;
+	color: var(--npmp-ink);
+	background: var(--npmp-ground);
 	font-weight: 600;
-	border-left: 1px solid var(--npmp-cal-border);
+	border-left: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 }
 
 .npmp-calendar-views a:first-child {
 	border-left: 0;
 }
 
-.npmp-calendar-views a:hover,
-.npmp-calendar-views a:focus {
-	background: #f0f3f6;
+.npmp-calendar-wrapper .npmp-calendar-views a:hover,
+.npmp-calendar-wrapper .npmp-calendar-views a:focus {
+	color: var(--npmp-ink);
+	background: var(--npmp-cal-shade);
 }
 
-.npmp-calendar-views a[aria-current="true"] {
+.npmp-calendar-views a:focus-visible,
+.npmp-calendar-nav a:focus-visible,
+.npmp-calendar-events a:focus-visible {
+	outline: 2px solid var(--npmp-cal-accent, #0f766e);
+	outline-color: var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
+	outline-offset: 2px;
+}
+
+.npmp-calendar-wrapper .npmp-calendar-views a[aria-current="true"] {
 	background: var(--npmp-cal-accent);
 	color: #fff;
 }
@@ -83,8 +143,8 @@
 	gap: 0.25rem;
 }
 
-.npmp-calendar-nav a,
-.npmp-calendar-nav span {
+.npmp-calendar-wrapper .npmp-calendar-nav a,
+.npmp-calendar-wrapper .npmp-calendar-nav span {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -92,15 +152,15 @@
 	min-height: 44px;
 	padding: 0 0.7rem;
 	text-decoration: none;
-	color: #1d2327;
-	background: #fff;
-	border: 1px solid var(--npmp-cal-border);
+	color: var(--npmp-ink);
+	background: var(--npmp-ground);
+	border: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 	border-radius: var(--npmp-cal-radius);
 	font-weight: 600;
 }
 
-.npmp-calendar-nav a:hover,
-.npmp-calendar-nav a:focus {
+.npmp-calendar-wrapper .npmp-calendar-nav a:hover,
+.npmp-calendar-wrapper .npmp-calendar-nav a:focus {
 	background: var(--npmp-cal-accent);
 	border-color: var(--npmp-cal-accent);
 	color: #fff;
@@ -146,9 +206,10 @@
 	font-size: 0.95rem;
 	font-weight: 600;
 	line-height: 1.2;
-	color: var(--npmp-cal-accent, #0f766e);
-	background: #fff;
+	color: var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
+	background: var(--npmp-ground, #fff);
 	border: 1px solid var(--npmp-cal-accent, #0f766e);
+	border-color: var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
 	border-radius: var(--npmp-cal-radius, 8px);
 	cursor: pointer;
 	text-decoration: none;
@@ -163,7 +224,8 @@
 }
 
 .npmp-print-button:focus {
-	outline: 3px solid #0f766e;
+	outline: 3px solid var(--npmp-cal-accent, #0f766e);
+	outline-color: var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
 	outline-offset: 2px;
 }
 
@@ -180,19 +242,20 @@
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
+	color: var(--npmp-ink);
 	border: 1px solid var(--npmp-cal-border);
 	border-radius: var(--npmp-cal-radius);
 	overflow: hidden;
 }
 
 .npmp-calendar-table th {
-	background: #f0f3f6;
+	background: var(--npmp-cal-shade);
 	padding: 0.6rem 0.4rem;
 	font-size: 0.85rem;
 	font-weight: 700;
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
-	color: var(--npmp-cal-muted);
+	color: var(--npmp-cal-weekday, var(--npmp-cal-muted));
 	text-align: center;
 	border-bottom: 1px solid var(--npmp-cal-border);
 }
@@ -203,16 +266,16 @@
 	height: 7.5rem;
 	padding: 0.4rem;
 	border: 1px solid var(--npmp-cal-border);
-	background: #fff;
+	background: var(--npmp-ground);
 }
 
 .npmp-calendar-day--pad {
-	background: #fafbfc;
+	background: color-mix(in srgb, var(--npmp-ink) 2%, var(--npmp-ground));
 }
 
 .npmp-calendar-day--today {
 	background: var(--npmp-cal-today);
-	box-shadow: inset 0 0 0 2px var(--npmp-cal-accent);
+	box-shadow: inset 0 0 0 2px var(--npmp-cal-accent-text, var(--npmp-cal-accent));
 }
 
 .npmp-calendar-day-number {
@@ -266,13 +329,13 @@
 	margin: 0 0 0.25rem;
 }
 
-.npmp-calendar-events a {
+.npmp-calendar-wrapper .npmp-calendar-events a {
 	display: block;
 	padding: 0.2rem 0.45rem;
 	border-radius: 6px;
-	background: color-mix(in srgb, var(--npmp-cal-accent) 12%, #fff);
+	background: color-mix(in srgb, var(--npmp-cal-accent) 12%, var(--npmp-ground));
 	border-left: 3px solid var(--npmp-cal-accent);
-	color: #1d2327;
+	color: var(--npmp-ink);
 	text-decoration: none;
 	font-size: 0.85rem;
 	overflow: hidden;
@@ -280,8 +343,8 @@
 	white-space: nowrap;
 }
 
-.npmp-calendar-events a:hover,
-.npmp-calendar-events a:focus {
+.npmp-calendar-wrapper .npmp-calendar-events a:hover,
+.npmp-calendar-wrapper .npmp-calendar-events a:focus {
 	background: var(--npmp-cal-accent);
 	color: #fff;
 }
@@ -299,8 +362,8 @@
  */
 .npmp-events-list {
 	--npmp-cal-accent: #0f766e;
-	--npmp-cal-border: #dcdfe3;
-	--npmp-cal-muted: #6a7178;
+	--npmp-cal-border: var(--perdita-color-border, color-mix(in srgb, var(--npmp-ink) 16%, var(--npmp-ground)));
+	--npmp-cal-muted: var(--perdita-color-muted, color-mix(in srgb, var(--npmp-ink) 75%, var(--npmp-ground)));
 	--npmp-cal-radius: 8px;
 	--npmp-events-ratio: 16 / 9;
 	display: grid;
@@ -319,8 +382,19 @@
 	border: 1px solid var(--npmp-cal-border);
 	border-left: 4px solid var(--npmp-cal-accent);
 	border-radius: var(--npmp-cal-radius);
-	background: #fff;
+	background: var(--npmp-ground);
 	min-width: 0;
+}
+
+/* Text on the card follows the theme text. A block color or background the
+   site owner picks goes back to the inherited one. */
+:where(.npmp-event) {
+	color: var(--npmp-ink);
+}
+
+.wp-block-nonprofit-manager-events.has-text-color .npmp-event,
+.wp-block-nonprofit-manager-events.has-background .npmp-event {
+	color: inherit;
 }
 
 .wp-block-nonprofit-manager-events.has-background .npmp-event {
@@ -349,12 +423,14 @@
 .npmp-event-title a:hover,
 .npmp-event-title a:focus {
 	color: var(--npmp-cal-accent);
+	color: var(--npmp-cal-accent-text, var(--npmp-cal-accent));
 }
 
 .npmp-event-date {
 	margin: 0 0 0.35rem;
 	font-weight: 600;
 	color: var(--npmp-cal-accent);
+	color: var(--npmp-cal-accent-text, var(--npmp-cal-accent));
 }
 
 .npmp-event-location {
@@ -593,7 +669,8 @@
 .npmp-events-empty {
 	padding: 1.5rem;
 	text-align: center;
-	color: var(--npmp-cal-muted);
+	color: #6b7280;
+	color: color-mix(in srgb, currentColor 75%, transparent);
 	border: 1px dashed var(--npmp-cal-border);
 	border-radius: var(--npmp-cal-radius);
 }
@@ -673,7 +750,7 @@
 	}
 
 	.npmp-calendar-table th {
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		padding: 0.4rem 0.1rem;
 		letter-spacing: 0;
 		overflow: hidden;
@@ -701,7 +778,7 @@
 	 * letter. */
 	.npmp-calendar-events a {
 		padding: 0.15rem 0.2rem;
-		font-size: 0.7rem;
+		font-size: 0.75rem;
 		line-height: 1.2;
 		white-space: normal;
 		text-overflow: clip;

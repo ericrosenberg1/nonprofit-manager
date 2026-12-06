@@ -115,6 +115,11 @@ class Test_WPDB {
 }
 $GLOBALS['wpdb'] = new Test_WPDB();
 
+// The real save (npmp-getting-started.php) adds saved_at. Here we keep what
+// the wizard hands it.
+function npmp_setup_goals_save( array $clean ) {
+	update_option( 'npmp_setup_goals', $clean );
+}
 require_once dirname( __DIR__ ) . '/includes/npmp-org-type.php';
 require_once dirname( __DIR__ ) . '/includes/npmp-setup-wizard.php';
 require_once dirname( __DIR__ ) . '/includes/onboarding/class-tour.php';
@@ -343,6 +348,16 @@ t_reset();
 $GLOBALS['t_can'] = false;
 t_post_wizard( array( 'npmp_setup_nonce' => 'good-nonce', 'npmp_setup_step' => 'complete', 'npmp_org_type' => 'hoa' ) );
 check( 'a Membership Manager cannot set the kind of group', false, get_option( 'npmp_org_type' ) );
+
+t_reset();
+t_post_wizard( array( 'npmp_setup_nonce' => 'good-nonce', 'npmp_setup_step' => 'complete', 'npmp_setup_goals' => array( 'email', 'bogus', 'events' ), 'npmp_setup_role' => 'board', 'npmp_setup_size' => 'mega' ) );
+check( 'Complete Setup saves known goals in wizard order, role, and no bad size', array( 'goals' => array( 'events', 'email' ), 'role' => 'board', 'size' => '' ), get_option( 'npmp_setup_goals' ) );
+t_reset();
+t_post_wizard( array( 'npmp_setup_nonce' => 'good-nonce', 'npmp_setup_step' => 'complete' ) );
+check( 'skipped questions save empty answers', array( 'goals' => array(), 'role' => '', 'size' => '' ), get_option( 'npmp_setup_goals' ) );
+t_reset();
+t_post_wizard( array( 'npmp_setup_nonce' => 'good-nonce', 'npmp_setup_step' => 'complete', 'npmp_setup_skip' => '1', 'npmp_setup_goals' => array( 'email' ) ) );
+check( 'Skip saves no goals', false, get_option( 'npmp_setup_goals' ) );
 
 $src = file_get_contents( dirname( __DIR__ ) . '/includes/npmp-setup-wizard.php' );
 check( 'wizard renders a Skip button', 1, preg_match( '/name="npmp_setup_skip"/', $src ) );

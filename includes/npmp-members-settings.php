@@ -885,7 +885,20 @@ function npmp_render_member_list_table( $context ) {
 			echo '</tr>';
 		}
 	} else {
-		echo '<tr class="no-items"><td colspan="' . esc_attr( 10 + count( $extra_columns ) ) . '">' . esc_html__( 'No contacts match these filters. Press Reset to see everyone, or Add Contact to add one.', 'nonprofit-manager' ) . '</td></tr>';
+		$npmp_contact_counts = wp_count_posts( 'npmp_contact' );
+		$npmp_no_contacts    = 0 === (int) ( $npmp_contact_counts->publish ?? 0 ) + (int) ( $npmp_contact_counts->private ?? 0 );
+		if ( $npmp_no_contacts ) {
+			// A new site has no contacts, and "No contacts match these
+			// filters" read like an error before any filter was set.
+			echo '<tr class="no-items"><td colspan="' . esc_attr( 10 + count( $extra_columns ) ) . '">' . sprintf(
+				/* translators: 1: "Add a contact" link, 2: "import a list" link. */
+				esc_html__( 'You don\'t have any contacts yet. %1$s or %2$s.', 'nonprofit-manager' ),
+				'<a href="' . esc_url( admin_url( 'admin.php?page=npmp_members&action=new' ) ) . '">' . esc_html__( 'Add a contact', 'nonprofit-manager' ) . '</a>',
+				'<a href="' . esc_url( admin_url( 'admin.php?page=npmp_import' ) ) . '">' . esc_html__( 'import a list', 'nonprofit-manager' ) . '</a>'
+			) . '</td></tr>';
+		} else {
+			echo '<tr class="no-items"><td colspan="' . esc_attr( 10 + count( $extra_columns ) ) . '">' . esc_html__( 'You filtered out every contact. Press Reset to see everyone, or Add Contact to add one.', 'nonprofit-manager' ) . '</td></tr>';
+		}
 	}
 
 	echo '</tbody></table>';

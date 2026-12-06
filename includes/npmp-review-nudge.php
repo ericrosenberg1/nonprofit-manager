@@ -337,7 +337,7 @@ add_action(
 			'</a>'
 		);
 		?>
-		<div class="notice notice-info npmp-review-nudge" style="border-left-color:#16a34a;">
+		<div class="notice notice-info npmp-review-nudge" style="border-left-color:#10B981;">
 			<p style="font-size:14px;margin:.75em 0;">
 				<?php if ( '' !== $lead ) : ?>
 					<strong><?php echo esc_html( $lead ); ?></strong>
@@ -346,7 +346,7 @@ add_action(
 			</p>
 			<p style="margin:.75em 0;">
 				<a href="<?php echo esc_url( $review_link ); ?>" class="button button-primary"><?php esc_html_e( 'Leave a review', 'nonprofit-manager' ); ?></a>
-				<a href="<?php echo esc_url( $dismiss_link ); ?>" class="button-link" style="margin-left:8px;color:#64748b;"><?php esc_html_e( 'Dismiss', 'nonprofit-manager' ); ?></a>
+				<a href="<?php echo esc_url( $dismiss_link ); ?>" class="button-link" style="margin-left:8px;color:#6b7280;"><?php esc_html_e( 'Dismiss', 'nonprofit-manager' ); ?></a>
 			</p>
 		</div>
 		<?php

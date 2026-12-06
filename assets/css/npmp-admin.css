@@ -82,6 +82,15 @@ h1 .npmp-pro-badge {
 	color: #8a2424;
 }
 
+/* One keyboard ring for the controls this plugin draws. WordPress's own
+   buttons keep the ring their admin color scheme gives them. */
+.npmp-icon-button:focus-visible,
+.npmp-settings-card a:focus-visible,
+.npmp-pro-badge:focus-visible {
+	outline: 2px solid #0f766e;
+	outline-offset: 2px;
+}
+
 /* ---- Overview (includes/npmp-admin-settings.php) ------------------- */
 
 .npmp-main-container {
@@ -89,8 +98,13 @@ h1 .npmp-pro-badge {
 	gap: 20px;
 	margin-top: 20px;
 }
+/* Both cards count padding and border inside their width, and the features
+   card takes what the sidebar leaves, so the row never runs past the screen
+   (the Quick Links card ran about 190px past a 1280px window). */
 .npmp-features-card {
-	flex: 0 0 auto;
+	flex: 1 1 0;
+	min-width: 0;
+	box-sizing: border-box;
 	background: #fff;
 	border: 1px solid #c3c4c7;
 	box-shadow: 0 1px 1px rgba(0,0,0,.04);
@@ -98,6 +112,8 @@ h1 .npmp-pro-badge {
 }
 .npmp-sidebar-card {
 	flex: 0 0 calc(33.333% - 10px);
+	min-width: 0;
+	box-sizing: border-box;
 	background: #fff;
 	border: 1px solid #c3c4c7;
 	box-shadow: 0 1px 1px rgba(0,0,0,.04);
@@ -109,7 +125,9 @@ h1 .npmp-pro-badge {
 	margin-top: 20px;
 }
 .npmp-summary-card {
-	flex: 1;
+	flex: 1 1 0;
+	min-width: 0;
+	box-sizing: border-box;
 	background: #fff;
 	border: 1px solid #c3c4c7;
 	box-shadow: 0 1px 1px rgba(0,0,0,.04);
@@ -203,7 +221,11 @@ h1 .npmp-pro-badge {
 	}
 	.npmp-features-card,
 	.npmp-sidebar-card {
-		flex: 0 0 100%;
+		flex: 0 0 auto;
+		width: 100%;
+	}
+	.npmp-summary-container {
+		flex-direction: column;
 	}
 }
 .npmp-quick-links__group {

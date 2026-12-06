@@ -83,15 +83,15 @@ function npmp_render_multi_gateway_donation_form( $gateways ) {
 
 		<form id="npmp-multi-gateway-form">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-donation-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-donation-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( $ask_name ) : ?>
 				<p><label><?php esc_html_e( 'Your Name', 'nonprofit-manager' ); ?><br>
-				<input type="text" name="name" id="npmp-donation-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" style="width:100%;"></label></p>
+				<input type="text" name="name" id="npmp-donation-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" class="npmp-form-input" style="width:100%;"></label></p>
 			<?php endif; ?>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-donation-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-donation-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><strong><?php esc_html_e( 'Choose a payment method', 'nonprofit-manager' ); ?></strong></p>
 
@@ -104,7 +104,7 @@ function npmp_render_multi_gateway_donation_form( $gateways ) {
 							if ( $paypal_email ) :
 								?>
 								<div style="margin-bottom: 10px;">
-									<button type="button" class="npmp-paypal-button" data-gateway="paypal_link" style="background-color: #0070BA; color: white; border: none; padding: 12px 24px; font-size: 16px; border-radius: 4px; cursor: pointer; width: 100%; font-weight: bold;"><svg style="height: 20px; vertical-align: middle; margin-right: 8px; fill: white;" viewBox="0 0 24 24"><path d="M20.905 9.5c.21-1.342.09-2.252-.431-3.216C19.657 5.132 18.278 4.5 16.297 4.5H9.5c-.508 0-.944.368-1.025.866l-3.02 19.14c-.06.378.222.72.606.72h4.42l1.11-7.033-.035.222c.081-.498.515-.866 1.022-.866h2.128c4.182 0 7.456-1.699 8.412-6.614.028-.147.052-.29.073-.43.276-1.765.004-2.963-.812-4.005h-.474z"/></svg><?php esc_html_e( 'Pay with PayPal', 'nonprofit-manager' ); ?></button>
+									<button type="button" class="npmp-paypal-button" data-gateway="paypal_link" style="background-color: #0070BA; color: white; border: none; padding: 12px 24px; font-size: 16px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold;"><svg style="height: 20px; vertical-align: middle; margin-right: 8px; fill: white;" viewBox="0 0 24 24"><path d="M20.905 9.5c.21-1.342.09-2.252-.431-3.216C19.657 5.132 18.278 4.5 16.297 4.5H9.5c-.508 0-.944.368-1.025.866l-3.02 19.14c-.06.378.222.72.606.72h4.42l1.11-7.033-.035.222c.081-.498.515-.866 1.022-.866h2.128c4.182 0 7.456-1.699 8.412-6.614.028-.147.052-.29.073-.43.276-1.765.004-2.963-.812-4.005h-.474z"/></svg><?php esc_html_e( 'Pay with PayPal', 'nonprofit-manager' ); ?></button>
 								</div>
 							<?php endif; ?>
 							<?php break; ?>
@@ -115,8 +115,8 @@ function npmp_render_multi_gateway_donation_form( $gateways ) {
 							if ( $venmo_handle ) :
 								?>
 								<div style="margin-bottom: 10px;">
-									<button type="button" class="npmp-venmo-button" data-gateway="venmo_link" style="background-color: #008CFF; color: white; border: none; padding: 12px 24px; font-size: 16px; border-radius: 4px; cursor: pointer; width: 100%; font-weight: bold;">
-										<svg style="height: 20px; vertical-align: middle; margin-right: 8px; fill: white;" viewBox="0 0 24 24">
+									<button type="button" class="npmp-venmo-button" data-gateway="venmo_link" style="background-color: #008CFF; color: #111827; border: none; padding: 12px 24px; font-size: 16px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold;">
+										<svg style="height: 20px; vertical-align: middle; margin-right: 8px; fill: #111827;" viewBox="0 0 24 24">
 											<path d="M19.83 4.18c1.26 2.01 1.84 4.23 1.84 7.07 0 6.74-5.74 14.6-10.38 14.6H0L3.14.55h6.88l-1.95 15.56c1.51-2.5 4.25-7.23 4.25-10.61 0-1.66-.35-2.87-.92-3.83l7.43-1.49z"/>
 										</svg>
 										<?php esc_html_e( 'Pay with Venmo', 'nonprofit-manager' ); ?>
@@ -128,7 +128,7 @@ function npmp_render_multi_gateway_donation_form( $gateways ) {
 						<?php case 'payment_link': ?>
 							<?php foreach ( $links as $link ) : ?>
 								<div style="margin-bottom: 10px;">
-									<button type="button" class="npmp-paylink-button" data-gateway="payment_link" data-template="<?php echo esc_attr( $link['url'] ); ?>" data-note="<?php echo esc_attr( '' !== $link['note'] ? $link['note'] : npmp_label( 'donation' ) ); ?>" style="background-color: #0f766e; color: #ffffff; border: none; padding: 12px 24px; font-size: 16px; border-radius: 4px; cursor: pointer; width: 100%; font-weight: bold;"><?php echo esc_html( $link['label'] ); ?></button>
+									<button type="button" class="npmp-paylink-button" data-gateway="payment_link" data-template="<?php echo esc_attr( $link['url'] ); ?>" data-note="<?php echo esc_attr( '' !== $link['note'] ? $link['note'] : npmp_label( 'donation' ) ); ?>" style="background-color: var(--npmp-accent, #0f766e); color: var(--npmp-accent-text, #fff); border: none; padding: 12px 24px; font-size: 16px; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold;"><?php echo esc_html( $link['label'] ); ?></button>
 								</div>
 							<?php endforeach; ?>
 							<?php break; ?>
@@ -141,7 +141,7 @@ function npmp_render_multi_gateway_donation_form( $gateways ) {
 
 						<?php case 'stripe': ?>
 							<div style="margin-bottom: 10px;">
-								<button type="button" id="npmp-stripe-checkout-button" class="npmp-stripe-button" data-gateway="stripe" style="width:100%; padding: 12px; font-size: 16px; background-color: #635BFF; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">
+								<button type="button" id="npmp-stripe-checkout-button" class="npmp-stripe-button" data-gateway="stripe" style="width:100%; padding: 12px; font-size: 16px; background-color: #635BFF; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">
 									<svg style="height: 20px; vertical-align: middle; margin-right: 8px; fill: white;" viewBox="0 0 60 25">
 										<path d="M59.64 14.28h-8.06c.19 1.93 1.6 2.55 3.2 2.55 1.64 0 2.96-.37 4.05-.95v3.32a8.33 8.33 0 0 1-4.56 1.1c-4.01 0-6.83-2.5-6.83-7.48 0-4.19 2.39-7.52 6.3-7.52 3.92 0 5.96 3.28 5.96 7.5 0 .4-.04 1.26-.06 1.48zm-5.92-5.62c-1.03 0-2.17.73-2.17 2.58h4.25c0-1.85-1.07-2.58-2.08-2.58zM40.95 20.3c-1.44 0-2.32-.6-2.9-1.04l-.02 4.63-4.12.87V5.57h3.76l.08 1.02a4.7 4.7 0 0 1 3.23-1.29c2.9 0 5.62 2.6 5.62 7.4 0 5.23-2.7 7.6-5.65 7.6zM40 8.95c-.95 0-1.54.34-1.97.81l.02 6.12c.4.44.98.78 1.95.78 1.52 0 2.54-1.65 2.54-3.87 0-2.15-1.04-3.84-2.54-3.84zM28.24 5.57h4.13v14.44h-4.13V5.57zm0-4.7L32.37 0v3.36l-4.13.88V.88zm-4.32 9.35v9.79H19.8V5.57h3.7l.12 1.22c1-1.77 3.07-1.41 3.62-1.22v3.79c-.52-.17-2.29-.43-3.32.86zm-8.55 4.72c0 2.43 2.6 1.68 3.12 1.46v3.36c-.55.3-1.54.54-2.89.54a4.15 4.15 0 0 1-4.27-4.24l.01-13.17 4.02-.86v3.54h3.14V9.1h-3.13v5.85zm-4.91.7c0 2.97-2.31 4.66-5.73 4.66a11.2 11.2 0 0 1-4.46-.93v-3.93c1.38.75 3.1 1.31 4.46 1.31.92 0 1.53-.24 1.53-1C6.26 13.77 0 14.51 0 9.95 0 7.04 2.28 5.3 5.62 5.3c1.36 0 2.72.2 4.09.75v3.88a9.23 9.23 0 0 0-4.1-1.06c-.86 0-1.44.25-1.44.9 0 1.85 6.29.97 6.29 5.88z"/>
 									</svg>
@@ -473,13 +473,13 @@ function npmp_render_paypal_link_form() {
 
 		<form id="npmp-paypal-link-form" onsubmit="return npmpSubmitPayPalLink(event)">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php esc_html_e( 'Your Name', 'nonprofit-manager' ); ?><br>
-			<input type="text" name="name" id="npmp-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" style="width:100%;"></label></p>
+			<input type="text" name="name" id="npmp-name" autocomplete="name" value="<?php echo esc_attr( $prefill['name'] ); ?>" class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( npmp_has_multiple_frequencies( 'paypal_link' ) ) : ?>
 				<p><label><?php esc_html_e( 'Frequency', 'nonprofit-manager' ); ?><br>
@@ -564,16 +564,16 @@ function npmp_render_venmo_link_form() {
 
 		<form id="npmp-venmo-link-form" onsubmit="return npmpSubmitVenmoLink(event)">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="0.01" min="1" name="amount" id="npmp-venmo-amount" required style="width:100%;"></label></p>
+			<input type="number" step="0.01" min="1" name="amount" id="npmp-venmo-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-venmo-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-venmo-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<input type="hidden" id="npmp-venmo-handle" value="<?php echo esc_attr( $venmo_handle ); ?>">
 
 			<p style="margin-top:20px;">
-				<button type="submit" class="button button-primary" style="width:100%; padding: 10px; font-size: 16px; background-color: #3D95CE;">
-					<svg style="height: 20px; vertical-align: middle; margin-right: 8px; fill: white;" viewBox="0 0 24 24">
+				<button type="submit" class="button button-primary" style="width:100%; padding: 10px; font-size: 16px; background-color: #3D95CE; color: #111827;">
+					<svg style="height: 20px; vertical-align: middle; margin-right: 8px; fill: #111827;" viewBox="0 0 24 24">
 						<path d="M19.36 2.72c.94 1.37 1.41 3.12 1.41 5.24 0 6.24-4.34 12.77-7.94 18.04H5.14l-3.86-20.8 6.93-.66 1.72 11.91c1.61-2.71 3.62-7.02 3.62-10.31 0-1.18-.15-2.09-.43-2.88l5.24-.54z"/>
 					</svg>
 					<?php echo esc_html( $opts['btn_lbl'] ); ?>
@@ -715,10 +715,10 @@ function npmp_render_paypal_api_form() {
 
 		<form id="npmp-paypal-api-form">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-paypal-api-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-paypal-api-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-paypal-api-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-paypal-api-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( npmp_has_multiple_frequencies( 'paypal_api' ) ) : ?>
 				<p><label><?php esc_html_e( 'Frequency', 'nonprofit-manager' ); ?><br>
@@ -850,10 +850,10 @@ function npmp_render_stripe_form() {
 
 		<form id="npmp-stripe-form">
 			<p><label><?php echo esc_html( $opts['amount_lbl'] ); ?><br>
-			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-stripe-amount" required style="width:100%;"></label></p>
+			<input type="number" step="<?php echo esc_attr( $input['step'] ); ?>" min="<?php echo esc_attr( $input['min'] ); ?>" name="amount" id="npmp-stripe-amount" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<p><label><?php echo esc_html( $opts['email_lbl'] ); ?><br>
-			<input type="email" name="email" id="npmp-stripe-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required style="width:100%;"></label></p>
+			<input type="email" name="email" id="npmp-stripe-email" autocomplete="email" value="<?php echo esc_attr( $prefill['email'] ); ?>" required class="npmp-form-input" style="width:100%;"></label></p>
 
 			<?php if ( npmp_has_multiple_frequencies( 'stripe' ) ) : ?>
 				<p><label><?php esc_html_e( 'Frequency', 'nonprofit-manager' ); ?><br>

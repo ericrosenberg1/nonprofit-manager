@@ -23,6 +23,7 @@ $GLOBALS['t_usermeta']     = array();
 $GLOBALS['t_credit_ask']   = false;
 $GLOBALS['t_review_nudge'] = false;
 $GLOBALS['t_gift_word']    = 'donations';
+$GLOBALS['t_getting_started'] = false;
 
 function add_action( $hook, $callback, $priority = 10, $args = 1 ) {}
 function current_user_can( $cap ) {
@@ -49,6 +50,13 @@ function npmp_credit_ask_should_show() {
 function npmp_review_nudge_should_show() {
 	return $GLOBALS['t_review_nudge'];
 }
+$GLOBALS['t_pro_page'] = '';
+function npmp_pro_feature_page_slug() {
+	return $GLOBALS['t_pro_page'];
+}
+function npmp_getting_started_should_show() {
+	return $GLOBALS['t_getting_started'];
+}
 function npmp_label( $key ) {
 	return 'donations_lc' === $key ? $GLOBALS['t_gift_word'] : $key;
 }
@@ -71,6 +79,8 @@ function t_reset() {
 	$GLOBALS['t_credit_ask']   = false;
 	$GLOBALS['t_review_nudge'] = false;
 	$GLOBALS['t_gift_word']    = 'donations';
+	$GLOBALS['t_getting_started'] = false;
+	$GLOBALS['t_pro_page']        = '';
 }
 
 echo "Who sees it\n";
@@ -113,6 +123,14 @@ $GLOBALS['t_review_nudge'] = true;
 check( 'waits for the review nudge', false, npmp_pro_notice_should_show() );
 t_reset();
 check( 'and shows once neither is up', true, npmp_pro_notice_should_show() );
+t_reset();
+$GLOBALS['t_getting_started'] = true;
+check( 'waits while the Get started list has a step to do', false, npmp_pro_notice_should_show() );
+t_reset();
+$GLOBALS['t_pro_page'] = 'npmp_automations';
+check( 'not on a Pro preview page, which has its own Upgrade button', false, npmp_pro_notice_should_show() );
+$tour = file_get_contents( dirname( __DIR__ ) . '/includes/onboarding/class-tour.php' );
+check( 'and the tour modal skips those pages', 1, preg_match( "/function should_show_modal\(\)[\s\S]*?npmp_pro_feature_page_slug\(\)[\s\S]*?get_progress\(\)/", $tour ) );
 
 echo "\nThe copy\n";
 t_reset();

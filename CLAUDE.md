@@ -35,7 +35,7 @@ MemPalace (wing `handoffs`). Growth work runs from `~/Code/nonprofit-manager-gro
 One look on every Nonprofit Manager surface (site, plugin admin, front-end forms, tour, mailer pages,
 emails). The source of truth is the site's Perdita tokens,
 `nonprofit-manager-site/wordpress/child-theme/perdita.json`: primary #10B981, accent #34D399,
-secondary #0f766e, link hover #059669, heading #111827, text #1f2937, Playfair Display headings,
+secondary #0f766e, link hover #115e59 (#059669 until 2026-12-03, 3.77:1 on white), heading #111827, text #1f2937, Playfair Display headings,
 Inter body, radius 8. White text on #10B981 fails WCAG AA (2.5:1), so filled buttons, links and focus
 rings in the plugin use #0f766e (5.5:1), hover #115e59, tint #ecfdf5, tint border #a7f3d0, and
 #10B981 stays decorative (notice borders, glows). Leave WordPress's own `.button-primary` on the
@@ -46,6 +46,48 @@ admin color scheme. Front-end forms read `--npmp-accent`, `--npmp-accent-dark` a
 `npmp_maybe_pin_legacy_calendar_accent()` saves the old blue once on sites that upgraded from
 before 2026.10.11 so their public calendars don't change. Change a color here and on the site,
 Pro and `~/Code/nonprofit-mailer/edge/src/index.js` in the same pass.
+
+Since 2026.12.3 (brand pass, `~/Code/drafts/brand-pass-2026-12/04-npm.md`): every ground the plugin paints
+sets its own text color, so a dark theme never puts light text on our white cards. Input edges are
+#6b7280 (4.83:1 on white). Muted text on the theme's own ground uses
+`color-mix(in srgb, currentColor 75%, transparent)` after a #6b7280 fallback, since #6b7280 reads 3.84:1 on a
+#131313 theme. The calendar title follows the theme text color, and toolbar edges and weekday text sit on
+`--npmp-cal-control-edge` and `--npmp-cal-weekday`. `tests/test-brand-front-end.php`, `test-brand-admin.php`,
+and `test-brand-rig.php` pin these. **Emails a site owner writes stay byte for byte what 2026.12.2 sent**
+(post, event, and digest notifications, newsletters): `tests/test-brand-email.php` compares them with
+fixtures, and Pro's `tests/test-automation-email-unchanged.php` does the same for automations.
+
+Since the release after 2026.12.4 (handoff decision 194, `~/Code/drafts/brand-pass-2026-12/`):
+- **The mark is the tile** (194a). `assets/icon.svg` and the two PNGs are the site kit's
+  `brand/live/wporg/` files byte for byte, never a new drawing. The admin menu keeps its Dashicon (194h).
+  `tests/test-brand-mark.php` (SITE_DIR for the kit check).
+- **Email frame** (194d, `includes/npmp-email-wrapper.php`). Post, event, and digest notifications only,
+  never newsletters, Pro automations, or Mailer campaigns. Option `npmp_email_wrapper` (Newsletter Settings,
+  "Email Frame") and filter `npmp_email_wrapper_enabled( $on, 'post'|'event'|'digest' )`.
+  `npmp_maybe_set_email_wrapper_default()` saves 0 on a site `npmp_site_was_configured_before()` and 1 on a new
+  install, once, from activation and `plugins_loaded`. The frame goes around the body, which stays byte for
+  byte what the sender built, except our Powered by line, which takes #6b7280 (4.83:1) inside the frame. The
+  frame uses neutral grays and a strip in the owner's saved Button color, never ours, and its dark rules name
+  only `npmp-email-bg` and `npmp-email-card`, so the card stays white with the owner's colors. We give
+  Outlook.com (`[data-ogsc]`, `[data-ogsb]`) only the outer ground rule, never a card rule: it lightens the
+  owner's text across the email, and a card we forced white would put that gray on white (review of PR 130).
+  `tests/test-email-wrapper.php` runs the real senders twice through `tests/email-wrapper-harness.php`
+  (2026.12.2 fixtures and today's files) and compares every email.
+- **The calendar, event cards, and archive cards follow the theme** (194e). `--npmp-ground` and `--npmp-ink`
+  read Perdita's `--perdita-color-surface` and `-text`, then `--npmp-theme-ground` and `--npmp-theme-ink`, then
+  #fff and #1f2937. `includes/npmp-theme-colors.php` prints the theme pair (pointing at
+  `--wp--preset--color--base` and `--contrast`) only when the palette names both, so we never mix one theme
+  color with one fallback, and adds body class `npmp-theme-dark` when the base is darker. Every other tone
+  mixes ground and ink. Accent text, rings, and the print button edge read `--npmp-cal-accent-text` and
+  `--npmp-nl-accent-text`, which we set only under `.npmp-theme-dark` or Perdita's
+  `@media (prefers-color-scheme: dark) { .perdita-dark-ready ... }`: the theme text first, then
+  `oklch(from <accent> max(l, 0.75) c h)` behind `@supports`. On a light ground they stay unset and we run no
+  color math (Chrome 119 to 121 read oklch `l` as 0 to 100). Rings keep the `outline` shorthand on the plain
+  accent and set `outline-color` apart, so a failed variable never drops the ring. The toolbar links carry
+  `.npmp-calendar-wrapper` in front to outrank Perdita's `.perdita-styled a`, which prints after our stylesheet
+  at the same specificity, so an owner's override needs that prefix too. `tests/test-brand-front-end.php`
+  section 194e, `tests/test-theme-colors.php`, shots and probe
+  `~/Code/drafts/brand-pass-2026-12/04-npm-audits/capture/shoot-1206.mjs`.
 
 ## Commands
 
@@ -662,8 +704,12 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
 - **WordPress's personal data tools** (`includes/npmp-privacy.php`, loaded on every request, since the release after
   2026.11.29). We add exporters `nonprofit-manager-contact` and `nonprofit-manager-gifts` and eraser `nonprofit-manager`
   to Tools, Export and Erase Personal Data, plus suggested privacy policy text and a card on General Settings. We match
-  email with `HEX( LOWER( column ) ) = HEX( LOWER( %s ) )` on the trimmed address across every post status
-  (`NPMP_Privacy_Store::match_email()`, and Pro's three queries the same way). MySQL lowercases accented capitals on
+  email with `HEX( LOWER( TRIM( column ) ) ) = HEX( LOWER( %s ) )` on the trimmed address across every post status
+  (`NPMP_Privacy_Store::match_email()` in `includes/class-npmp-privacy-store.php`, and Pro's three queries through
+  `npmp_pro_privacy_email_sql()`). `TRIM()` finds a row someone wrote straight to the database with a space, and on a
+  column `$wpdb->get_col_charset()` calls latin1 (any charset but utf8), both sides go through `CONVERT( ... USING utf8mb4 )`
+  first, so é reads the same bytes (review 4, F1). A binary column gets `false` from core and stays on the plain SQL. Every writer of `npmp_email`, `_npmp_donation_email`, the queue and digest
+  `email` columns, and Pro's `recipient_email` runs `sanitize_email()`, so no stored row needed rewriting. MySQL lowercases accented capitals on
   both sides (JOSÉ finds josé), and HEX() compares the bytes, since a plain `=` goes through the column's collation and
   `utf8mb4_unicode_520_ci` reads josé@ as jose@, a different mailbox (review 3, L3). PHP compares use `npmp_mb_lower()`. Core's own request
   flow runs `sanitize_email()`, which drops accented letters, so an accented address reaches us only through a direct
@@ -691,8 +737,16 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   or old, else off) and, when Pro's Cancel can't reach Stripe, links the card, where `admin_post_npmp_privacy_mark_plan_cancelled`
   marks one held plan row of a person with an open erase request cancelled (POST, `manage_options`, nonce
   `npmp_privacy_mark_plan_<id>`, a required tick, a JS confirm, and only while the row has the status the admin saw: the form posts `plan_status`,
-  `npmp_privacy_mark_refusal()` answers `changed` on a mismatch, and the UPDATE matches that status). The card and the
-  action read every open erase request, 500 IDs a page (`open_erase_emails()`), never only the newest 100.
+  `npmp_privacy_mark_refusal()` answers `changed` on a mismatch, and the UPDATE matches that status). The form also posts
+  `plan_version` (`npmp_privacy_plan_version()`: status, `failed_attempts`, `next_payment_date`), and the UPDATE matches
+  those columns too, so a plan that recovered and lapsed again after the card loaded refuses (review 4, F3). A round trip that
+  changes only the status (Stripe's `customer.subscription.updated` writes status alone, say failed, active, failed with no
+  paid invoice) still reads the same version. Pro's table has no `updated_at` or row version, so closing that needs a Pro
+  schema change. The card and the
+  action read every open erase request, 500 rows a page with no cache priming (`open_erase_emails()`), never only the newest
+  100. The card finds every request's contacts in one batched query per 500 addresses (`contact_ids_by_email()`) and their
+  plans in one read: 0.04 s and 6 queries for 1,000 requests and 20,000 contacts, down from 8.4 s and 1,909 (rig
+  `tests/rig/privacy-review-4.php`, review 4, F2).
   Pro's eraser blanks the payment method only on plans `npmp_privacy_plan_can_charge()` calls closed.
   We cancel nothing at Stripe there and log plan, user, time, and old status in `npmp_privacy_plan_overrides`, never
   the address. A gift title is stored empty after an erase: read names through `npmp_donation_donor_name( $title,
@@ -706,6 +760,36 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   `tests/rig/privacy.php` (`wp eval-file`, core's AJAX handlers, Pro off, on, and unlicensed through an mu-plugin on
   `npmp_pro_should_load_features`, plus older Pro, newer Pro beside an older free, and no Pro tables). The rig runs many
   requests in one process, so it forgets each eraser's once-a-request memo before each run.
+- **The Get started list owns a new owner's first screens** (`includes/npmp-getting-started.php`, pure steps in
+  `npmp-getting-started-pure.php`, since the release after 2026.11.32). On a fresh WordPress 7.1.5 install on 2026-12-03
+  the wizard and an 11-step tour left the owner with settings links, a Pro notice on every screen, and no public page.
+  The wizard's Complete Setup and Skip both set option `npmp_getting_started` to `on`, so a site set up before never sees
+  the list. With "Make the pages for me" ticked (the default), the wizard makes a Donate page (a draft until
+  `npmp_getting_started_payment_ready()`, and never saved as `npmp_donation_page_id` while a draft, so an email's Donate
+  button never links a page visitors can't open), an Events Calendar page (slug `events-calendar`, since `/events/` is the
+  event archive), and a Join page, only for ticked parts and only where `npmp_getting_started_existing_pages()` finds
+  none. Each holds the shortcode in a Shortcode block, the content the calendar's own "make a page" button writes, so
+  the inject filters never add a second form. While the list has a step to do, the post-setup Pro notice and the tour's
+  modal and banner wait (`npmp_getting_started_should_show()`), and "Hide this list" (option
+  `npmp_getting_started_dismissed`) hands the screen back to them. Unit `tests/test-getting-started.php`, rig
+  `tests/rig/getting-started.php` (`wp eval-file`, sets aside the site's own form pages and puts them back).
+- **Setup goals and the setup guide sign-up** (since the release after 2026.12.2). The wizard's Step 1 asks what the owner
+  wants to do first (`npmp_setup_goal_choices()`: donations, events, members, email, switch), a role, and a list size, all
+  optional, and ticks the parts each goal needs. We save them in option `npmp_setup_goals` (not autoloaded, with
+  `saved_at`) through `npmp_setup_goals_clean()`. A wizard rerun saves the new answers and keeps the first `saved_at`
+  (`npmp_setup_goals_saved_at()`), so the nudge still counts from the first setup. The Get started list puts the picked goals' steps first and shows at most
+  4 (`npmp_getting_started_focus()`), folds the rest under "More steps", and counts every step. The switch goal swaps the
+  contact step for Switch Plugins. Three days after setup, `npmp_goal_nudge_item()` shows one dismissible notice for the
+  first open step of a picked goal, only while the list itself would show (so never beside the Pro notice or the tour),
+  never on the Overview or the wizard, and never over the credit ask or the review nudge. The opt-in stays unticked. With
+  it ticked, `npmp_subscribe_to_newsletter()` posts only email, goals, role, plugin version, and `source` to
+  `NPMP_SETUP_SIGNUP_URL` (nonprofitmanager.app/wp-json/npm/v1/signup, the site repo's `wordpress/mu-plugins/npm-signup.php`),
+  and falls back to Listmonk's public endpoint with the address alone only when the route answers an error. Size never
+  leaves the site. The site route saves each sign-up in `wp_npm_signups` first and answers success once the row exists,
+  even with Listmonk down, then retries hourly from cron for a day, so the plugin never subscribes behind a row the site
+  can't see. The route deletes rows 12 months after sign-up. Listmonk's public endpoint takes no attributes, so the
+  goals reach Listmonk only once an API user exists. Unit `tests/test-getting-started.php`, `tests/test-marketing-optin.php`,
+  `tests/test-setup-wizard-redirect.php`, rig `tests/rig/getting-started.php`.
 - The X share uses OAuth 1.0a with HMAC-SHA1 (`includes/social-sharing/networks/x-twitter.php`).
   Never exercised against the live X API.
 
@@ -717,10 +801,8 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- Added an Unsubscribe link to any email footer you saved without one.
 
 Pro (licence server changelog):
-- (none)
 
 ## Releasing: three systems, always in this order
 
@@ -760,7 +842,9 @@ pre-push gate compares all three.
    `svn cp https://plugins.svn.wordpress.org/nonprofit-manager/trunk https://plugins.svn.wordpress.org/nonprofit-manager/tags/<version>`
    (`^/trunk` fails). Read tags from the server (`svn ls .../tags/`), never the working copy.
 5. **Pro and the licence server, right away.** In Pro,
-   `nohup scripts/pro-leg.sh <version> <sha256> </dev/null >/dev/null 2>&1 &`. It runs
+   `nohup scripts/pro-leg.sh <version> <sha256> </dev/null >/dev/null 2>&1 &`. From a Pro worktree, set
+   `NPMP_SITE_DIR=~/Code/nonprofit-manager/nonprofit-manager-site` first, since the default path resolves next to
+   the Pro folder and fails. It runs
    `./release.sh v<version>` (refuses until free `<version>` is in SVN, uploads the versioned zip,
    reads it back), deploys the licence server from the site's `v<version>` tag, waits for the version
    API to answer `<version>`, refreshes the legacy `-latest.zip`, and runs `./release.sh --verify`.

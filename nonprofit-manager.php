@@ -3,7 +3,7 @@
  * Plugin Name: Nonprofit Manager
  * Plugin URI: https://nonprofitmanager.app/
  * Description: Manage memberships, donations, newsletters and events from one plugin.
- * Version: 2026.11.32
+ * Version: 2026.12.5
  * Requires at least: 6.0
  * Requires PHP: 8.1
  * Author: Rosenberg Digital LLC
@@ -32,6 +32,10 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-editor-boxes.php';
 // registers a menu or handler against the staff capability.
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-staff-access.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-powered-by.php';
+// The frame around post, event, and digest emails (off on older sites).
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-email-wrapper.php';
+// The block theme's ground and text for the calendar and archive cards.
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-theme-colors.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-marketing-optin.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-review-nudge.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-credit-ask.php';
@@ -46,6 +50,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/payments/npmp-gateway-rules
 // the Donations module so Pro's dues events still arrive with Donations off.
 require_once plugin_dir_path( __FILE__ ) . 'includes/payments/npmp-stripe-webhook.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-setup-wizard.php';
+// The Get started list on the Overview, and the pages the wizard makes for it.
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-getting-started.php';
 // Guided product tour + the org-identity data model it walks through. Loaded
 // before the admin/general settings pages so they can render the org section.
 require_once plugin_dir_path( __FILE__ ) . 'includes/onboarding/class-org-settings.php';
