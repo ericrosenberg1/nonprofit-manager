@@ -801,16 +801,8 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- Fixed personal data erase and export missing an address stored with a space or in an older latin1 table.
-- Sped up General Settings on sites with many open erase requests.
-- Fixed "I canceled this plan in Stripe" marking a plan that recovered and lapsed again after the page loaded.
-- Pointed Membership > Dashboard's Help link at the Membership Dashboard article.
-- Replaced the plugin icon with the tile mark.
-- Added an Email Frame setting under Newsletter Settings.
-- Matched calendar and archive cards to dark themes.
 
 Pro (licence server changelog):
-- Personal data erase and export find an automation log address stored with a space or in an older latin1 table.
 
 ## Releasing: three systems, always in this order
 

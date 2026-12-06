@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.4
+Stable tag: 2026.12.5
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -185,6 +185,16 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and gateways
 
 == Changelog ==
+
+= 2026.12.5 =
+* Replaced the plugin icon with the tile mark.
+* Added an Email Frame setting under Newsletter Settings.
+* Matched calendar and archive cards to dark themes.
+* Fixed the Overview cards overflowing the screen.
+* Fixed data erase and export missing older addresses.
+* Sped up General Settings with many erase requests.
+* Fixed Stripe cancel marking a recovered plan.
+* Fixed the Membership Dashboard Help link.
 
 = 2026.12.4 =
 * Kept your first setup date when you rerun the setup wizard.
@@ -754,6 +764,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.5 =
+Update for the new plugin icon, an optional email frame, and dark-theme calendar cards.
 
 = 2026.12.4 =
 Update to keep your first setup date when you rerun the setup wizard.
