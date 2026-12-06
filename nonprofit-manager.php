@@ -32,6 +32,10 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-editor-boxes.php';
 // registers a menu or handler against the staff capability.
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-staff-access.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-powered-by.php';
+// The frame around post, event, and digest emails (off on older sites).
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-email-wrapper.php';
+// The block theme's ground and text for the calendar and archive cards.
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-theme-colors.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-marketing-optin.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-review-nudge.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-credit-ask.php';

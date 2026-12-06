@@ -33,6 +33,15 @@ function npmp_register_subscription_pref_settings() {
 		'default'           => false,
 		'sanitize_callback' => 'rest_sanitize_boolean',
 	) );
+	register_setting(
+		'npmp_newsletter_settings',
+		'npmp_email_wrapper',
+		array(
+			'type'              => 'integer',
+			'default'           => 0,
+			'sanitize_callback' => 'npmp_sanitize_email_wrapper_setting',
+		)
+	);
 
 	add_settings_section(
 		'npmp_subscription_prefs',
@@ -63,6 +72,38 @@ function npmp_register_subscription_pref_settings() {
 		esc_html_e( 'Let subscribers opt in to a weekly summary email of new posts and events', 'nonprofit-manager' );
 		echo '</label>';
 	}, 'npmp_newsletter_settings', 'npmp_subscription_prefs' );
+
+	add_settings_field(
+		'npmp_email_wrapper',
+		__( 'Email Frame', 'nonprofit-manager' ),
+		'npmp_render_email_wrapper_field',
+		'npmp_newsletter_settings',
+		'npmp_subscription_prefs'
+	);
+}
+
+/**
+ * The Email Frame checkbox on Newsletter Settings.
+ *
+ * @return void
+ */
+function npmp_render_email_wrapper_field() {
+	$val = (bool) get_option( 'npmp_email_wrapper', false );
+	echo '<label><input type="checkbox" name="npmp_email_wrapper" value="1" aria-describedby="npmp_email_wrapper_help" ' . checked( $val, true, false ) . ' /> ';
+	esc_html_e( 'Show post, event, and digest emails on a white card with a gray border', 'nonprofit-manager' );
+	echo '</label>';
+	echo '<p class="description" id="npmp_email_wrapper_help">' . esc_html__( 'The plugin never changes your words, links, or colors. When you save your own Button color under Membership Settings, the plugin shows it along the top of the card. The plugin never frames newsletters.', 'nonprofit-manager' ) . '</p>';
+}
+
+/**
+ * Save the Email Frame checkbox as 1 or 0, so an unticked box still leaves a
+ * row and the new-install default never comes back.
+ *
+ * @param mixed $value Posted value.
+ * @return int
+ */
+function npmp_sanitize_email_wrapper_setting( $value ) {
+	return rest_sanitize_boolean( $value ) ? 1 : 0;
 }
 
 /* =====================================================================
@@ -524,6 +565,11 @@ function npmp_process_post_notification( $post_id, $meta_key, $after_id = 0 ) {
 	$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 50 );
 	$url     = get_permalink( $post->ID );
 
+	// The email frame (Newsletter Settings, off on sites from before it
+	// shipped) goes around the finished body and never changes it.
+	$wrap = function_exists( 'npmp_email_wrapper_enabled' )
+		&& npmp_email_wrapper_enabled( 'npmp_event' === $post->post_type ? 'event' : 'post' );
+
 	foreach ( $subscribers as $contact_id ) {
 		$email = get_post_meta( $contact_id, 'npmp_email', true );
 		if ( ! $email || ! is_email( $email ) ) {
@@ -548,6 +594,9 @@ function npmp_process_post_notification( $post_id, $meta_key, $after_id = 0 ) {
 		// unsubscribe, and preferences. Until the release after 2026.11.8 a
 		// notification carried only the preferences link.
 		$body .= '<div style="font-size:12px;color:#6b7280;">' . npmp_email_recipient_footer( $email ) . '</div>';
+		if ( $wrap ) {
+			$body = npmp_email_wrap( $body );
+		}
 
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 		if ( function_exists( 'npmp_get_list_unsubscribe_headers' ) ) {
@@ -860,6 +909,9 @@ function npmp_drain_digest_batch() {
 	/** This filter is documented in includes/email-newsletter/class-newsletter-manager.php. */
 	$budget = (float) apply_filters( 'npmp_mail_queue_batch_seconds', 240, 'digest' );
 
+	// The email frame (Newsletter Settings), around the finished body only.
+	$wrap = function_exists( 'npmp_email_wrapper_enabled' ) && npmp_email_wrapper_enabled( 'digest' );
+
 	foreach ( $batch as $row ) {
 		// A slow batch stops before its run lock goes stale, and the rows it
 		// didn't reach wait for the next run.
@@ -889,6 +941,9 @@ function npmp_drain_digest_batch() {
 		$personal_body = $content;
 		$personal_body .= '<hr style="margin:20px 0;border:none;border-top:1px solid #eee;">';
 		$personal_body .= '<div style="font-size:12px;color:#6b7280;">' . npmp_email_recipient_footer( $email ) . '</div>';
+		if ( $wrap ) {
+			$personal_body = npmp_email_wrap( $personal_body );
+		}
 
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 		if ( function_exists( 'npmp_get_list_unsubscribe_headers' ) ) {
