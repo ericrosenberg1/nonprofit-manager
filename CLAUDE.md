@@ -68,17 +68,26 @@ Since the release after 2026.12.4 (handoff decision 194, `~/Code/drafts/brand-pa
   install, once, from activation and `plugins_loaded`. The frame goes around the body, which stays byte for
   byte what the sender built, except our Powered by line, which takes #6b7280 (4.83:1) inside the frame. The
   frame uses neutral grays and a strip in the owner's saved Button color, never ours, and its dark rules name
-  only `npmp-email-bg` and `npmp-email-card`, so the card stays white with the owner's colors.
+  only `npmp-email-bg` and `npmp-email-card`, so the card stays white with the owner's colors. We give
+  Outlook.com (`[data-ogsc]`, `[data-ogsb]`) only the outer ground rule, never a card rule: it lightens the
+  owner's text across the email, and a card we forced white would put that gray on white (review of PR 130).
   `tests/test-email-wrapper.php` runs the real senders twice through `tests/email-wrapper-harness.php`
   (2026.12.2 fixtures and today's files) and compares every email.
 - **The calendar, event cards, and archive cards follow the theme** (194e). `--npmp-ground` and `--npmp-ink`
-  read Perdita's `--perdita-color-surface` and `-text`, then `--wp--preset--color--base` and `--contrast`,
-  then #fff and #1f2937. Every other tone mixes those two. Accent text reads `--npmp-cal-accent-text` and
-  `--npmp-nl-accent-text`, which lift the accent 40% toward the theme text only when that text is light
-  (an oklch alpha step behind `@supports`), so a light theme keeps the accent as is. The toolbar links
-  carry `.npmp-calendar-wrapper` in front to outrank a theme's `a` color. We add no `prefers-color-scheme`
-  rule: Perdita swaps its own tokens when the site turned on dark mode. `tests/test-brand-front-end.php`
-  section 194e, shots and probe `~/Code/drafts/brand-pass-2026-12/04-npm-audits/capture/shoot-1206.mjs`.
+  read Perdita's `--perdita-color-surface` and `-text`, then `--npmp-theme-ground` and `--npmp-theme-ink`, then
+  #fff and #1f2937. `includes/npmp-theme-colors.php` prints the theme pair (pointing at
+  `--wp--preset--color--base` and `--contrast`) only when the palette names both, so we never mix one theme
+  color with one fallback, and adds body class `npmp-theme-dark` when the base is darker. Every other tone
+  mixes ground and ink. Accent text, rings, and the print button edge read `--npmp-cal-accent-text` and
+  `--npmp-nl-accent-text`, which we set only under `.npmp-theme-dark` or Perdita's
+  `@media (prefers-color-scheme: dark) { .perdita-dark-ready ... }`: the theme text first, then
+  `oklch(from <accent> max(l, 0.75) c h)` behind `@supports`. On a light ground they stay unset and we run no
+  color math (Chrome 119 to 121 read oklch `l` as 0 to 100). Rings keep the `outline` shorthand on the plain
+  accent and set `outline-color` apart, so a failed variable never drops the ring. The toolbar links carry
+  `.npmp-calendar-wrapper` in front to outrank Perdita's `.perdita-styled a`, which prints after our stylesheet
+  at the same specificity, so an owner's override needs that prefix too. `tests/test-brand-front-end.php`
+  section 194e, `tests/test-theme-colors.php`, shots and probe
+  `~/Code/drafts/brand-pass-2026-12/04-npm-audits/capture/shoot-1206.mjs`.
 
 ## Commands
 
@@ -797,7 +806,7 @@ Free (`readme.txt`):
 - Fixed "I canceled this plan in Stripe" marking a plan that recovered and lapsed again after the page loaded.
 - Pointed Membership > Dashboard's Help link at the Membership Dashboard article.
 - Replaced the plugin icon with the tile mark.
-- Added an Email Frame setting for notification emails.
+- Added an Email Frame setting under Newsletter Settings.
 - Matched calendar and archive cards to dark themes.
 
 Pro (licence server changelog):

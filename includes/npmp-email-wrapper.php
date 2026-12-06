@@ -127,15 +127,19 @@ if ( ! function_exists( 'npmp_email_wrap' ) ) {
 		$accent = npmp_email_wrapper_accent();
 		$edge   = '' !== $accent ? 'border-top:4px solid ' . $accent . ';' : '';
 
-		// Dark rules name only the frame's classes. The card stays white with
-		// its own text color, so the owner's HTML keeps every color it set.
+		// Dark rules name only the frame's classes. Where the mail app honors
+		// the media query, we keep the card white with its own text color, so
+		// the owner's HTML keeps every color it set. Outlook.com ignores it and
+		// recolors the whole email instead, lightening text it marks
+		// [data-ogsc] and darkening grounds it marks [data-ogsb]. We give it
+		// no card rule, since a card we forced white would sit under the text
+		// it lightened. We keep its ground rule: no text sits on the outer
+		// ground, so its color can't hurt a word of the owner's.
 		$css = '@media (prefers-color-scheme: dark){'
 			. '.npmp-email-bg{background-color:#111827 !important;}'
 			. '.npmp-email-card{background-color:#ffffff !important;color:#1f2937 !important;}'
 			. '}'
-			. '[data-ogsb] .npmp-email-bg{background-color:#111827 !important;}'
-			. '[data-ogsb] .npmp-email-card{background-color:#ffffff !important;}'
-			. '[data-ogsc] .npmp-email-card{color:#1f2937 !important;}';
+			. '[data-ogsb] .npmp-email-bg{background-color:#111827 !important;}';
 
 		$lang = function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'language' ) : '';
 		$lang = '' !== $lang ? ' lang="' . esc_attr( $lang ) . '"' : '';

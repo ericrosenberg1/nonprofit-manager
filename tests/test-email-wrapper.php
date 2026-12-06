@@ -174,7 +174,11 @@ $doc = $on_powered['mail'][0]['body'];
 preg_match( '#<style>(.*?)</style>#s', $doc, $m );
 $css = isset( $m[1] ) ? $m[1] : '';
 check( 'has a prefers-color-scheme dark block', true, false !== strpos( $css, '@media (prefers-color-scheme: dark)' ) );
-check( 'has [data-ogsc] and [data-ogsb] rules', true, false !== strpos( $css, '[data-ogsc]' ) && false !== strpos( $css, '[data-ogsb]' ) );
+check( 'keeps the Outlook.com ground rule (no text sits on the outer ground)', true, false !== strpos( $css, '[data-ogsb] .npmp-email-bg{background-color:#111827 !important;}' ) );
+// Outlook.com lightens text it marks [data-ogsc] across the whole email, so a
+// card we forced white would put that lightened gray on white.
+check( 'no Outlook.com rule on the card', false, (bool) preg_match( '#\[data-og(?:sc|sb)\] \.npmp-email-card#', $css ) );
+check( 'no [data-ogsc] text rule at all', false, false !== strpos( $css, '[data-ogsc]' ) );
 $flat      = preg_replace( '#@media[^{]*\{#', '', $css );
 $selectors = array();
 foreach ( explode( '}', (string) $flat ) as $rule ) {
@@ -196,7 +200,7 @@ $bad = array_values( array_filter( $selectors, static function ( $sel ) use ( $o
 	}
 	return ! in_array( $mm[1], $own, true );
 } ) );
-check( 'found the rules', true, count( $selectors ) >= 5 );
+check( 'found the rules', true, count( $selectors ) >= 3 );
 check( 'every selector is one frame class (optionally under [data-ogsc] or [data-ogsb])', array(), $bad );
 foreach ( $main_powered['mail'] as $i => $m ) {
 	check( "email $i: owner body carries none of the frame's classes", false, (bool) preg_match( '#npmp-email-(bg|card)#', $m['body'] ) );

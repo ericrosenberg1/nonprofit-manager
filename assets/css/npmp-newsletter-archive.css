@@ -7,13 +7,13 @@
  * block color wins over the accent through :where().
  *
  * The card ground and text follow the theme (decision 194e), with the same
- * tokens as the calendar: Perdita's, then a block theme's base and contrast
- * presets, then the light values we shipped before. Accent text lifts toward
- * the theme text only on a dark ground (see npmp-calendar.css).
+ * tokens and dark-ground accent as the calendar (see npmp-calendar.css):
+ * Perdita's, then the block theme's pair from includes/npmp-theme-colors.php,
+ * then the light values we shipped before.
  */
 .npmp-newsletters {
-	--npmp-ground: var(--perdita-color-surface, var(--wp--preset--color--base, #fff));
-	--npmp-ink: var(--perdita-color-text, var(--wp--preset--color--contrast, #1f2937));
+	--npmp-ground: var(--perdita-color-surface, var(--npmp-theme-ground, #fff));
+	--npmp-ink: var(--perdita-color-text, var(--npmp-theme-ink, #1f2937));
 	--npmp-nl-accent: var(--npmp-accent, #0f766e);
 	--npmp-nl-border: var(--perdita-color-border, color-mix(in srgb, var(--npmp-ink) 16%, var(--npmp-ground)));
 	--npmp-nl-muted: var(--perdita-color-muted, color-mix(in srgb, var(--npmp-ink) 75%, var(--npmp-ground)));
@@ -21,10 +21,25 @@
 	box-sizing: border-box;
 }
 
-@supports (color: rgb(from red r g b / 1)) {
-	.npmp-newsletters {
-		--npmp-ink-if-dark: oklch(from var(--npmp-ink) l c h / clamp(0, (l - 0.6) * 1000, 1));
-		--npmp-nl-accent-text: rgb(from color-mix(in srgb, var(--npmp-nl-accent) 60%, var(--npmp-ink-if-dark)) r g b / 1);
+.npmp-theme-dark .npmp-newsletters {
+	--npmp-nl-accent-text: var(--npmp-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+	.perdita-dark-ready .npmp-newsletters {
+		--npmp-nl-accent-text: var(--npmp-ink);
+	}
+}
+
+@supports (color: oklch(from red l c h)) {
+	.npmp-theme-dark .npmp-newsletters {
+		--npmp-nl-accent-text: oklch(from var(--npmp-nl-accent) max(l, 0.75) c h);
+	}
+
+	@media (prefers-color-scheme: dark) {
+		.perdita-dark-ready .npmp-newsletters {
+			--npmp-nl-accent-text: oklch(from var(--npmp-nl-accent) max(l, 0.75) c h);
+		}
 	}
 }
 
