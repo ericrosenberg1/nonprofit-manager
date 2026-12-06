@@ -55,10 +55,30 @@ sets its own text color, so a dark theme never puts light text on our white card
 `--npmp-cal-control-edge` and `--npmp-cal-weekday`. `tests/test-brand-front-end.php`, `test-brand-admin.php`,
 and `test-brand-rig.php` pin these. **Emails a site owner writes stay byte for byte what 2026.12.2 sent**
 (post, event, and digest notifications, newsletters): `tests/test-brand-email.php` compares them with
-fixtures, and Pro's `tests/test-automation-email-unchanged.php` does the same for automations. A wrapper,
-dark block, or footer restyle around owner HTML waits on Eric (handoff decision 194d), and it needs four
-things: byte-identical owner output with a test, the owner's accent never forced to emerald, a setting or
-filter to turn it off named in the changelog, and owner HTML that keeps its colors in dark mode.
+fixtures, and Pro's `tests/test-automation-email-unchanged.php` does the same for automations.
+
+Since the release after 2026.12.4 (handoff decision 194, `~/Code/drafts/brand-pass-2026-12/`):
+- **The mark is the tile** (194a). `assets/icon.svg` and the two PNGs are the site kit's
+  `brand/live/wporg/` files byte for byte, never a new drawing. The admin menu keeps its Dashicon (194h).
+  `tests/test-brand-mark.php` (SITE_DIR for the kit check).
+- **Email frame** (194d, `includes/npmp-email-wrapper.php`). Post, event, and digest notifications only,
+  never newsletters, Pro automations, or Mailer campaigns. Option `npmp_email_wrapper` (Newsletter Settings,
+  "Email Frame") and filter `npmp_email_wrapper_enabled( $on, 'post'|'event'|'digest' )`.
+  `npmp_maybe_set_email_wrapper_default()` saves 0 on a site `npmp_site_was_configured_before()` and 1 on a new
+  install, once, from activation and `plugins_loaded`. The frame goes around the body, which stays byte for
+  byte what the sender built, except our Powered by line, which takes #6b7280 (4.83:1) inside the frame. The
+  frame uses neutral grays and a strip in the owner's saved Button color, never ours, and its dark rules name
+  only `npmp-email-bg` and `npmp-email-card`, so the card stays white with the owner's colors.
+  `tests/test-email-wrapper.php` runs the real senders twice through `tests/email-wrapper-harness.php`
+  (2026.12.2 fixtures and today's files) and compares every email.
+- **The calendar, event cards, and archive cards follow the theme** (194e). `--npmp-ground` and `--npmp-ink`
+  read Perdita's `--perdita-color-surface` and `-text`, then `--wp--preset--color--base` and `--contrast`,
+  then #fff and #1f2937. Every other tone mixes those two. Accent text reads `--npmp-cal-accent-text` and
+  `--npmp-nl-accent-text`, which lift the accent 40% toward the theme text only when that text is light
+  (an oklch alpha step behind `@supports`), so a light theme keeps the accent as is. The toolbar links
+  carry `.npmp-calendar-wrapper` in front to outrank a theme's `a` color. We add no `prefers-color-scheme`
+  rule: Perdita swaps its own tokens when the site turned on dark mode. `tests/test-brand-front-end.php`
+  section 194e, shots and probe `~/Code/drafts/brand-pass-2026-12/04-npm-audits/capture/shoot-1206.mjs`.
 
 ## Commands
 
@@ -776,6 +796,9 @@ Free (`readme.txt`):
 - Sped up General Settings on sites with many open erase requests.
 - Fixed "I canceled this plan in Stripe" marking a plan that recovered and lapsed again after the page loaded.
 - Pointed Membership > Dashboard's Help link at the Membership Dashboard article.
+- Replaced the plugin icon with the tile mark.
+- Added an Email Frame setting for notification emails.
+- Matched calendar and archive cards to dark themes.
 
 Pro (licence server changelog):
 - Personal data erase and export find an automation log address stored with a space or in an older latin1 table.

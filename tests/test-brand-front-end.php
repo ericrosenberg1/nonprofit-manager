@@ -103,20 +103,46 @@ check( 'fieldset edge #6b7280 and 8px', true, brand_has( $prefs, 'border:1px sol
 check( 'helper text #6b7280 first, then follows the theme', true, brand_has( $prefs, '<p style="color:#6b7280;color:color-mix(' ) );
 
 echo "FF4 cards:\n";
-check( 'event card text #1f2937 at zero specificity', true, brand_has( $cal, ":where(.npmp-event) {\n\tcolor: #1f2937;" ) );
+check( 'event card text follows the theme at zero specificity', true, brand_has( $cal, ":where(.npmp-event) {\n\tcolor: var(--npmp-ink);" ) );
 check( 'event card yields to a block color', true, brand_has( $cal, '.wp-block-nonprofit-manager-events.has-text-color .npmp-event' ) );
-check( 'newsletter card text #1f2937', true, brand_has( $nl, ":where(.npmp-newsletter-item) {\n\tcolor: #1f2937;" ) );
+check( 'newsletter card text follows the theme', true, brand_has( $nl, ":where(.npmp-newsletter-item) {\n\tcolor: var(--npmp-ink);" ) );
 check( 'newsletter card yields to a block color', true, brand_has( $nl, '.wp-block-nonprofit-manager-newsletters.has-text-color .npmp-newsletter-item' ) );
 
 echo "FF8 FF15 FF16 calendar:\n";
 check( 'weekday text reads --npmp-cal-weekday, falls back to --npmp-cal-muted', true, brand_has( brand_rule( $cal, '.npmp-calendar-table th' ), 'color: var(--npmp-cal-weekday, var(--npmp-cal-muted));' ) );
-check( '--npmp-cal-weekday is #1f2937', true, brand_has( $cal, '--npmp-cal-weekday: #1f2937;' ) );
+check( '--npmp-cal-weekday is the theme text', true, brand_has( $cal, '--npmp-cal-weekday: var(--npmp-ink);' ) );
 check( '--npmp-cal-accent still declared with its teal fallback', true, brand_has( $cal, '--npmp-cal-accent: #0f766e;' ) );
 check( 'phone font 0.75rem, none at 0.7rem', false, brand_has( $cal, 'font-size: 0.7rem;' ) );
 check( 'phone font 0.75rem present', 2, substr_count( $cal, 'font-size: 0.75rem;' ) );
 $ring = brand_rule( $cal, ".npmp-calendar-views a:focus-visible,\n.npmp-calendar-nav a:focus-visible,\n.npmp-calendar-events a:focus-visible" );
 check( 'nav, view, chip rings read --npmp-cal-accent', true, brand_has( $ring, 'outline: 2px solid var(--npmp-cal-accent, #0f766e);' ) );
+check( 'then the dark-ground accent', true, brand_has( $ring, 'outline: 2px solid var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));' ) );
 check( 'print button ring reads --npmp-cal-accent', true, brand_has( brand_rule( $cal, '.npmp-print-button:focus' ), 'outline: 3px solid var(--npmp-cal-accent, #0f766e);' ) );
+check( 'then the dark-ground accent', true, brand_has( brand_rule( $cal, '.npmp-print-button:focus' ), 'outline: 3px solid var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));' ) );
+
+echo "194e the calendar, event cards, and archive cards follow the theme:\n";
+$ground = '--npmp-ground: var(--perdita-color-surface, var(--wp--preset--color--base, #fff));';
+$ink    = '--npmp-ink: var(--perdita-color-text, var(--wp--preset--color--contrast, #1f2937));';
+check( 'calendar and event list: ground reads Perdita, then the block preset, then white', true, brand_has( brand_rule( $cal, ".npmp-calendar-wrapper,\n.npmp-events-list" ), $ground ) );
+check( 'calendar and event list: text reads Perdita, then the block preset, then #1f2937', true, brand_has( brand_rule( $cal, ".npmp-calendar-wrapper,\n.npmp-events-list" ), $ink ) );
+check( 'archive: same ground', true, brand_has( brand_rule( $nl, '.npmp-newsletters' ), $ground ) );
+check( 'archive: same text', true, brand_has( brand_rule( $nl, '.npmp-newsletters' ), $ink ) );
+check( 'event card ground follows the theme', true, brand_has( brand_rule( $cal, '.npmp-event' ), 'background: var(--npmp-ground);' ) );
+check( 'archive card ground follows the theme', true, brand_has( brand_rule( $nl, '.npmp-newsletter-item' ), 'background: var(--npmp-ground);' ) );
+check( 'calendar day ground follows the theme', true, brand_has( brand_rule( $cal, '.npmp-calendar-day' ), 'background: var(--npmp-ground);' ) );
+check( 'no white card or #f0f3f6 header left in the calendar', 0, preg_match_all( '/background: (#fff|#f0f3f6|#fafbfc);/', $cal ) );
+check( 'no white card left in the archive', 0, preg_match_all( '/background: #fff;/', $nl ) );
+check( 'owner accent var still declared on the calendar and list', 2, substr_count( $cal, '--npmp-cal-accent: #0f766e;' ) );
+check( 'owner edge vars still exist (border, muted, edge, weekday, today)', true, brand_has( $cal, '--npmp-cal-border:' ) && brand_has( $cal, '--npmp-cal-muted:' ) && brand_has( $cal, '--npmp-cal-control-edge:' ) && brand_has( $cal, '--npmp-cal-weekday:' ) && brand_has( $cal, '--npmp-cal-today:' ) );
+check( 'archive accent still reads --npmp-accent', true, brand_has( $nl, '--npmp-nl-accent: var(--npmp-accent, #0f766e);' ) );
+$lift = 'rgb(from color-mix(in srgb, var(--npmp-cal-accent) 60%, var(--npmp-ink-if-dark)) r g b / 1)';
+check( 'accent text lifts only when the theme text is light', true, brand_has( $cal, '--npmp-ink-if-dark: oklch(from var(--npmp-ink) l c h / clamp(0, (l - 0.6) * 1000, 1));' ) && brand_has( $cal, '--npmp-cal-accent-text: ' . $lift . ';' ) );
+check( 'lift sits behind @supports, so an older browser reads the plain accent', true, brand_has( $cal, "@supports (color: rgb(from red r g b / 1)) {\n\t.npmp-calendar-wrapper,\n\t.npmp-events-list {\n\t\t--npmp-ink-if-dark" ) );
+check( 'archive lifts its accent the same way', true, brand_has( $nl, '--npmp-nl-accent-text: rgb(from color-mix(in srgb, var(--npmp-nl-accent) 60%, var(--npmp-ink-if-dark)) r g b / 1);' ) );
+check( 'event date: accent first, then the lifted accent', true, brand_has( brand_rule( $cal, '.npmp-event-date' ), "color: var(--npmp-cal-accent);\n\tcolor: var(--npmp-cal-accent-text, var(--npmp-cal-accent));" ) );
+check( 'archive date: accent first, then the lifted accent', true, brand_has( brand_rule( $nl, '.npmp-newsletter-date' ), "color: var(--npmp-nl-accent);\n\tcolor: var(--npmp-nl-accent-text, var(--npmp-nl-accent));" ) );
+check( 'controls outrank a theme link color (.perdita-styled a)', true, brand_has( $cal, ".npmp-calendar-wrapper .npmp-calendar-views a {" ) && brand_has( $cal, ".npmp-calendar-wrapper .npmp-calendar-nav a,\n.npmp-calendar-wrapper .npmp-calendar-nav span {" ) && brand_has( $cal, ".npmp-calendar-wrapper .npmp-calendar-events a {" ) );
+check( 'no prefers-color-scheme rule outside a Perdita opt-in', 0, preg_match_all( '/@media[^{]*prefers-color-scheme/', $cal . $nl ) - preg_match_all( '/@media[^{]*prefers-color-scheme[^{]*\{\s*\.perdita-dark-ready/', $cal . $nl ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );

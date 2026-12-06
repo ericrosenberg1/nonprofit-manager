@@ -5,15 +5,46 @@
  * targets, a clear "today", readable event chips, and a layout that collapses
  * sensibly on phones. Accent color is driven by the --npmp-cal-accent variable,
  * set inline from the Calendar Settings screen.
+ *
+ * Theme colors (decision 194e, since the release after 2026.12.4): the ground
+ * and text follow the theme. --npmp-ground and --npmp-ink read Perdita's tokens
+ * first, then a block theme's base and contrast presets, then the light values
+ * we shipped before. Every other surface, edge, and muted tone mixes those
+ * two, so a dark theme gets a dark calendar and a light theme looks as before.
+ * Perdita swaps its tokens only when the site turned its dark mode on, so we
+ * need no prefers-color-scheme rule of our own. On a dark ground, text in the
+ * accent leans 40% toward the theme text (--npmp-cal-accent-text), which
+ * keeps an owner's accent at 4.5:1. On a light ground the accent is unchanged.
  */
+
+.npmp-calendar-wrapper,
+.npmp-events-list {
+	--npmp-ground: var(--perdita-color-surface, var(--wp--preset--color--base, #fff));
+	--npmp-ink: var(--perdita-color-text, var(--wp--preset--color--contrast, #1f2937));
+}
+
+/* Accent text on a dark ground. --npmp-ink-if-dark is the theme text when
+   that text is light (a dark theme) and transparent when it is dark. Mixing
+   the accent 60/40 with it and dropping the alpha leaves the accent as it was
+   on a light theme and lifts it toward the light text on a dark one, so the
+   teal or an owner's accent keeps 4.5:1 on both. A browser without relative
+   colors skips this and reads the plain accent. */
+@supports (color: rgb(from red r g b / 1)) {
+	.npmp-calendar-wrapper,
+	.npmp-events-list {
+		--npmp-ink-if-dark: oklch(from var(--npmp-ink) l c h / clamp(0, (l - 0.6) * 1000, 1));
+		--npmp-cal-accent-text: rgb(from color-mix(in srgb, var(--npmp-cal-accent) 60%, var(--npmp-ink-if-dark)) r g b / 1);
+	}
+}
 
 .npmp-calendar-wrapper {
 	--npmp-cal-accent: #0f766e;
-	--npmp-cal-border: #dcdfe3;
-	--npmp-cal-muted: #6a7178;
-	--npmp-cal-control-edge: #6b7280;
-	--npmp-cal-weekday: #1f2937;
-	--npmp-cal-today: #fff8e5;
+	--npmp-cal-border: var(--perdita-color-border, color-mix(in srgb, var(--npmp-ink) 16%, var(--npmp-ground)));
+	--npmp-cal-muted: var(--perdita-color-muted, color-mix(in srgb, var(--npmp-ink) 75%, var(--npmp-ground)));
+	--npmp-cal-control-edge: color-mix(in srgb, var(--npmp-ink) 62%, var(--npmp-ground));
+	--npmp-cal-weekday: var(--npmp-ink);
+	--npmp-cal-today: color-mix(in srgb, #ffb900 10%, var(--npmp-ground));
+	--npmp-cal-shade: color-mix(in srgb, var(--npmp-ink) 6%, var(--npmp-ground));
 	--npmp-cal-radius: 8px;
 	max-width: 100%;
 	margin: 0 0 1.5rem;
@@ -52,14 +83,14 @@
 	overflow: hidden;
 }
 
-.npmp-calendar-views a {
+.npmp-calendar-wrapper .npmp-calendar-views a {
 	display: inline-block;
 	padding: 0.55rem 1rem;
 	min-height: 44px;
 	line-height: 1.7;
 	text-decoration: none;
-	color: #1f2937;
-	background: #fff;
+	color: var(--npmp-ink);
+	background: var(--npmp-ground);
 	font-weight: 600;
 	border-left: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 }
@@ -68,19 +99,21 @@
 	border-left: 0;
 }
 
-.npmp-calendar-views a:hover,
-.npmp-calendar-views a:focus {
-	background: #f0f3f6;
+.npmp-calendar-wrapper .npmp-calendar-views a:hover,
+.npmp-calendar-wrapper .npmp-calendar-views a:focus {
+	color: var(--npmp-ink);
+	background: var(--npmp-cal-shade);
 }
 
 .npmp-calendar-views a:focus-visible,
 .npmp-calendar-nav a:focus-visible,
 .npmp-calendar-events a:focus-visible {
 	outline: 2px solid var(--npmp-cal-accent, #0f766e);
+	outline: 2px solid var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
 	outline-offset: 2px;
 }
 
-.npmp-calendar-views a[aria-current="true"] {
+.npmp-calendar-wrapper .npmp-calendar-views a[aria-current="true"] {
 	background: var(--npmp-cal-accent);
 	color: #fff;
 }
@@ -92,8 +125,8 @@
 	gap: 0.25rem;
 }
 
-.npmp-calendar-nav a,
-.npmp-calendar-nav span {
+.npmp-calendar-wrapper .npmp-calendar-nav a,
+.npmp-calendar-wrapper .npmp-calendar-nav span {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -101,15 +134,15 @@
 	min-height: 44px;
 	padding: 0 0.7rem;
 	text-decoration: none;
-	color: #1f2937;
-	background: #fff;
+	color: var(--npmp-ink);
+	background: var(--npmp-ground);
 	border: 1px solid var(--npmp-cal-control-edge, var(--npmp-cal-border));
 	border-radius: var(--npmp-cal-radius);
 	font-weight: 600;
 }
 
-.npmp-calendar-nav a:hover,
-.npmp-calendar-nav a:focus {
+.npmp-calendar-wrapper .npmp-calendar-nav a:hover,
+.npmp-calendar-wrapper .npmp-calendar-nav a:focus {
 	background: var(--npmp-cal-accent);
 	border-color: var(--npmp-cal-accent);
 	color: #fff;
@@ -155,9 +188,10 @@
 	font-size: 0.95rem;
 	font-weight: 600;
 	line-height: 1.2;
-	color: var(--npmp-cal-accent, #0f766e);
-	background: #fff;
+	color: var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
+	background: var(--npmp-ground, #fff);
 	border: 1px solid var(--npmp-cal-accent, #0f766e);
+	border-color: var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
 	border-radius: var(--npmp-cal-radius, 8px);
 	cursor: pointer;
 	text-decoration: none;
@@ -173,6 +207,7 @@
 
 .npmp-print-button:focus {
 	outline: 3px solid var(--npmp-cal-accent, #0f766e);
+	outline: 3px solid var(--npmp-cal-accent-text, var(--npmp-cal-accent, #0f766e));
 	outline-offset: 2px;
 }
 
@@ -189,14 +224,14 @@
 	width: 100%;
 	border-collapse: collapse;
 	table-layout: fixed;
-	color: #1f2937;
+	color: var(--npmp-ink);
 	border: 1px solid var(--npmp-cal-border);
 	border-radius: var(--npmp-cal-radius);
 	overflow: hidden;
 }
 
 .npmp-calendar-table th {
-	background: #f0f3f6;
+	background: var(--npmp-cal-shade);
 	padding: 0.6rem 0.4rem;
 	font-size: 0.85rem;
 	font-weight: 700;
@@ -213,11 +248,11 @@
 	height: 7.5rem;
 	padding: 0.4rem;
 	border: 1px solid var(--npmp-cal-border);
-	background: #fff;
+	background: var(--npmp-ground);
 }
 
 .npmp-calendar-day--pad {
-	background: #fafbfc;
+	background: color-mix(in srgb, var(--npmp-ink) 2%, var(--npmp-ground));
 }
 
 .npmp-calendar-day--today {
@@ -276,13 +311,13 @@
 	margin: 0 0 0.25rem;
 }
 
-.npmp-calendar-events a {
+.npmp-calendar-wrapper .npmp-calendar-events a {
 	display: block;
 	padding: 0.2rem 0.45rem;
 	border-radius: 6px;
-	background: color-mix(in srgb, var(--npmp-cal-accent) 12%, #fff);
+	background: color-mix(in srgb, var(--npmp-cal-accent) 12%, var(--npmp-ground));
 	border-left: 3px solid var(--npmp-cal-accent);
-	color: #1f2937;
+	color: var(--npmp-ink);
 	text-decoration: none;
 	font-size: 0.85rem;
 	overflow: hidden;
@@ -290,8 +325,8 @@
 	white-space: nowrap;
 }
 
-.npmp-calendar-events a:hover,
-.npmp-calendar-events a:focus {
+.npmp-calendar-wrapper .npmp-calendar-events a:hover,
+.npmp-calendar-wrapper .npmp-calendar-events a:focus {
 	background: var(--npmp-cal-accent);
 	color: #fff;
 }
@@ -309,8 +344,8 @@
  */
 .npmp-events-list {
 	--npmp-cal-accent: #0f766e;
-	--npmp-cal-border: #dcdfe3;
-	--npmp-cal-muted: #6a7178;
+	--npmp-cal-border: var(--perdita-color-border, color-mix(in srgb, var(--npmp-ink) 16%, var(--npmp-ground)));
+	--npmp-cal-muted: var(--perdita-color-muted, color-mix(in srgb, var(--npmp-ink) 75%, var(--npmp-ground)));
 	--npmp-cal-radius: 8px;
 	--npmp-events-ratio: 16 / 9;
 	display: grid;
@@ -329,14 +364,14 @@
 	border: 1px solid var(--npmp-cal-border);
 	border-left: 4px solid var(--npmp-cal-accent);
 	border-radius: var(--npmp-cal-radius);
-	background: #fff;
+	background: var(--npmp-ground);
 	min-width: 0;
 }
 
-/* Text on the card we paint white. A block color or background the site
-   owner picks goes back to the inherited one. */
+/* Text on the card follows the theme text. A block color or background the
+   site owner picks goes back to the inherited one. */
 :where(.npmp-event) {
-	color: #1f2937;
+	color: var(--npmp-ink);
 }
 
 .wp-block-nonprofit-manager-events.has-text-color .npmp-event,
@@ -370,12 +405,14 @@
 .npmp-event-title a:hover,
 .npmp-event-title a:focus {
 	color: var(--npmp-cal-accent);
+	color: var(--npmp-cal-accent-text, var(--npmp-cal-accent));
 }
 
 .npmp-event-date {
 	margin: 0 0 0.35rem;
 	font-weight: 600;
 	color: var(--npmp-cal-accent);
+	color: var(--npmp-cal-accent-text, var(--npmp-cal-accent));
 }
 
 .npmp-event-location {

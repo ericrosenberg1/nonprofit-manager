@@ -40,12 +40,15 @@ echo "R1 calendar:\n";
 check( 'title inherits the theme color', true, brand_has( brand_block( $cal, '.npmp-calendar-title' ), 'color: inherit;' ) );
 check( 'wrapper paints no text color', false, brand_has( brand_block( $cal, '.npmp-calendar-wrapper' ), "\n\tcolor:" ) );
 $edge = 'var(--npmp-cal-control-edge, var(--npmp-cal-border))';
-check( '--npmp-cal-control-edge is #6b7280', true, brand_has( $cal, '--npmp-cal-control-edge: #6b7280;' ) );
-check( 'view tabs: #1f2937 text, edge reads the var', true, brand_has( brand_block( $cal, '.npmp-calendar-views a' ), 'color: #1f2937;' ) && brand_has( brand_block( $cal, '.npmp-calendar-views' ), 'border: 1px solid ' . $edge . ';' ) && brand_has( brand_block( $cal, '.npmp-calendar-views a' ), 'border-left: 1px solid ' . $edge . ';' ) );
-check( 'nav buttons: #1f2937 text, edge reads the var', true, brand_has( brand_block( $cal, ".npmp-calendar-nav a,\n.npmp-calendar-nav span" ), 'color: #1f2937;' ) && brand_has( brand_block( $cal, ".npmp-calendar-nav a,\n.npmp-calendar-nav span" ), 'border: 1px solid ' . $edge . ';' ) );
+// Since decision 194e the text and edges follow the theme: --npmp-ink is
+// #1f2937 on a theme with no tokens, and the edge mixes 62% of it into the
+// ground (#6b7280's role, 4.6:1 on white).
+check( '--npmp-cal-control-edge mixes the theme text into the ground', true, brand_has( $cal, '--npmp-cal-control-edge: color-mix(in srgb, var(--npmp-ink) 62%, var(--npmp-ground));' ) );
+check( 'view tabs: theme text, edge reads the var', true, brand_has( brand_block( $cal, '.npmp-calendar-wrapper .npmp-calendar-views a' ), 'color: var(--npmp-ink);' ) && brand_has( brand_block( $cal, '.npmp-calendar-views' ), 'border: 1px solid ' . $edge . ';' ) && brand_has( brand_block( $cal, '.npmp-calendar-wrapper .npmp-calendar-views a' ), 'border-left: 1px solid ' . $edge . ';' ) );
+check( 'nav buttons: theme text, edge reads the var', true, brand_has( brand_block( $cal, ".npmp-calendar-wrapper .npmp-calendar-nav a,\n.npmp-calendar-wrapper .npmp-calendar-nav span" ), 'color: var(--npmp-ink);' ) && brand_has( brand_block( $cal, ".npmp-calendar-wrapper .npmp-calendar-nav a,\n.npmp-calendar-wrapper .npmp-calendar-nav span" ), 'border: 1px solid ' . $edge . ';' ) );
 check( 'no literal #6b7280 edge on the toolbar', false, brand_has( brand_block( $cal, '.npmp-calendar-views' ), 'solid #6b7280' ) );
-check( 'grid carries #1f2937 text', true, brand_has( brand_block( $cal, '.npmp-calendar-table' ), 'color: #1f2937;' ) );
-check( 'chips carry #1f2937 text', true, brand_has( brand_block( $cal, '.npmp-calendar-events a' ), 'color: #1f2937;' ) );
+check( 'grid carries the theme text', true, brand_has( brand_block( $cal, '.npmp-calendar-table' ), 'color: var(--npmp-ink);' ) );
+check( 'chips carry the theme text', true, brand_has( brand_block( $cal, '.npmp-calendar-wrapper .npmp-calendar-events a' ), 'color: var(--npmp-ink);' ) );
 check( 'no #1d2327 left', false, brand_has( $cal, '#1d2327' ) );
 check( 'legacy calendar accent var still declared', true, brand_has( $cal, '--npmp-cal-accent: #0f766e;' ) );
 check( 'empty message follows the theme', true, brand_has( brand_block( $cal, '.npmp-events-empty' ), 'color: #6b7280;' ) && brand_has( brand_block( $cal, '.npmp-events-empty' ), 'color-mix(in srgb, currentColor 75%, transparent)' ) );
