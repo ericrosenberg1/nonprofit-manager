@@ -177,11 +177,11 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 
 1. Overview with membership and donation totals
 2. Contacts and members with filters, tags, and lifetime value
-3. Donation form with PayPal, Venmo, and Stripe
+3. Donation form with PayPal and Stripe
 4. Newsletter editor with audience selection
 5. Events overview with upcoming and past events
 6. Setup wizard on first activation
-7. Membership Manager view: members, donations and newsletters, no settings
+7. Membership Manager view: members, donations, and newsletters, no settings
 8. Payment settings with currency and gateways
 
 == Changelog ==
