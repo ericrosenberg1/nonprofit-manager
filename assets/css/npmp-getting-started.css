@@ -1,0 +1,24 @@
+/**
+ * File path: assets/css/npmp-getting-started.css
+ *
+ * The Get started list on the Overview. Loaded by
+ * npmp_getting_started_enqueue_styles() in includes/npmp-getting-started.php.
+ */
+
+.npmp-getting-started { background: #fff; border: 1px solid #a7f3d0; border-left: 4px solid #10B981; border-radius: 8px; padding: 16px 20px; margin: 16px 0 20px; max-width: 960px; }
+.npmp-getting-started h2 { margin: 0 0 4px; font-size: 18px; color: #111827; }
+.npmp-getting-started__count { margin: 0 0 12px; color: #1f2937; }
+.npmp-getting-started ol { list-style: none; margin: 0; padding: 0; }
+.npmp-getting-started li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid #ecfdf5; margin: 0; }
+.npmp-getting-started__mark { flex: 0 0 24px; height: 24px; border-radius: 50%; border: 2px solid #0f766e; color: #0f766e; font-weight: 600; line-height: 20px; text-align: center; box-sizing: border-box; }
+.npmp-getting-started li.is-done .npmp-getting-started__mark { background: #0f766e; color: #fff; }
+.npmp-getting-started__body { flex: 1 1 auto; min-width: 0; }
+.npmp-getting-started__title { display: block; font-weight: 600; color: #111827; }
+.npmp-getting-started li.is-done .npmp-getting-started__title { color: #1f2937; }
+.npmp-getting-started__hint { display: block; margin: 2px 0 6px; color: #1f2937; }
+.npmp-getting-started__links .button { margin: 0 6px 6px 0; }
+.npmp-getting-started a.npmp-getting-started__go, .npmp-getting-started a.npmp-getting-started__go:visited { background: #0f766e; border-color: #0f766e; color: #fff; }
+.npmp-getting-started a.npmp-getting-started__go:hover, .npmp-getting-started a.npmp-getting-started__go:focus { background: #115e59; border-color: #115e59; color: #fff; }
+.npmp-getting-started__more { margin: 8px 0 0; }
+.npmp-getting-started__more summary { cursor: pointer; color: #0f766e; font-weight: 600; padding: 6px 0; }
+.npmp-getting-started__hide { margin: 8px 0 0; }

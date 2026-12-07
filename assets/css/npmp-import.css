@@ -1,0 +1,157 @@
+/**
+ * File path: assets/css/npmp-import.css
+ *
+ * The contact Import screen. Loaded by npmp_import_enqueue_styles() in
+ * includes/import/admin-import.php.
+ */
+
+.npmp-import-wrap { max-width: 900px; }
+.npmp-import-step h2 { margin-top: 0; }
+
+/* Source cards */
+.npmp-import-sources {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 12px;
+	margin: 16px 0;
+}
+.npmp-import-source-card {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding: 20px 12px;
+	border: 2px solid #6b7280;
+	border-radius: 8px;
+	cursor: pointer;
+	transition: border-color 0.2s, box-shadow 0.2s;
+	background: #fff;
+}
+.npmp-import-source-card:hover {
+	border-color: #0f766e;
+}
+.npmp-import-source-card input[type="radio"] {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.npmp-import-source-card:has(input:checked) {
+	border-color: #0f766e;
+	box-shadow: 0 0 0 1px #0f766e;
+	background: #ecfdf5;
+}
+/* Keyboard focus indicator. The native radio is opacity-0, so the card
+ * needs its own visible focus ring or keyboard users land here blind. */
+.npmp-import-source-card:has(input:focus-visible) {
+	outline: 2px solid #0f766e;
+	outline-offset: 2px;
+}
+.npmp-import-source-icon {
+	font-size: 36px;
+	width: 36px;
+	height: 36px;
+	color: #0f766e;
+	margin-bottom: 8px;
+}
+.npmp-import-source-title {
+	font-weight: 600;
+	font-size: 14px;
+	margin-bottom: 4px;
+}
+.npmp-import-source-desc {
+	font-size: 12px;
+	color: #646970;
+}
+
+/* Source panels */
+.npmp-source-fields { margin-top: 16px; }
+
+/* Preview table */
+.npmp-import-preview-table-wrap {
+	/* Relative, so the field-type labels' screen-reader text scrolls with the table instead of widening the page. */
+	position: relative;
+	overflow-x: auto;
+	margin: 16px 0;
+}
+#npmp-import-preview-table th {
+	white-space: nowrap;
+	vertical-align: top;
+	padding: 10px 8px;
+}
+#npmp-import-preview-table .npmp-col-header-name {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 6px;
+}
+#npmp-import-preview-table .npmp-col-auto-detected {
+	color: #007a23; /* darkened from #00a32a to hit WCAG AA 4.5:1 contrast */
+	font-size: 13px;
+	font-weight: 600;
+	display: block;
+	margin-top: 2px;
+}
+.npmp-import-total-badge {
+	background: #dcdcde;
+	padding: 2px 10px;
+	border-radius: 10px;
+	font-size: 13px;
+	margin-left: 6px;
+}
+
+/* Options */
+.npmp-import-options {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 0 16px 16px;
+	margin: 20px 0;
+}
+.npmp-import-options .form-table th { padding-left: 0; }
+
+/* Progress bar */
+.npmp-import-progress-bar {
+	height: 24px;
+	background: #dcdcde;
+	border-radius: 12px;
+	overflow: hidden;
+}
+.npmp-import-progress-fill {
+	height: 100%;
+	background: #0f766e;
+	border-radius: 12px;
+	transition: width 0.4s ease;
+}
+
+/* Stats grid */
+.npmp-import-stats-grid {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 16px;
+	margin: 20px 0;
+}
+.npmp-import-stat {
+	text-align: center;
+	padding: 20px;
+	border-radius: 8px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+}
+.npmp-stat-number {
+	display: block;
+	font-size: 32px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+.npmp-stat-label {
+	display: block;
+	font-size: 13px;
+	color: #646970;
+	margin-top: 4px;
+}
+.npmp-stat-imported .npmp-stat-number { color: #00a32a; }
+.npmp-stat-updated .npmp-stat-number  { color: #0f766e; }
+.npmp-stat-skipped .npmp-stat-number  { color: #996800; }
+.npmp-stat-errors .npmp-stat-number   { color: #d63638; }
+
+/* Inline notice */
+.notice.inline { margin: 12px 0; }

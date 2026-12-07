@@ -260,6 +260,8 @@ function npmp_gift_csv_enqueue( $hook ) {
 	$ver  = function_exists( 'npmp_get_asset_version' ) ? npmp_get_asset_version( 'assets/js/npmp-import-hub.js' ) : '1';
 	wp_enqueue_style( 'npmp-import-hub', $base . 'assets/css/npmp-import-hub.css', array(), $ver );
 	wp_enqueue_script( 'npmp-import-hub', $base . 'assets/js/npmp-import-hub.js', array(), $ver, true );
+	// The screen's own rules, after the hub's sheet (they used to print in the page).
+	npmp_admin_enqueue_css( 'npmp-gift-csv', 'assets/css/npmp-gift-csv.css', array( 'npmp-import-hub' ) );
 }
 
 /**
@@ -520,7 +522,6 @@ function npmp_gift_csv_render_page() {
 		echo '<p><a href="' . esc_url( $import ) . '">&larr; ' . esc_html__( 'Back to Import', 'nonprofit-manager' ) . '</a></p>';
 	}
 	npmp_gift_csv_render_notice();
-	npmp_gift_csv_render_styles();
 
 	if ( $job && ! npmp_gift_csv_files_ok( $job ) ) {
 		echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'We delete an uploaded file three hours after you last work on the import, and we deleted this file. Upload the file again to carry on. We skip every gift you already imported.', 'nonprofit-manager' ) . '</p></div>';
@@ -570,15 +571,6 @@ function npmp_gift_csv_render_notice() {
 	if ( isset( $messages[ $key ] ) ) {
 		echo '<div class="notice notice-error inline"><p>' . esc_html( $messages[ $key ] ) . '</p></div>';
 	}
-}
-
-/**
- * A few styles of the screen's own. The rest come from the hub's sheet.
- *
- * @return void
- */
-function npmp_gift_csv_render_styles() {
-	echo '<style>.npmp-gift-csv{max-width:900px}.npmp-gift-csv .npmp-gift-csv-scroll{overflow-x:auto;max-width:100%;margin:12px 0}.npmp-gift-csv .npmp-gift-csv-scroll table{min-width:480px}.npmp-gift-csv .npmp-gift-csv-scroll td,.npmp-gift-csv .npmp-gift-csv-scroll th{white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}.npmp-gift-csv select{max-width:100%}.npmp-gift-csv .npmp-gift-csv-map td{vertical-align:middle}.npmp-gift-csv .npmp-gift-csv-sample{color:#50575e;word-break:break-word}.npmp-gift-csv .npmp-gift-csv-num{white-space:nowrap}@media (max-width:600px){.npmp-gift-csv .npmp-gift-csv-map th,.npmp-gift-csv .npmp-gift-csv-map td{display:block;width:auto;padding:4px 0}.npmp-gift-csv .npmp-gift-csv-map tr{display:block;padding:8px 0;border-bottom:1px solid #dcdcde}}</style>';
 }
 
 /**

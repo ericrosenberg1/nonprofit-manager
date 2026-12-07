@@ -142,3 +142,60 @@ function npmp_admin_enqueue_styles( $hook_suffix = '' ) {
 	);
 }
 add_action( 'admin_enqueue_scripts', 'npmp_admin_enqueue_styles' );
+
+/**
+ * Enqueue one of the plugin's admin stylesheets, versioned by the file's
+ * modified time like npmp-admin.css. Screens that used to print a <style>
+ * block in the page load their rules this way (brand pass F10).
+ *
+ * @param string   $handle Style handle.
+ * @param string   $rel    Path from the plugin folder, such as assets/css/npmp-import.css.
+ * @param string[] $deps   Handles that must print first.
+ * @return void
+ */
+function npmp_admin_enqueue_css( $handle, $rel, $deps = array() ) {
+	$file = dirname( __DIR__ ) . '/' . $rel;
+	wp_enqueue_style(
+		$handle,
+		plugins_url( $rel, dirname( __DIR__ ) . '/nonprofit-manager.php' ),
+		$deps,
+		file_exists( $file ) ? (string) filemtime( $file ) : '1'
+	);
+}
+
+/**
+ * Whether an admin hook suffix belongs to a plugin page slug, whatever menu
+ * it sits under (toplevel_page_x, admin_page_x, or <parent>_page_x).
+ *
+ * @param string $hook_suffix Admin hook suffix.
+ * @param string $slug        Page slug.
+ * @return bool
+ */
+function npmp_admin_hook_is_page( $hook_suffix, $slug ) {
+	$hook_suffix = (string) $hook_suffix;
+	$tail        = '_page_' . $slug;
+	return strlen( $hook_suffix ) > strlen( $tail ) && substr( $hook_suffix, -strlen( $tail ) ) === $tail;
+}
+
+/**
+ * Screen stylesheets that used to print as <style> blocks inside the page:
+ * the Get started list on the Overview, the setup wizard, and the contact
+ * Import screen. Priority 100 keeps each after the plugin's other sheets
+ * (Pro's included), where the printed block used to sit, so ties resolve
+ * the same way.
+ *
+ * @param string $hook_suffix Current admin page.
+ * @return void
+ */
+function npmp_admin_enqueue_screen_styles( $hook_suffix = '' ) {
+	if ( 'toplevel_page_npmp_main' === $hook_suffix ) {
+		npmp_admin_enqueue_css( 'npmp-getting-started', 'assets/css/npmp-getting-started.css' );
+	}
+	if ( npmp_admin_hook_is_page( $hook_suffix, 'npmp_setup_wizard' ) ) {
+		npmp_admin_enqueue_css( 'npmp-setup-wizard', 'assets/css/npmp-setup-wizard.css' );
+	}
+	if ( npmp_admin_hook_is_page( $hook_suffix, 'npmp_import' ) ) {
+		npmp_admin_enqueue_css( 'npmp-import', 'assets/css/npmp-import.css' );
+	}
+}
+add_action( 'admin_enqueue_scripts', 'npmp_admin_enqueue_screen_styles', 100 );

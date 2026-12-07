@@ -1,0 +1,22 @@
+/**
+ * File path: assets/css/npmp-gift-csv.css
+ *
+ * A few styles of the past-gifts file import screen's own. The rest come
+ * from the hub's sheet (npmp-import-hub.css). Loaded after that sheet by
+ * npmp_gift_csv_enqueue() in includes/import/gift-csv-source.php.
+ */
+
+.npmp-gift-csv { max-width: 900px; }
+.npmp-gift-csv .npmp-gift-csv-scroll { overflow-x: auto; max-width: 100%; margin: 12px 0; }
+.npmp-gift-csv .npmp-gift-csv-scroll table { min-width: 480px; }
+.npmp-gift-csv .npmp-gift-csv-scroll td,
+.npmp-gift-csv .npmp-gift-csv-scroll th { white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.npmp-gift-csv select { max-width: 100%; }
+.npmp-gift-csv .npmp-gift-csv-map td { vertical-align: middle; }
+.npmp-gift-csv .npmp-gift-csv-sample { color: #50575e; word-break: break-word; }
+.npmp-gift-csv .npmp-gift-csv-num { white-space: nowrap; }
+@media (max-width: 600px) {
+	.npmp-gift-csv .npmp-gift-csv-map th,
+	.npmp-gift-csv .npmp-gift-csv-map td { display: block; width: auto; padding: 4px 0; }
+	.npmp-gift-csv .npmp-gift-csv-map tr { display: block; padding: 8px 0; border-bottom: 1px solid #dcdcde; }
+}
