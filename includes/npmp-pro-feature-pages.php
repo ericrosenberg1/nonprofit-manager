@@ -158,44 +158,23 @@ add_action(
 
 /*
  * Grey the preview entries in the menu, and style the badge and the greyed
- * controls.
+ * controls (assets/css/npmp-admin-menu.css). Priority 100 keeps the sheet
+ * after the plugin's other admin sheets, where the printed block used to sit.
  */
-add_action(
-	'admin_head',
-	static function () {
+if ( ! function_exists( 'npmp_pro_preview_enqueue_styles' ) ) {
+	/**
+	 * Load the menu and greyed-control styles on every admin screen while Pro is off.
+	 *
+	 * @return void
+	 */
+	function npmp_pro_preview_enqueue_styles() {
 		if ( npmp_is_pro() ) {
 			return;
 		}
-		?>
-		<style>
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_automations"],
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_custom_fields"],
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_segments"],
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_groups"] { opacity: .7; }
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_automations"]:hover,
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_custom_fields"]:hover,
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_segments"]:hover,
-			#adminmenu .wp-submenu a[href="admin.php?page=npmp_groups"]:hover,
-			#adminmenu .wp-submenu .current a[href="admin.php?page=npmp_automations"],
-			#adminmenu .wp-submenu .current a[href="admin.php?page=npmp_custom_fields"],
-			#adminmenu .wp-submenu .current a[href="admin.php?page=npmp_segments"],
-			#adminmenu .wp-submenu .current a[href="admin.php?page=npmp_groups"] { opacity: 1; }
-			.npmp-pro-badge { display:inline-block; font-size:10px; line-height:1; font-weight:600; letter-spacing:.02em; text-transform:uppercase; padding:3px 5px; border-radius:3px; background:#0f766e; color:#fff; vertical-align:middle; }
-			#adminmenu .npmp-pro-badge, #adminmenu .wp-has-current-submenu .npmp-pro-badge { background:#0f766e; color:#fff; }
-			/* Greyed Pro controls: disabled markup plus one badge link. */
-			.npmp-pro-locked { display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; max-width:100%; }
-			.npmp-pro-locked select:disabled, .npmp-pro-locked input:disabled, .npmp-pro-locked button:disabled { opacity:.6; cursor:not-allowed; }
-			.npmp-pro-locked .description { margin:0; color:#50575e; }
-			a.npmp-pro-badge { text-decoration:none; }
-			a.npmp-pro-badge:hover, a.npmp-pro-badge:focus { background:#115e59; color:#fff; }
-			a.npmp-pro-badge:focus { outline:none; box-shadow:0 0 0 2px #fff, 0 0 0 4px #0f766e; }
-			.npmp-pro-locked-block { display:block; margin:8px 0; }
-			.npmp-admin-print-locked { margin:0 0 12px; }
-			.tablenav .npmp-admin-print-locked { margin:0; }
-		</style>
-		<?php
+		npmp_admin_enqueue_css( 'npmp-admin-menu', 'assets/css/npmp-admin-menu.css' );
 	}
-);
+}
+add_action( 'admin_enqueue_scripts', 'npmp_pro_preview_enqueue_styles', 100 );
 
 if ( ! function_exists( 'npmp_pro_lock_badge' ) ) {
 	/**

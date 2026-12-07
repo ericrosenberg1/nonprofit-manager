@@ -877,6 +877,10 @@ function npmp_newsletter_archive_register_style() {
 			function_exists( 'npmp_get_asset_version' ) ? npmp_get_asset_version( $rel ) : null
 		);
 	}
+	// The owner's Form color, on pages that load no form stylesheet.
+	if ( function_exists( 'npmp_forms_accent_attach_vars' ) ) {
+		npmp_forms_accent_attach_vars( $handle );
+	}
 	return $handle;
 }
 

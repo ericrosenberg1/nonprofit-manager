@@ -89,6 +89,18 @@ Since the release after 2026.12.4 (handoff decision 194, `~/Code/drafts/brand-pa
   section 194e, `tests/test-theme-colors.php`, shots and probe
   `~/Code/drafts/brand-pass-2026-12/04-npm-audits/capture/shoot-1206.mjs`.
 
+- **Admin screens print no `<style>` block** (A219, F10). The Get started list, the setup wizard, the Import screen, the
+  gift file screen, and the greyed Pro menu entries load `assets/css/npmp-getting-started.css`, `npmp-setup-wizard.css`,
+  `npmp-import.css`, `npmp-gift-csv.css` (after `npmp-import-hub`), and `npmp-admin-menu.css` (every admin screen while Pro
+  is off) through `npmp_admin_enqueue_css()`. They hook `admin_enqueue_scripts` at priority 100 on purpose: the old blocks
+  printed after every head sheet, and the free wizard's `.npmp-setup-wizard` and `.npmp-version-badge` rules tie Pro's
+  `npmp-pro-admin.css` on specificity, so at priority 10 Pro's 8px badge radius and wizard width would win. Only email
+  (`npmp-email-wrapper.php`) and the newsletter's standalone page keep a printed block. `tests/test-admin-styles-files.php`
+  fails on any new one. Rig shots before and after matched pixel for pixel (Default and Midnight, 375 and 1440).
+- **The newsletter archive carries the owner's Form color itself** (A219). `npmp_forms_accent_attach_vars()` adds
+  `npmp_forms_accent_vars_css()` (the three `--npmp-accent` vars only) to `npmp-newsletter-archive`, since a page with
+  the list and no form never loaded `npmp-forms` and fell back to #0f766e. The standalone newsletter page keeps #0f766e.
+
 ## Commands
 
 - All gates: `scripts/ci-gates.sh` (php -l, every `tests/test-*.php`, release lockstep). The
@@ -801,8 +813,12 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
+- The newsletter list uses your Form color on pages without a form.
+- Admin screens load their styles from stylesheets.
 
 Pro (licence server changelog):
+- The Pro menu badge gets a white ring on the current menu row under admin color schemes other than Default.
+- Status labels use the Nonprofit Manager colors.
 
 ## Releasing: three systems, always in this order
 

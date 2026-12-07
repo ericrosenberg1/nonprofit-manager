@@ -136,6 +136,23 @@ function npmp_forms_accent_palette( $color ) {
 }
 
 /**
+ * Only the three accent custom properties for a chosen color, or '' for the
+ * default. Stylesheets other than npmp-forms (the newsletter archive) carry
+ * this, so they read the owner's color on a page with no form on it.
+ *
+ * @param string $color Hex color.
+ * @return string
+ */
+function npmp_forms_accent_vars_css( $color ) {
+	$accent = npmp_forms_accent_normalize( $color );
+	if ( '' === $accent || npmp_forms_accent_default() === $accent ) {
+		return '';
+	}
+	$p = npmp_forms_accent_palette( $accent );
+	return ':root{--npmp-accent:' . $p['accent'] . ';--npmp-accent-dark:' . $p['dark'] . ';--npmp-accent-text:' . $p['text'] . ';}';
+}
+
+/**
  * The CSS for a chosen color, or '' for the default.
  *
  * @param string $color Hex color.
@@ -150,7 +167,7 @@ function npmp_forms_accent_css( $color ) {
 
 	// The contact form's button has no color of its own and follows the
 	// theme, so it takes the chosen color only once an owner picks one.
-	return ':root{--npmp-accent:' . $p['accent'] . ';--npmp-accent-dark:' . $p['dark'] . ';--npmp-accent-text:' . $p['text'] . ';}'
+	return npmp_forms_accent_vars_css( $accent )
 		. '.npmp-contact-form button[type="submit"]{color:var(--npmp-accent-text);background:var(--npmp-accent);border:1px solid var(--npmp-accent);border-radius:8px;padding:.65rem 1.4rem;font-weight:600;cursor:pointer;}'
 		. '.npmp-contact-form button[type="submit"]:hover{background:var(--npmp-accent-dark);border-color:var(--npmp-accent-dark);}'
 		. '.npmp-contact-form button[type="submit"]:focus-visible{outline:2px solid var(--npmp-accent-dark);outline-offset:2px;}'
@@ -199,3 +216,24 @@ function npmp_forms_accent_add_inline_style() {
 	}
 }
 add_action( 'wp_enqueue_scripts', 'npmp_forms_accent_add_inline_style', 20 );
+
+/**
+ * Put the chosen color's three custom properties on another front-end
+ * stylesheet, once per handle. The newsletter archive reads --npmp-accent,
+ * and without this it fell back to #0f766e on any page that loads no form
+ * stylesheet.
+ *
+ * @param string $handle A registered style handle.
+ * @return void
+ */
+function npmp_forms_accent_attach_vars( $handle ) {
+	static $done = array();
+	if ( ! empty( $done[ $handle ] ) || ! wp_style_is( $handle, 'registered' ) ) {
+		return;
+	}
+	$css = npmp_forms_accent_vars_css( npmp_forms_accent() );
+	if ( '' !== $css ) {
+		wp_add_inline_style( $handle, $css );
+		$done[ $handle ] = true;
+	}
+}

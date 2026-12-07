@@ -117,7 +117,7 @@ echo "The note is on the free wizard\n";
 check( 'the note keeps its heading', true, false !== strpos( $free, 'Want more features?' ) );
 check( 'the note keeps what Pro adds', true, false !== strpos( $free, 'With Nonprofit Manager Pro, you also get groups, recurring gifts, dues billing, email automations, custom fields, and segments.' ) );
 check( 'the note is its own card, not an admin notice', true, false !== strpos( $free, 'class="npmp-pro-note"' ) );
-check( 'the card is styled', true, false !== strpos( $free, '.npmp-setup-wizard .npmp-pro-note {' ) );
+check( 'the card is styled', true, false !== strpos( (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/npmp-setup-wizard.css' ), '.npmp-setup-wizard .npmp-pro-note {' ) );
 check( 'Pro installs are not sold Pro', '', t_anchor( $pro, $href ) );
 check( 'and Pro sees no note', false, strpos( $pro, 'Want more features?' ) );
 

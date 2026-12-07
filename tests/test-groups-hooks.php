@@ -172,7 +172,8 @@ foreach ( $teasers as $function => $info ) {
 	check( "$function links once, with campaign $campaign", 1, substr_count( $src, "npmp_get_upgrade_url( '$campaign' )" ) );
 	check( "$function prints a disabled control", true, false !== strpos( $src, 'disabled' ) );
 }
-check( 'the shared greyed-control styles are in the admin stylesheet', true, false !== strpos( $teaser_src, '.npmp-pro-locked {' ) && false !== strpos( $teaser_src, 'a.npmp-pro-badge:hover' ) );
+$menu_css = (string) file_get_contents( $root . '/assets/css/npmp-admin-menu.css' );
+check( 'the shared greyed-control styles are in the admin menu stylesheet', true, false !== strpos( $menu_css, '.npmp-pro-locked {' ) && false !== strpos( $menu_css, 'a.npmp-pro-badge:hover' ) );
 
 echo "\nThe hook list in the notes matches\n";
 $notes = getenv( 'NPMP_GROUPS_HOOKS_MD' );

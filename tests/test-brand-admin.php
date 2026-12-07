@@ -20,22 +20,23 @@ function brand_has( $haystack, $needle ) {
 }
 
 $pro_pages = brand_read( $root, 'includes/npmp-pro-feature-pages.php' );
-$import    = brand_read( $root, 'includes/import/admin-import.php' );
-$wizard    = brand_read( $root, 'includes/npmp-setup-wizard.php' );
+$import    = brand_read( $root, 'assets/css/npmp-import.css' );
+$wizard    = brand_read( $root, 'assets/css/npmp-setup-wizard.css' );
+$menu_css  = brand_read( $root, 'assets/css/npmp-admin-menu.css' );
 $tour      = brand_read( $root, 'assets/css/tour.css' );
 $admin     = brand_read( $root, 'assets/css/npmp-admin.css' );
 $convert   = brand_read( $root, 'includes/npmp-convert-to-event.php' );
 
 echo "F1 menu badge:\n";
-check( 'fill #0f766e with a #fff label on any admin scheme', true, brand_has( $pro_pages, '#adminmenu .npmp-pro-badge, #adminmenu .wp-has-current-submenu .npmp-pro-badge { background:#0f766e; color:#fff; }' ) );
-check( 'no translucent menu badge left', false, brand_has( $pro_pages, 'rgba(240,246,252,.22)' ) );
+check( 'fill #0f766e with a #fff label on any admin scheme', true, brand_has( $menu_css, '#adminmenu .npmp-pro-badge, #adminmenu .wp-has-current-submenu .npmp-pro-badge { background:#0f766e; color:#fff; }' ) );
+check( 'no translucent menu badge left', false, brand_has( $pro_pages . $menu_css, 'rgba(240,246,252,.22)' ) );
 
 echo "F2 F3 import and wizard:\n";
 check( 'skipped number #996800', true, brand_has( $import, '.npmp-stat-skipped .npmp-stat-number  { color: #996800; }' ) );
 check( 'import card edge #6b7280', true, brand_has( $import, 'border: 2px solid #6b7280;' ) );
 check( 'wizard card edge #6b7280', true, brand_has( $wizard, 'border: 2px solid #6b7280;' ) );
-check( 'wizard selected state stays #0f766e', true, brand_has( $wizard, ".feature-card.selected {\n\t\t\t\tborder-color: #0f766e;" ) );
-check( 'wizard card radius 8px', true, brand_has( $wizard, "border: 2px solid #6b7280;\n\t\t\t\tpadding: 20px;\n\t\t\t\tborder-radius: 8px;" ) );
+check( 'wizard selected state stays #0f766e', true, brand_has( $wizard, ".feature-card.selected {\n\tborder-color: #0f766e;" ) );
+check( 'wizard card radius 8px', true, brand_has( $wizard, "border: 2px solid #6b7280;\n\tpadding: 20px;\n\tborder-radius: 8px;" ) );
 check( 'wizard muted text #6b7280 (F9)', 2, substr_count( $wizard, 'color: #6b7280;' ) );
 check( 'no #666 left in the wizard', false, brand_has( $wizard, 'color: #666;' ) );
 
