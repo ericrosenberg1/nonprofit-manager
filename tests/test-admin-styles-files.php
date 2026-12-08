@@ -189,5 +189,15 @@ check( 'and only the vars, not the contact form rules', false, false !== strpos(
 $sheet = (string) file_get_contents( $root . '/assets/css/npmp-newsletter-archive.css' );
 check( 'the archive sheet reads --npmp-accent', true, false !== strpos( $sheet, '--npmp-nl-accent: var(--npmp-accent, #0f766e);' ) );
 
+echo "The standalone newsletter page reads the owner's Form color too\n";
+// That page prints its own head with no wp_head, so it sets the vars itself.
+$page_css = npmp_newsletter_archive_page_css();
+check( 'saved color: page CSS starts with the vars', 0, strpos( $page_css, ':root{--npmp-accent:#7c2d12;' ) );
+check( 'no bare #0f766e left in the page CSS', 0, preg_match_all( '/(?<!, )#0f766e/', $page_css ) );
+check( 'four accent reads with the #0f766e fallback', 4, substr_count( $page_css, 'var(--npmp-accent, #0f766e)' ) );
+check( 'hovers read --npmp-accent-dark', 2, substr_count( $page_css, 'var(--npmp-accent-dark, #115e59)' ) );
+unset( $GLOBALS['t_options']['npmp_forms_accent'] );
+check( 'nothing saved: no vars, fallbacks apply', 0, strpos( npmp_newsletter_archive_page_css(), ':root{color-scheme:light}' ) );
+
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );

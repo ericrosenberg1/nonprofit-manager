@@ -99,7 +99,9 @@ Since the release after 2026.12.4 (handoff decision 194, `~/Code/drafts/brand-pa
   fails on any new one. Rig shots before and after matched pixel for pixel (Default and Midnight, 375 and 1440).
 - **The newsletter archive carries the owner's Form color itself** (A219). `npmp_forms_accent_attach_vars()` adds
   `npmp_forms_accent_vars_css()` (the three `--npmp-accent` vars only) to `npmp-newsletter-archive`, since a page with
-  the list and no form never loaded `npmp-forms` and fell back to #0f766e. The standalone newsletter page keeps #0f766e.
+  the list and no form never loaded `npmp-forms` and fell back to #0f766e. The standalone newsletter page prints its own head
+  with no `wp_head`, so `npmp_newsletter_archive_page_css()` puts the same vars in front of its printed block and reads
+  `var(--npmp-accent, #0f766e)` and `var(--npmp-accent-dark, #115e59)` (`tests/test-admin-styles-files.php`).
 
 ## Commands
 
@@ -815,6 +817,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 Free (`readme.txt`):
 - The newsletter list uses your Form color on pages without a form.
 - Admin screens load their styles from stylesheets.
+- The newsletter web page uses your Form color.
 
 Pro (licence server changelog):
 - The Pro menu badge gets a white ring on the current menu row under admin color schemes other than Default.

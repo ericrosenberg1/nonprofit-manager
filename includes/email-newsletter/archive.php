@@ -367,16 +367,19 @@ function npmp_newsletter_archive_share_meta( $id ) {
  * @return string
  */
 function npmp_newsletter_archive_page_css() {
-	return ':root{color-scheme:light}body.npmp-newsletter-view{margin:0;background:#f6f7f7;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6}'
+	// This page prints its own head with no wp_head, so it sets the owner's
+	// Form color here. The default color sets nothing and the fallbacks apply.
+	$vars = function_exists( 'npmp_forms_accent_vars_css' ) ? npmp_forms_accent_vars_css( npmp_forms_accent() ) : '';
+	return $vars . ':root{color-scheme:light}body.npmp-newsletter-view{margin:0;background:#f6f7f7;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.6}'
 		. '.npmp-nlv-bar{max-width:680px;margin:0 auto;padding:16px}'
-		. '.npmp-nlv-bar a{color:#0f766e;font-weight:600;text-decoration:none}'
-		. '.npmp-nlv-bar a:hover,.npmp-nlv-bar a:focus{color:#115e59;text-decoration:underline}'
+		. '.npmp-nlv-bar a{color:var(--npmp-accent, #0f766e);font-weight:600;text-decoration:none}'
+		. '.npmp-nlv-bar a:hover,.npmp-nlv-bar a:focus{color:var(--npmp-accent-dark, #115e59);text-decoration:underline}'
 		. '.npmp-nlv-main{max-width:680px;margin:0 auto 32px;padding:0 16px}'
-		. '.npmp-nlv-article{background:#fff;border:1px solid #dcdfe3;border-top:4px solid #0f766e;border-radius:8px;padding:24px 16px;overflow-wrap:anywhere}'
+		. '.npmp-nlv-article{background:#fff;border:1px solid #dcdfe3;border-top:4px solid var(--npmp-accent, #0f766e);border-radius:8px;padding:24px 16px;overflow-wrap:anywhere}'
 		. '.npmp-nlv-title{margin:0 0 4px;font-size:1.75rem;line-height:1.25;color:#111827}'
-		. '.npmp-nlv-date{margin:0 0 20px;color:#0f766e;font-weight:600;white-space:nowrap}'
-		. '.npmp-nlv-body a{color:#0f766e}'
-		. '.npmp-nlv-body a:hover,.npmp-nlv-body a:focus{color:#115e59}'
+		. '.npmp-nlv-date{margin:0 0 20px;color:var(--npmp-accent, #0f766e);font-weight:600;white-space:nowrap}'
+		. '.npmp-nlv-body a{color:var(--npmp-accent, #0f766e)}'
+		. '.npmp-nlv-body a:hover,.npmp-nlv-body a:focus{color:var(--npmp-accent-dark, #115e59)}'
 		. '.npmp-nlv-image{margin:0 0 20px}'
 		. '.npmp-nlv-image img{display:block;width:100%;height:auto;border-radius:8px}'
 		. '.npmp-nlv-body img{max-width:100%;height:auto}'
