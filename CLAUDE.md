@@ -815,13 +815,8 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- The newsletter list uses your Form color on pages without a form.
-- Admin screens load their styles from stylesheets.
-- The newsletter web page uses your Form color.
 
 Pro (licence server changelog):
-- The Pro menu badge gets a white ring on the current menu row under admin color schemes other than Default.
-- Status labels use the Nonprofit Manager colors.
 
 ## Releasing: three systems, always in this order
 
