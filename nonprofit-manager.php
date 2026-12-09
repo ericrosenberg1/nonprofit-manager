@@ -3,7 +3,7 @@
  * Plugin Name: Nonprofit Manager
  * Plugin URI: https://nonprofitmanager.app/
  * Description: Manage memberships, donations, newsletters and events from one plugin.
- * Version: 2026.12.7
+ * Version: 2026.12.8
  * Requires at least: 6.0
  * Requires PHP: 8.1
  * Author: Rosenberg Digital LLC
@@ -77,6 +77,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-dashboard-widgets.php'
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-sentry.php';
 // Tools, Export Personal Data and Erase Personal Data, whatever modules are on.
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-privacy.php';
+// Read-only abilities for AI assistants (WordPress 6.9 and up), off until the owner turns them on.
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-abilities.php';
 
 /* -------------------------------------------------------------------------
  * Feature flags

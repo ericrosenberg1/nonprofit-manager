@@ -816,6 +816,19 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   no box of its own: its `uninstall.php` reads ours and deletes only Pro's part, since free still holds the contacts.
   Unit `tests/test-uninstall.php` (Pro has its own), rig `tests/rig/uninstall.php` (phases seed, seed2, pro, free, with
   `NPMP_RIG_BOX` 0 and 1, MySQL).
+- **Read-only abilities for AI assistants** (`includes/npmp-abilities.php`, since the release after 2026.12.7). On
+  WordPress 6.9 and up (the Abilities API) and with option `npmp_ai_abilities` on (General Settings, "AI assistants",
+  default off), we register six abilities in category `nonprofit-manager`: `get-overview`, `search-contacts`,
+  `get-contact`, `list-donations`, `list-events`, and `get-event`. WordPress's MCP Adapter plugin (0.7.2 checked) hands
+  them to MCP clients through its default server's discover and execute tools. We never require the adapter, and on
+  WordPress before 6.9 we hook nothing. Every ability is annotated readonly, gated on `npmp_staff_cap()`, caps a page at
+  50 rows (`NPMP_ABILITIES_MAX_PER_PAGE`), and rejects unknown input keys. We set both `meta.public` (core 7.x and the
+  adapter 0.6 and up) and `meta.mcp.public` (the adapter before 0.6). Event meeting details come from
+  `npmp_get_event_details()` without the private flag, so an email-only link stays out. `list-donations` returns
+  totals per currency for the whole range from one aggregate query, so an assistant never adds up pages. WordPress
+  builds the abilities registry once a request, so the box takes effect on the next request. Never add a write
+  ability here: `tests/test-abilities.php` scans the file for write calls. Unit `tests/test-abilities.php`, rig
+  `tests/rig/abilities.php` (phases seed, off, enable, on, http with the adapter and an application password, clean).
 - The X share uses OAuth 1.0a with HMAC-SHA1 (`includes/social-sharing/networks/x-twitter.php`).
   Never exercised against the live X API.
 
