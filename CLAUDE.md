@@ -807,6 +807,15 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   can't see. The route deletes rows 12 months after sign-up. Listmonk's public endpoint takes no attributes, so the
   goals reach Listmonk only once an API user exists. Unit `tests/test-getting-started.php`, `tests/test-marketing-optin.php`,
   `tests/test-setup-wizard-redirect.php`, rig `tests/rig/getting-started.php`.
+- **Uninstall keeps everything unless the owner ticks the box** (`uninstall.php`, `includes/npmp-uninstall.php`, since
+  the release after 2026.12.6, handoff 162(a)). Option `npmp_delete_data_on_uninstall` (General Settings, default off).
+  Ticked, we delete by the `npmp_` prefix: posts with meta, comments, revisions, and term links, taxonomy terms, options,
+  transients, queue locks, user meta (on a network only when the main site ticked it), and WP-Cron hooks, plus the
+  Membership Manager role and `npmp_manage_members` on every role, and we drop the tables in `npmp_uninstall_tables()`,
+  Pro's five included. A new table goes on that list, and on Pro's `npmp_pro_uninstall_tables()` when it's Pro's. Pro has
+  no box of its own: its `uninstall.php` reads ours and deletes only Pro's part, since free still holds the contacts.
+  Unit `tests/test-uninstall.php` (Pro has its own), rig `tests/rig/uninstall.php` (phases seed, seed2, pro, free, with
+  `NPMP_RIG_BOX` 0 and 1, MySQL).
 - The X share uses OAuth 1.0a with HMAC-SHA1 (`includes/social-sharing/networks/x-twitter.php`).
   Never exercised against the live X API.
 
@@ -819,8 +828,11 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 - Made Custom SMTP free on the Email Settings screen.
+- Added a "Delete all data on uninstall" box to General Settings, off by default.
 
 Pro (licence server changelog):
+- Canceled an automation's queued emails when you turn it off or delete it.
+- Deleted Pro's data on uninstall when you tick free's "Delete all data on uninstall" box.
 
 ## Releasing: three systems, always in this order
 
