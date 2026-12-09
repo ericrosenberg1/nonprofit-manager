@@ -55,7 +55,8 @@ Everything without an asterisk is free. Features marked with an asterisk (*) com
 * Past newsletters for one group on that group's page, with `[npmp_newsletters group="computing"]`*
 * As many scheduled emails as you want for the whole organization, each group, and each event*
 * Email automation workflows: welcome emails and donation receipts*
-* Send through Amazon SES, SendGrid, Mailgun, Postmark, Brevo, or any SMTP server*
+* Send through any SMTP server instead of WordPress's built-in mailer
+* Send through Amazon SES with an IAM access key, SendGrid, Mailgun, Postmark, or Brevo*
 
 **Events**
 
@@ -143,7 +144,7 @@ Yes. You write newsletters in the Gutenberg editor, reuse templates, headers, an
 
 = Which email service should I use? =
 
-We recommend Amazon SES. It costs $0.10 per 1,000 emails, and you can connect it in Nonprofit Manager Pro with an IAM access key or with SES SMTP credentials. If your host blocks ports 587 and 465, as DigitalOcean does, use SES port 2587. Your From address goes on Nonprofit Manager's own email only, so WordPress notices and other plugins keep their own unless you turn on "Send all site email from this address."
+We recommend Amazon SES. It costs $0.10 per 1,000 emails. Enter your SES SMTP credentials under Custom SMTP in the free plugin, or connect an IAM access key in Nonprofit Manager Pro. If your host blocks ports 587 and 465, as DigitalOcean does, use SES port 2587. Your From address goes on Nonprofit Manager's own email only, so WordPress notices and other plugins keep their own unless you turn on "Send all site email from this address."
 
 = Does it work with my theme? =
 

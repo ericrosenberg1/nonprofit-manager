@@ -100,7 +100,7 @@ function npmp_tour_get_free_steps() {
 			'title'     => __( 'How your email goes out', 'nonprofit-manager' ),
 			'body'      => $is_pro
 				? __( 'Pick Amazon SES, SendGrid, Mailgun, Postmark, Brevo, or Custom SMTP if you have an account with one. WordPress Default uses your server\'s built-in mail. You can change it any time.', 'nonprofit-manager' )
-				: __( 'With the free plugin, you send through WordPress\'s built-in mail. On shared hosting that mail can land in spam, so send yourself a test first. Pro adds Amazon SES, your own SMTP server, and other services.', 'nonprofit-manager' ),
+				: __( 'Pick Custom SMTP to send through your own mail server, or keep WordPress Default for your server\'s built-in mail. On shared hosting built-in mail can land in spam, so send yourself a test first. Pro adds Amazon SES, SendGrid, Mailgun, Postmark, and Brevo.', 'nonprofit-manager' ),
 			'advance'   => 'next',
 			'skip_if'   => 'npmp_tour_skip_without_members',
 		),

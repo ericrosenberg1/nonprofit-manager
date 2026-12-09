@@ -46,8 +46,8 @@ function npmp_render_email_settings_page() {
 
 		$provider = sanitize_key( wp_unslash( $_POST['npmp_email_provider'] ?? 'wordpress' ) );
 
-		// Check if trying to use Pro provider without Pro version
-		if ( ! $is_pro && ! in_array( $provider, array( 'wordpress', 'smtp' ), true ) ) {
+		// WordPress Default and Custom SMTP are free. The rest need Pro.
+		if ( npmp_email_provider_needs_pro( $provider ) ) {
 			$errors[] = __( 'The selected email provider requires Nonprofit Manager Pro.', 'nonprofit-manager' );
 			$provider = 'wordpress';
 		}
@@ -293,9 +293,9 @@ function npmp_render_email_settings_page() {
 					<tr>
 						<th><label for="npmp_email_provider"><?php esc_html_e( 'Delivery Provider', 'nonprofit-manager' ); ?></label></th>
 						<td>
-							<select name="npmp_email_provider" id="npmp_email_provider" <?php disabled( ! $is_pro ); ?>>
+							<select name="npmp_email_provider" id="npmp_email_provider">
 								<?php foreach ( $provider_choices as $value => $label ) : ?>
-									<?php $is_pro_provider = ( 'wordpress' !== $value && ! $is_pro ); ?>
+									<?php $is_pro_provider = npmp_email_provider_needs_pro( $value ); ?>
 									<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $settings['provider'], $value ); ?> <?php disabled( $is_pro_provider ); ?>>
 										<?php echo esc_html( $label ); ?>
 									</option>
@@ -306,7 +306,7 @@ function npmp_render_email_settings_page() {
 									<?php
 									printf(
 										/* translators: %s: URL to upgrade page */
-										wp_kses_post( __( 'Want to send through Amazon SES, Brevo, SendGrid, Mailgun, Postmark, or your own SMTP server? <a href="%s" target="_blank">Upgrade to Nonprofit Manager Pro</a>.', 'nonprofit-manager' ) ),
+										wp_kses_post( __( 'Want to send through Amazon SES, Brevo, SendGrid, Mailgun, or Postmark? <a href="%s" target="_blank">Upgrade to Nonprofit Manager Pro</a>.', 'nonprofit-manager' ) ),
 										esc_url( npmp_get_upgrade_url( 'email_provider' ) )
 									);
 									?>
@@ -322,15 +322,7 @@ function npmp_render_email_settings_page() {
 						<p class="npmp-flush">
 							<strong><?php esc_html_e( 'Using WordPress Default (wp_mail)', 'nonprofit-manager' ); ?></strong><br>
 							<?php esc_html_e( 'Your site sends email through WordPress\'s built-in mailer. On shared hosting, that mail often lands in spam or never arrives.', 'nonprofit-manager' ); ?>
-							<?php if ( ! $is_pro ) : ?>
-								<?php
-								printf(
-									/* translators: %s: URL to upgrade page */
-									wp_kses_post( __( ' With <a href="%s" target="_blank">Nonprofit Manager Pro</a>, you can send through your own SMTP server or an email service such as Amazon SES.', 'nonprofit-manager' ) ),
-									esc_url( npmp_get_upgrade_url( 'email_provider' ) )
-								);
-								?>
-							<?php endif; ?>
+							<?php esc_html_e( 'To send through your own mail server or an email service\'s SMTP login, choose Custom SMTP above.', 'nonprofit-manager' ); ?>
 						</p>
 					</div>
 				</div>
