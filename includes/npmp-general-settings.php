@@ -80,6 +80,16 @@ function npmp_general_settings_handle_post() {
 		exit;
 	}
 
+	// Handle the "Delete all data on uninstall" box (default off).
+	if (
+		isset( $_POST['npmp_uninstall_nonce'] ) &&
+		wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['npmp_uninstall_nonce'] ) ), 'npmp_save_uninstall' )
+	) {
+		update_option( NPMP_UNINSTALL_OPTION, isset( $_POST['npmp_delete_data_on_uninstall'] ) ? 1 : 0, false );
+		wp_safe_redirect( admin_url( 'admin.php?page=npmp_general_settings&updated=1' ) );
+		exit;
+	}
+
 	// Handle Turnstile test
 	if (
 		isset( $_POST['npmp_test_turnstile_nonce'] ) &&
@@ -331,6 +341,27 @@ function npmp_render_general_settings_page() {
 					</tr>
 				</table>
 				<?php submit_button( __( 'Save attribution setting', 'nonprofit-manager' ), 'primary' ); ?>
+			</form>
+		</div>
+
+		<div class="npmp-settings-card" id="npmp-uninstall">
+			<h2><?php esc_html_e( 'When you delete the plugin', 'nonprofit-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Nonprofit Manager keeps your records when you delete the plugin, so you get every contact and gift back when you reinstall. The plugin deletes nothing on deactivation.', 'nonprofit-manager' ); ?></p>
+			<form method="post">
+				<?php wp_nonce_field( 'npmp_save_uninstall', 'npmp_uninstall_nonce' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Delete all data on uninstall', 'nonprofit-manager' ); ?></th>
+						<td>
+							<label>
+								<input type="checkbox" name="npmp_delete_data_on_uninstall" value="1" <?php checked( npmp_uninstall_wants_delete( get_option( NPMP_UNINSTALL_OPTION, 0 ) ) ); ?>>
+								<?php esc_html_e( 'Delete all Nonprofit Manager data when I delete the plugin', 'nonprofit-manager' ); ?>
+							</label>
+							<p class="description"><?php esc_html_e( 'With this ticked, the plugin deletes every contact, gift, newsletter, event, and setting, the Membership Manager role, and Pro\'s data when you delete Nonprofit Manager on the Plugins screen. You can\'t undo the delete, so export what you need first.', 'nonprofit-manager' ); ?></p>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button( __( 'Save uninstall setting', 'nonprofit-manager' ), 'primary' ); ?>
 			</form>
 		</div>
 
