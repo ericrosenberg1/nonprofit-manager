@@ -507,7 +507,7 @@ $cases = array(
 	'active'    => 'an active recurring plan',
 	'failed'    => 'a failed payment that Stripe may still retry',
 	'lapsed'    => 'a lapsed plan that Stripe may still retry',
-	'paused'    => 'a paused plan that Stripe bills again if anyone resumes the plan',
+	'paused'    => 'a plan set to end after this period, and Stripe bills again if anyone resumes the plan',
 	'cancelled' => '',
 );
 foreach ( $cases as $status => $words ) {
@@ -934,7 +934,7 @@ check( 'names the captcha services', true, false !== strpos( $text, 'Cloudflare 
 check( 'marks the guidance for core', true, false !== strpos( $text, 'privacy-policy-tutorial' ) );
 check( 'open tracking reads as on unless turned off', true, false !== strpos( $text, 'Unless we turn it off, we record when you open a newsletter.' ) );
 check( 'link tracking reads as off unless turned on', true, false !== strpos( $text, 'If we turn on link tracking, we also record which links' ) );
-check( 'a paused plan keeps the record', true, false !== strpos( $text, 'including a paused plan we could resume' ) );
+check( 'a paused plan keeps the record', true, false !== strpos( $text, 'including a plan set to end that we could resume' ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );

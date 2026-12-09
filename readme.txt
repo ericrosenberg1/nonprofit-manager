@@ -168,7 +168,7 @@ Yes. Use the "Convert to Event" action on any post or page. It carries your cont
 
 = How do I import my existing email list? =
 
-Go to Membership > Import and choose CSV, XLSX, Google Sheets, Mailchimp, Constant Contact, or Brevo. The importer detects your columns for you. The free plugin imports up to 100 supporters in total, and Pro removes the cap.
+Go to Membership > Import and choose CSV, XLSX, Google Sheets, Mailchimp, Constant Contact, or Brevo. The importer detects your columns for you. The free plugin imports up to 100 supporters in total, not counting anyone who unsubscribed, and Pro removes the cap.
 
 = Where can I get support? =
 
