@@ -840,7 +840,6 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- New: read-only access for Claude and other AI assistants through WordPress's MCP Adapter (General Settings, off by default, WordPress 6.9 or later).
 
 Pro (licence server changelog):
 

@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.7
+Stable tag: 2026.12.8
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -76,6 +76,10 @@ Everything without an asterisk is free. Features marked with an asterisk (*) com
 * Auto-share new posts and events to Facebook and X, with {title}, {url}, and {excerpt} placeholders
 * Auto-share to Reddit, Bluesky, Mastodon, Threads, and Nextdoor*
 * Add share buttons and a contact form to any page, as blocks or shortcodes
+
+**AI assistants**
+
+* Ask Claude or another MCP app about your contacts, gifts, and events. You turn on read-only access in General Settings (WordPress 6.9 or later, with WordPress's MCP Adapter plugin)
 
 = Free vs Pro =
 
@@ -186,6 +190,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and gateways
 
 == Changelog ==
+
+= 2026.12.8 =
+* Added read-only access for Claude and other AI assistants, off by default in General Settings (WordPress 6.9 or later).
 
 = 2026.12.7 =
 * Made Custom SMTP free on the Email Settings screen.
@@ -776,6 +783,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.8 =
+Update to let Claude and other AI assistants read your contacts, gifts, and events once you turn the access on.
 
 = 2026.12.7 =
 Update to send email through your own SMTP server at no cost.
