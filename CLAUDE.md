@@ -334,8 +334,8 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   release after 2026.11.5): 100 new contacts, counted as the `npmp_contact` posts that carry
   `_npmp_free_import`. A listener on `npmp_import_row_imported` writes that mark when the status is
   `imported`, so an importer that creates contacts itself must ask `npmp_import_free_remaining()`
-  before each new one and fire that action after. Updates never count, a deleted contact gives its
-  place back, and contacts imported before this carry no mark. `npmp_import_max_rows()` is still the
+  before each new one and fire that action after. Updates never count, a deleted, trashed, or unsubscribed contact
+  gives its place back (handoff 30(j), `tests/test-import-cap-unsubscribed.php`), and contacts imported before this carry no mark. `npmp_import_max_rows()` is still the
   row limit for one job, and Pro's filter on it turns both limits off. Unit
   `tests/test-import-cap.php`, rig `tests/rig/import-cap-total.php` (Pro inactive).
 - **Switch Plugins hub** (`includes/import/import-hub.php`). Every importer that retires an old plugin
@@ -829,10 +829,14 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 Free (`readme.txt`):
 - Made Custom SMTP free on the Email Settings screen.
 - Added a "Delete all data on uninstall" box to General Settings, off by default.
+- Stopped counting unsubscribed contacts toward the free 100-contact import limit.
+- Renamed the Paused plan status to Ending on the erase screen.
 
 Pro (licence server changelog):
 - Canceled an automation's queued emails when you turn it off or delete it.
 - Deleted Pro's data on uninstall when you tick free's "Delete all data on uninstall" box.
+- Renamed the Paused status to Ending for a plan set to stop after this period.
+- Removed the priority support promise from the setup wizard.
 
 ## Releasing: three systems, always in this order
 

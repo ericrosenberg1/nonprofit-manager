@@ -32,12 +32,12 @@ error handler, tagged as above.
 
 ## Is anything reporting?
 
-No, as of 2026-10-09. The `nonprofit-manager-wp` project has never had an
-issue, and Sentry's stats_v2 shows zero accepted, filtered or discarded events over
-90 days. Neither the cloudpanel test site nor CACC runs WP-Sentry-Integration
-or defines `WP_SENTRY_PHP_DSN`. An empty issue list here means no install is
-wired to report, not that the plugin is error free. Install WP-Sentry on CACC
-with the DSN below to change that.
+Yes, since 2026-12-08. CACC (caccventura.com) runs WP-Sentry-Integration 8.12.0 with this project's DSN in
+`wp-config.php` (`WP_SENTRY_PHP_DSN`), PHP only (no browser DSN), `WP_SENTRY_SEND_DEFAULT_PII` false,
+`WP_SENTRY_ERROR_TYPES` without deprecations and notices, and `WP_SENTRY_TRACES_SAMPLE_RATE` 0.05. Errors
+are not sampled. I sent one test message (event `3ac0977d2b784713aa790f36c7fd1fba`) and read it back from
+the Sentry API. The cloudpanel test site still reports nothing. Backup from before the install:
+`cacc:/root/wp-sentry-install-20261209T042150Z/`.
 
 ## For Eric's own NPMP-using sites
 

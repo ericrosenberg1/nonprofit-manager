@@ -904,7 +904,7 @@ if ( $rig_pro_tables ) {
 	$erase = rig_privacy_erase( 'paused' . $rig_domain );
 	clean_post_cache( $paused );
 	rig_privacy_check( 'paused: contact kept', 'Pat Paused', get_the_title( $paused ) );
-	rig_privacy_check( 'paused: message words the status', true, false !== strpos( implode( ' ', $erase['messages'] ), 'a paused plan that Stripe bills again if anyone resumes the plan' ) );
+	rig_privacy_check( 'paused: message words the status', true, false !== strpos( implode( ' ', $erase['messages'] ), 'a plan set to end after this period, and Stripe bills again if anyone resumes the plan' ) );
 	rig_privacy_check( 'paused: payment method kept', 'pm_rig_card', (string) $wpdb->get_var( $wpdb->prepare( "SELECT payment_method FROM {$wpdb->prefix}npmp_recurring_donations WHERE member_id = %d", $paused ) ) );
 	rig_privacy_check( 'paused: plan row kept', 1, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}npmp_recurring_donations WHERE member_id = %d", $paused ) ) );
 }

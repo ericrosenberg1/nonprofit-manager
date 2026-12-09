@@ -493,7 +493,7 @@ function npmp_privacy_hold_reasons( $email, array $ids, $context = 'free' ) {
 			$what = __( 'This person has a lapsed plan that Stripe may still retry, so you keep their contact record and %s for billing.', 'nonprofit-manager' );
 		} elseif ( 'paused' === $status ) {
 			/* translators: %s: lowercase plural word for donations, such as donations or contributions. */
-			$what = __( 'This person has a paused plan that Stripe bills again if anyone resumes the plan, so you keep their contact record and %s for billing.', 'nonprofit-manager' );
+			$what = __( 'This person has a plan set to end after this period, and Stripe bills again if anyone resumes the plan, so you keep their contact record and %s for billing.', 'nonprofit-manager' );
 		} else {
 			/* translators: %s: lowercase plural word for donations, such as donations or contributions. */
 			$what = __( 'This person has an active recurring plan, so you keep their contact record and %s for billing.', 'nonprofit-manager' );
@@ -690,7 +690,7 @@ function npmp_privacy_policy_text() {
 		. $p( __( 'When you sign up for our emails, join, or give, we keep your name, your email address, and the details you give us, such as your postal address, phone number, and membership level. We may also add contacts from a list we bring over from another service we used.', 'nonprofit-manager' ) )
 		. $p( __( 'When you give online, you pay through Stripe, PayPal, or Venmo, and that company receives your payment and the details you enter. For each gift we keep the date, amount, currency, frequency, and the payment company\'s transaction ID for our accounting records. If our forms use spam protection, Cloudflare Turnstile or Google reCAPTCHA checks each form you send.', 'nonprofit-manager' ) )
 		. $p( __( 'We send our emails through the email service we set up, such as our own mail server, Amazon SES, SendGrid, Mailgun, Postmark, Brevo, or Nonprofit Mailer, and that service receives your email address with each message. If we use Nonprofit Mailer, we also keep a copy of our contact list in Nonprofit Mailer. Unless we turn it off, we record when you open a newsletter. If we turn on link tracking, we also record which links in a newsletter you click.', 'nonprofit-manager' ) )
-		. $p( __( 'You can ask for a copy of the personal data we keep about you, or ask us to erase that data. When we erase your data, we delete your contact record or cut the record down, and we take your name and email address off your gift records. We keep each gift\'s date, amount, currency, frequency, and transaction ID, and the amount, frequency, and dates of any canceled recurring plan, for our accounting records. Each payment company and email service keeps its own records under its own policy. While we can still charge you through a recurring plan, including a paused plan we could resume, we keep your record until you or we cancel the plan. If you unsubscribed, we keep your email address and that choice, so we can keep honoring your choice.', 'nonprofit-manager' ) );
+		. $p( __( 'You can ask for a copy of the personal data we keep about you, or ask us to erase that data. When we erase your data, we delete your contact record or cut the record down, and we take your name and email address off your gift records. We keep each gift\'s date, amount, currency, frequency, and transaction ID, and the amount, frequency, and dates of any canceled recurring plan, for our accounting records. Each payment company and email service keeps its own records under its own policy. While we can still charge you through a recurring plan, including a plan set to end that we could resume, we keep your record until you or we cancel the plan. If you unsubscribed, we keep your email address and that choice, so we can keep honoring your choice.', 'nonprofit-manager' ) );
 }
 
 /**
@@ -793,7 +793,7 @@ function npmp_privacy_plan_status_label( $status ) {
 		'active' => __( 'Active', 'nonprofit-manager' ),
 		'failed' => __( 'Payment failed', 'nonprofit-manager' ),
 		'lapsed' => __( 'Lapsed', 'nonprofit-manager' ),
-		'paused' => __( 'Paused', 'nonprofit-manager' ),
+		'paused' => __( 'Ending', 'nonprofit-manager' ),
 	);
 	return $labels[ $status ] ?? (string) $status;
 }

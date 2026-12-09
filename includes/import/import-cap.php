@@ -79,7 +79,9 @@ function npmp_import_places_left( $total, $used ) {
  * Contacts on this site that count toward the free import total.
  *
  * One COUNT on the indexed meta_key, kept for the request and refreshed when
- * an import creates a contact or WordPress deletes a post.
+ * an import creates a contact or WordPress deletes a post. Unsubscribed
+ * contacts and contacts in the Trash don't count (Eric's ruling on handoff
+ * item 30(j), 2026-12-08), so an unsubscribe gives the place back.
  *
  * @param bool $refresh Read the database again.
  * @return int
@@ -91,9 +93,12 @@ function npmp_import_free_used( $refresh = false ) {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One count, kept in a static for the request.
 		$used = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(DISTINCT m.post_id) FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id WHERE m.meta_key = %s AND p.post_type = %s",
+				"SELECT COUNT(DISTINCT m.post_id) FROM {$wpdb->postmeta} m INNER JOIN {$wpdb->posts} p ON p.ID = m.post_id LEFT JOIN {$wpdb->postmeta} s ON s.post_id = p.ID AND s.meta_key = %s WHERE m.meta_key = %s AND p.post_type = %s AND p.post_status <> %s AND ( s.meta_value IS NULL OR s.meta_value <> %s )",
+				'npmp_status',
 				NPMP_IMPORT_FREE_META,
-				'npmp_contact'
+				'npmp_contact',
+				'trash',
+				'unsubscribed'
 			)
 		);
 	}
