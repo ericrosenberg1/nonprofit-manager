@@ -26,6 +26,9 @@ MemPalace (wing `handoffs`). Growth work runs from `~/Code/nonprofit-manager-gro
 
 - **Free records Stripe gifts only.** Its PayPal and Venmo buttons send donors off-site and record
   nothing. Recording PayPal gifts is Pro's PayPal API gateway.
+- **Custom SMTP is free** (since the release after 2026.12.6, handoff 191). Pro's providers are Amazon SES with an IAM
+  key, SendGrid, Mailgun, Postmark, and Brevo. Ask `npmp_email_provider_needs_pro()`, never `npmp_is_pro()` alone
+  (`tests/test-free-smtp.php`, rig `tests/rig/free-smtp.php` with `tests/rig/smtp-sink.py`, Pro inactive).
 - 16 currencies (`npmp_currency`, helpers in `includes/npmp-currency.php`). Venmo is USD only.
 - `NPMP_PRO_MIN_FREE_VERSION` was deliberately not raised for currencies. Pro falls back to USD on an
   older free.
@@ -815,6 +818,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
+- Made Custom SMTP free on the Email Settings screen.
 
 Pro (licence server changelog):
 

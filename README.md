@@ -39,6 +39,7 @@ Nonprofit Manager runs the website of the College Area Community Council in Vent
 - Open and click tracking in their own tables, so your posts table stays clean.
 - Test sends, rate limiting for large lists, a CAN-SPAM footer and RFC 8058 one-click unsubscribe headers.
 - New-post and new-event notifications, sent at once or in a weekly digest. Each subscriber controls their own preferences.
+- Sending through any SMTP server, Amazon SES SMTP credentials included.
 
 **Events**
 
@@ -79,7 +80,7 @@ To build the zip from this repo, run `./build.sh`. The script packages committed
 - Email automations such as welcome emails and donation receipts.
 - Custom member fields and segments built with AND/OR conditions.
 - PayPal Smart Buttons with a verification record for every capture.
-- Sending through Amazon SES (port 2587 for hosts that block 587), SendGrid, Mailgun, Postmark, Brevo or any SMTP server.
+- Sending through Amazon SES with an IAM access key (port 2587 for hosts that block 587), SendGrid, Mailgun, Postmark and Brevo.
 - Imports with no 100-contact cap.
 - Auto-share to Reddit, Bluesky, Mastodon, Threads and Nextdoor.
 

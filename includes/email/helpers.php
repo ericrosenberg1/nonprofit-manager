@@ -461,6 +461,27 @@ function npmp_email_migrate_legacy_settings( &$settings ) {
 }
 
 /**
+ * Delivery providers the free plugin sends through without Pro. Custom SMTP
+ * has been free since the release after 2026.12.6 (handoff 191). Amazon SES
+ * and the API services stay Pro.
+ *
+ * @return string[]
+ */
+function npmp_email_free_providers() {
+	return array( 'wordpress', 'smtp' );
+}
+
+/**
+ * Whether a delivery provider needs Pro on this site.
+ *
+ * @param string $provider Provider key.
+ * @return bool
+ */
+function npmp_email_provider_needs_pro( $provider ) {
+	return ! npmp_is_pro() && ! in_array( (string) $provider, npmp_email_free_providers(), true );
+}
+
+/**
  * Provider choices for the settings select.
  *
  * @param bool $include_pro Whether to include Pro providers.
