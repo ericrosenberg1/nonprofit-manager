@@ -409,7 +409,7 @@ function npmp_ability_list_donations( $input = array() ) {
 
 	list( $where, $values ) = npmp_abilities_donation_where( $after, $before, $email );
 
-	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where holds fixed SQL with placeholders from npmp_abilities_donation_where(). One aggregate per call.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values go in one array. $where holds fixed SQL with placeholders from npmp_abilities_donation_where(). One aggregate per call.
 	$totals = $wpdb->get_results(
 		$wpdb->prepare(
 			"SELECT COALESCE( c.meta_value, '' ) AS currency, COUNT(*) AS gifts, COALESCE( SUM( CAST( a.meta_value AS DECIMAL(20,4) ) ), 0 ) AS total
