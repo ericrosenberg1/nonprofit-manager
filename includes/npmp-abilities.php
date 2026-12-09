@@ -6,8 +6,8 @@
  *
  * With option `npmp_ai_abilities` on (General Settings, "AI assistants",
  * default off), we register six abilities in category `nonprofit-manager`.
- * WordPress's MCP Adapter plugin hands public abilities to Claude, ChatGPT,
- * and other MCP clients. Every ability:
+ * WordPress's MCP Adapter plugin hands public abilities to Claude Code,
+ * Claude Desktop, and other MCP clients. Every ability:
  * - reads and never writes (annotations readonly, not destructive, idempotent),
  * - requires the staff capability (npmp_staff_cap()), the same one the
  *   Contacts and Donations screens check,
@@ -766,7 +766,7 @@ function npmp_abilities_render_settings_card() {
 	?>
 	<div class="npmp-settings-card" id="npmp-ai-assistants">
 		<h2><?php esc_html_e( 'AI assistants', 'nonprofit-manager' ); ?></h2>
-		<p><?php esc_html_e( 'Nonprofit Manager can give Claude, ChatGPT, and other AI assistants read-only access to your contacts, gifts, and events through WordPress\'s MCP Adapter plugin. The plugin never lets an assistant change a record.', 'nonprofit-manager' ); ?></p>
+		<p><?php esc_html_e( 'Nonprofit Manager can give Claude and other AI assistants that speak MCP read-only access to your contacts, gifts, and events through WordPress\'s MCP Adapter plugin. The plugin never lets an assistant change a record.', 'nonprofit-manager' ); ?></p>
 		<form method="post">
 			<?php wp_nonce_field( 'npmp_save_ai_abilities', 'npmp_ai_abilities_nonce' ); ?>
 			<table class="form-table" role="presentation">
@@ -783,7 +783,7 @@ function npmp_abilities_render_settings_card() {
 						<?php elseif ( npmp_abilities_enabled() && ! npmp_abilities_adapter_active() ) : ?>
 							<p class="description"><?php esc_html_e( 'Install and activate the MCP Adapter plugin from WordPress.org to connect an assistant.', 'nonprofit-manager' ); ?></p>
 						<?php endif; ?>
-						<p class="description"><a href="<?php echo esc_url( npmp_help_url( 'ai-assistants' ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'How to connect Claude or ChatGPT', 'nonprofit-manager' ); ?></a></p>
+						<p class="description"><a href="<?php echo esc_url( npmp_help_url( 'ai-assistants' ) ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'How to connect an AI assistant', 'nonprofit-manager' ); ?></a></p>
 					</td>
 				</tr>
 			</table>
