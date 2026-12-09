@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.6
+Stable tag: 2026.12.7
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -186,6 +186,12 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and gateways
 
 == Changelog ==
+
+= 2026.12.7 =
+* Made Custom SMTP free on the Email Settings screen.
+* Added a "Delete all data on uninstall" box to General Settings, off by default.
+* Stopped counting unsubscribed contacts toward the free 100-contact import limit.
+* Renamed the Paused plan status to Ending on the erase screen.
 
 = 2026.12.6 =
 * Fixed a lost thank-you email when a donation add-on fails.
@@ -770,6 +776,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.7 =
+Update to send email through your own SMTP server at no cost.
 
 = 2026.12.6 =
 Update so donors still get their thank-you email when a donation add-on fails.

@@ -827,18 +827,8 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- Made Custom SMTP free on the Email Settings screen.
-- Added a "Delete all data on uninstall" box to General Settings, off by default.
-- Stopped counting unsubscribed contacts toward the free 100-contact import limit.
-- Renamed the Paused plan status to Ending on the erase screen.
 
 Pro (licence server changelog):
-- Canceled an automation's queued emails when you turn it off or delete it.
-- Deleted Pro's data on uninstall when you tick free's "Delete all data on uninstall" box.
-- Renamed the Paused status to Ending for a plan set to stop after this period.
-- Removed the priority support promise from the setup wizard.
-- Added a renewal term to each membership level, and set each member's expiry date on joining and on every dues payment.
-- Recorded gifts from Zeffy and Givebutter by webhook.
 
 ## Releasing: three systems, always in this order
 
