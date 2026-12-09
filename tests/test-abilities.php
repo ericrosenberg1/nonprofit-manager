@@ -98,6 +98,8 @@ foreach ( $GLOBALS['t_abilities'] as $name => $args ) {
 	check( "$name sits in our category", 'nonprofit-manager', $args['category'] );
 	check( "$name has a label and a description", true, '' !== $args['label'] && strlen( $args['description'] ) > 40 );
 	check( "$name rejects unknown input", false, $args['input_schema']['additionalProperties'] );
+	check( "$name keeps properties an array (core reads it as one)", true, ! isset( $args['input_schema']['properties'] ) || is_array( $args['input_schema']['properties'] ) );
+	check( "$name caps page", true, ! isset( $args['input_schema']['properties']['page'] ) || NPMP_ABILITIES_MAX_PAGE === $args['input_schema']['properties']['page']['maximum'] );
 	check( "$name runs a function we define", true, function_exists( $args['execute_callback'] ) );
 }
 $statuses = $GLOBALS['t_abilities']['nonprofit-manager/search-contacts']['input_schema']['properties']['status']['enum'];
@@ -116,6 +118,8 @@ check( 'Defaults', array( 1, 20 ), npmp_abilities_paging( array() ) );
 check( 'Clamps per_page to 50', array( 1, 50 ), npmp_abilities_paging( array( 'per_page' => 500 ) ) );
 check( 'Clamps page and per_page up to 1', array( 1, 1 ), npmp_abilities_paging( array( 'page' => 0, 'per_page' => -3 ) ) );
 check( 'Null input', array( 1, 20 ), npmp_abilities_paging( null ) );
+check( 'Clamps page to the maximum', array( NPMP_ABILITIES_MAX_PAGE, 20 ), npmp_abilities_paging( array( 'page' => PHP_INT_MAX ) ) );
+check( 'Offset of the last page stays an integer', true, is_int( ( NPMP_ABILITIES_MAX_PAGE - 1 ) * NPMP_ABILITIES_MAX_PER_PAGE ) );
 check( 'A real date', '2026-02-28', npmp_abilities_date( '2026-02-28' ) );
 check( 'An impossible date', '', npmp_abilities_date( '2026-02-30' ) );
 check( 'A date with a time', '', npmp_abilities_date( '2026-02-28 10:00' ) );

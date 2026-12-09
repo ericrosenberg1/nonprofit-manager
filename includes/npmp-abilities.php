@@ -26,6 +26,10 @@ defined( 'ABSPATH' ) || exit;
 if ( ! defined( 'NPMP_AI_ABILITIES_OPTION' ) ) {
 	define( 'NPMP_AI_ABILITIES_OPTION', 'npmp_ai_abilities' );
 }
+if ( ! defined( 'NPMP_ABILITIES_MAX_PAGE' ) ) {
+	// Keeps ( page - 1 ) * per_page an integer (a page near PHP_INT_MAX overflowed to a float).
+	define( 'NPMP_ABILITIES_MAX_PAGE', 100000 );
+}
 if ( ! defined( 'NPMP_ABILITIES_MAX_PER_PAGE' ) ) {
 	define( 'NPMP_ABILITIES_MAX_PER_PAGE', 50 );
 }
@@ -95,7 +99,7 @@ function npmp_abilities_meta() {
  */
 function npmp_abilities_paging( $input ) {
 	$input    = is_array( $input ) ? $input : array();
-	$page     = max( 1, (int) ( $input['page'] ?? 1 ) );
+	$page     = max( 1, min( NPMP_ABILITIES_MAX_PAGE, (int) ( $input['page'] ?? 1 ) ) );
 	$per_page = (int) ( $input['per_page'] ?? 20 );
 	$per_page = max( 1, min( NPMP_ABILITIES_MAX_PER_PAGE, $per_page ) );
 	return array( $page, $per_page );
@@ -125,6 +129,7 @@ function npmp_abilities_paging_schema() {
 		'page'     => array(
 			'type'        => 'integer',
 			'minimum'     => 1,
+			'maximum'     => NPMP_ABILITIES_MAX_PAGE,
 			'default'     => 1,
 			'description' => __( 'Page number, starting at 1.', 'nonprofit-manager' ),
 		),
@@ -272,6 +277,22 @@ function npmp_ability_get_overview() {
 				'gifts'                    => (int) $money['total_transactions'],
 				'total_by_currency'        => $money['total_by_currency'],
 				'last_30_days_by_currency' => $money['thirty_day_by_currency'],
+			);
+		}
+	} elseif ( class_exists( 'NPMP_Donation_Manager' ) ) {
+		// Contacts off, Donations on: the same totals from the gift query, by whole days.
+		$all    = npmp_ability_list_donations( array( 'per_page' => 1 ) );
+		$recent = npmp_ability_list_donations(
+			array(
+				'per_page' => 1,
+				'after'    => wp_date( 'Y-m-d', time() - 30 * DAY_IN_SECONDS ),
+			)
+		);
+		if ( is_array( $all ) && is_array( $recent ) ) {
+			$out['donations'] = array(
+				'gifts'                    => (int) $all['total'],
+				'total_by_currency'        => $all['total_by_currency'],
+				'last_30_days_by_currency' => $recent['total_by_currency'],
 			);
 		}
 	}
@@ -541,8 +562,9 @@ function npmp_abilities_definitions() {
 		'label'            => __( 'Nonprofit Manager overview', 'nonprofit-manager' ),
 		'description'      => __( 'Read the organization\'s contact counts by status and membership level, gift totals by currency (all time and the last 30 days), and the next upcoming events. Start here before you search for anything.', 'nonprofit-manager' ),
 		'input_schema'     => array(
+			// No `properties` key: core's validator reads properties as an array, and a
+			// (object) array() there made any unknown key a fatal before the permission check.
 			'type'                 => 'object',
-			'properties'           => (object) array(),
 			'additionalProperties' => false,
 			'default'              => array(),
 		),

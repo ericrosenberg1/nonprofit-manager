@@ -9,6 +9,8 @@
  *   wp eval-file tests/rig/abilities.php off    (box off: none of ours registered)
  *   wp eval-file tests/rig/abilities.php enable (turns the box on)
  *   wp eval-file tests/rig/abilities.php on     (box on: runs every ability)
+ *   wp eval-file tests/rig/abilities.php members-off, then nocontacts, then members-on
+ *                                               (overview with Contacts off and Donations on)
  *   NPMP_RIG_URL=http://127.0.0.1:8899 wp eval-file tests/rig/abilities.php http
  *                                               (MCP JSON-RPC over HTTP with an application password)
  *   wp eval-file tests/rig/abilities.php clean  (deletes what seed made, box off)
@@ -45,7 +47,7 @@ if ( ! npmp_abilities_supported() ) {
 	exit( 2 );
 }
 $npmp_rig_features = (array) get_option( 'npmp_enabled_features', array() );
-if ( 'seed' !== $npmp_rig_phase && ( empty( $npmp_rig_features['members'] ) || empty( $npmp_rig_features['donations'] ) || empty( $npmp_rig_features['calendar'] ) ) ) {
+if ( ! in_array( $npmp_rig_phase, array( 'seed', 'nocontacts', 'members-on' ), true ) && ( empty( $npmp_rig_features['members'] ) || empty( $npmp_rig_features['donations'] ) || empty( $npmp_rig_features['calendar'] ) ) ) {
 	echo "NEEDS: run the seed phase first (it turns on Members, Donations, and Events)\n";
 	exit( 2 );
 }
@@ -250,6 +252,19 @@ if ( 'on' === $npmp_rig_phase ) {
 	npmp_rig_check( 'Gifts counted', true, $r['donations']['gifts'] >= 4 );
 	npmp_rig_check( 'Upcoming events listed', true, $r['events']['upcoming'] >= 2 );
 
+	echo "\nBad input\n";
+	foreach ( $ours as $name ) {
+		$input = array( 'npmp_rig_unknown' => 1 );
+		if ( 'nonprofit-manager/get-event' === $name ) {
+			$input['id'] = 1;
+		}
+		npmp_rig_check( "$name refuses an unknown key without a fatal", true, is_wp_error( wp_get_ability( $name )->execute( $input ) ) );
+	}
+	$r = wp_get_ability( 'nonprofit-manager/list-donations' )->execute( array( 'page' => PHP_INT_MAX ) );
+	npmp_rig_check( 'A page past the maximum: error', true, is_wp_error( $r ) );
+	$r = wp_get_ability( 'nonprofit-manager/list-donations' )->execute( array( 'page' => NPMP_ABILITIES_MAX_PAGE ) );
+	npmp_rig_check( 'The last allowed page: empty, never page 1', array(), is_array( $r ) ? $r['donations'] : 'error' );
+
 	echo "\nRead only\n";
 	global $wpdb;
 	$before = $wpdb->get_var( "SELECT MD5( GROUP_CONCAT( CONCAT( meta_id, meta_key, meta_value ) ORDER BY meta_id ) ) FROM {$wpdb->postmeta}" ); // phpcs:ignore
@@ -339,6 +354,28 @@ if ( 'http' === $npmp_rig_phase ) {
 
 	WP_Application_Passwords::delete_application_password( $admin[0]->ID, $item['uuid'] );
 	WP_Application_Passwords::delete_application_password( $sub_id, $sub_item['uuid'] );
+}
+
+if ( 'members-off' === $npmp_rig_phase ) {
+	update_option( 'npmp_enabled_features', array_merge( $npmp_rig_features, array( 'members' => false ) ) );
+	echo "Members off.\n";
+	exit( 0 );
+}
+
+if ( 'nocontacts' === $npmp_rig_phase ) {
+	echo "\nContacts off, Donations on\n";
+	npmp_rig_check( 'Contact abilities gone', false, (bool) wp_get_ability( 'nonprofit-manager/search-contacts' ) );
+	wp_set_current_user( npmp_rig_user( 'administrator' ) );
+	$r = wp_get_ability( 'nonprofit-manager/get-overview' )->execute();
+	npmp_rig_check( 'Overview has no contacts', null, $r['contacts'] );
+	npmp_rig_check( 'Overview still counts gifts', true, ( $r['donations']['gifts'] ?? 0 ) >= 4 );
+	npmp_rig_check( 'Overview totals match list-donations', wp_get_ability( 'nonprofit-manager/list-donations' )->execute( array( 'per_page' => 1 ) )['total_by_currency'], $r['donations']['total_by_currency'] ?? null );
+}
+
+if ( 'members-on' === $npmp_rig_phase ) {
+	update_option( 'npmp_enabled_features', array_merge( $npmp_rig_features, array( 'members' => true ) ) );
+	echo "Members on.\n";
+	exit( 0 );
 }
 
 if ( 'clean' === $npmp_rig_phase ) {
