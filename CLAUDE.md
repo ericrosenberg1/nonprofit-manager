@@ -837,6 +837,8 @@ Pro (licence server changelog):
 - Deleted Pro's data on uninstall when you tick free's "Delete all data on uninstall" box.
 - Renamed the Paused status to Ending for a plan set to stop after this period.
 - Removed the priority support promise from the setup wizard.
+- Added a renewal term to each membership level, and set each member's expiry date on joining and on every dues payment.
+- Recorded gifts from Zeffy and Givebutter by webhook.
 
 ## Releasing: three systems, always in this order
 
