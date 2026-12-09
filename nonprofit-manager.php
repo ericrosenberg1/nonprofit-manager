@@ -77,6 +77,8 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-dashboard-widgets.php'
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-sentry.php';
 // Tools, Export Personal Data and Erase Personal Data, whatever modules are on.
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-privacy.php';
+// Read-only abilities for AI assistants (WordPress 6.9 and up), off until the owner turns them on.
+require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-abilities.php';
 
 /* -------------------------------------------------------------------------
  * Feature flags

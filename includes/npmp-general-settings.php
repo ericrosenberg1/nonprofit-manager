@@ -80,6 +80,12 @@ function npmp_general_settings_handle_post() {
 		exit;
 	}
 
+	// Handle the "AI assistants" box (default off).
+	if ( function_exists( 'npmp_abilities_handle_settings_post' ) && npmp_abilities_handle_settings_post() ) {
+		wp_safe_redirect( admin_url( 'admin.php?page=npmp_general_settings&updated=1' ) );
+		exit;
+	}
+
 	// Handle the "Delete all data on uninstall" box (default off).
 	if (
 		isset( $_POST['npmp_uninstall_nonce'] ) &&
@@ -343,6 +349,12 @@ function npmp_render_general_settings_page() {
 				<?php submit_button( __( 'Save attribution setting', 'nonprofit-manager' ), 'primary' ); ?>
 			</form>
 		</div>
+
+		<?php
+		if ( function_exists( 'npmp_abilities_render_settings_card' ) ) {
+			npmp_abilities_render_settings_card();
+		}
+		?>
 
 		<div class="npmp-settings-card" id="npmp-uninstall">
 			<h2><?php esc_html_e( 'When you delete the plugin', 'nonprofit-manager' ); ?></h2>
