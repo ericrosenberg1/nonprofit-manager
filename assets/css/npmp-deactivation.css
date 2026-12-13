@@ -1,0 +1,79 @@
+/* Nonprofit Manager: the optional deactivation dialog on the Plugins screen. */
+.npmp-deactivation {
+	width: min(520px, calc(100vw - 32px));
+	max-height: calc(100vh - 32px);
+	padding: 0;
+	border: 0;
+	border-top: 4px solid #10B981;
+	border-radius: 8px;
+	background: #fff;
+	color: #1f2937;
+	box-shadow: 0 10px 40px rgba(17, 24, 39, 0.25);
+}
+.npmp-deactivation::backdrop {
+	background: rgba(17, 24, 39, 0.55);
+}
+.npmp-deactivation__form {
+	padding: 20px 24px;
+}
+.npmp-deactivation h2 {
+	margin: 0 0 6px;
+	font-size: 18px;
+	line-height: 1.35;
+	color: #111827;
+}
+.npmp-deactivation p {
+	margin: 0 0 12px;
+}
+.npmp-deactivation fieldset {
+	margin: 0 0 12px;
+	padding: 0;
+	border: 0;
+}
+.npmp-deactivation__reason {
+	margin: 0 0 8px;
+}
+.npmp-deactivation__reason > label {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+	line-height: 1.5;
+}
+.npmp-deactivation__reason input[type="radio"] {
+	margin-top: 3px;
+}
+.npmp-deactivation__details {
+	margin: 6px 0 0 26px;
+}
+.npmp-deactivation__details label {
+	display: block;
+	margin-bottom: 4px;
+	color: #374151;
+}
+.npmp-deactivation__details textarea {
+	width: 100%;
+	border-color: #6b7280;
+}
+.npmp-deactivation__fine {
+	font-size: 12px;
+	color: #4b5563;
+}
+.npmp-deactivation__fine a {
+	color: #0f766e;
+}
+.npmp-deactivation__fine a:hover {
+	color: #115e59;
+}
+.npmp-deactivation__buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+}
+.npmp-deactivation__cancel {
+	margin-left: auto;
+}
+.npmp-deactivation :focus-visible {
+	outline: 2px solid #0f766e;
+	outline-offset: 2px;
+}
