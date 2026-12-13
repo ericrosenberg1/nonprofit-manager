@@ -95,11 +95,15 @@ Nonprofit Manager talks to outside services only where a feature needs it. Nothi
 
 **Product update emails**
 
-If you tick the product update box in the setup wizard, your email address and display name are sent once to our newsletter system at news.nonprofitmanager.app to start a double opt-in signup. You then get one confirmation email, and nothing else is sent unless you click it. Leave the box unticked and no request is made. Data sent: your email address and display name, at that one moment. Service: Listmonk, self-hosted by Rosenberg Digital LLC. Privacy policy: https://nonprofitmanager.app/privacy-policy/
+If you tick the setup guide box in the setup wizard, you send your email address, the goals and role you picked, and your plugin version to nonprofitmanager.app once, to start a double opt-in signup. You get one confirmation email, and nothing more until you click its link. If our sign-up page can't answer, you send your email address and display name to our newsletter server at news.nonprofitmanager.app instead. Leave the box unticked and you send nothing. Service: Listmonk, self-hosted by Rosenberg Digital LLC. Privacy policy: https://nonprofitmanager.app/privacy-policy/
+
+**Deactivation feedback**
+
+When you deactivate the plugin, you can pick a reason in a short form. If you click "Send and deactivate", you send your reason, your note, your Nonprofit Manager, WordPress, and PHP versions, and your setup goals to nonprofitmanager.app from your browser. You never send your email, site address, or name. With "Skip and deactivate" you send nothing. Service: Rosenberg Digital LLC. Privacy policy: https://nonprofitmanager.app/privacy-policy/
 
 **Nonprofit Manager Pro licensing**
 
-The free plugin on its own does not contact our servers. If you also install Nonprofit Manager Pro, Pro checks your license and looks for updates at nonprofitmanager.app, sending your license key, your site URL, and the installed version. Terms: https://nonprofitmanager.app/terms-of-service/ Privacy policy: https://nonprofitmanager.app/privacy-policy/
+Without Pro, you reach our servers only through the two choices above. If you also install Nonprofit Manager Pro, you send your license key, your site URL, and the installed version to nonprofitmanager.app for each license and update check. Terms: https://nonprofitmanager.app/terms-of-service/ Privacy policy: https://nonprofitmanager.app/privacy-policy/
 
 **Payment processors**
 
