@@ -816,6 +816,19 @@ table. Anything with infra behind it: verify against the real endpoint and SHA-2
   no box of its own: its `uninstall.php` reads ours and deletes only Pro's part, since free still holds the contacts.
   Unit `tests/test-uninstall.php` (Pro has its own), rig `tests/rig/uninstall.php` (phases seed, seed2, pro, free, with
   `NPMP_RIG_BOX` 0 and 1, MySQL).
+- **Deactivation reasons** (`includes/npmp-deactivation-form.php`, `assets/js/npmp-deactivation.js`, since 2026.12.9). On
+  plugins.php, for users with `activate_plugins` only (`npmp_deactivation_form_applies()`), a click on our Deactivate link
+  opens a native `<dialog>` with six reasons. Skip sends nothing. Send posts the reason, a note cut to 500 characters, the
+  plugin, WordPress, and PHP versions, and the saved setup goals (never role or size) from the owner's browser to
+  `NPMP_DEACTIVATION_URL` (the site repo's `wordpress/mu-plugins/npm-deactivation.php`) as a form body with
+  `navigator.sendBeacon`, or `fetch` with `keepalive` and a 2-second cap, then goes to the link either way. A form body
+  needs no CORS preflight, so keep it that way. No email, site address, user name, or IP-derived data, and the dialog's one
+  disclosure sentence and the readme's External Services entry name every field, so change all three together
+  (wordpress.org guideline 7). The reason keys match the site route's list, and `tests/test-deactivation-form.php` compares
+  them when the site repo sits beside this one. Without JavaScript or `<dialog>` the link deactivates as before. For a rig,
+  define `NPMP_DEACTIVATION_URL` in an mu-plugin and point it at the rig's own copy of the site mu-plugin, so a test never
+  writes to production (2026-12-13: Send gave a 204 and one row, Skip sent nothing, Esc closed the dialog). Unit
+  `tests/test-deactivation-form.php`.
 - **Read-only abilities for AI assistants** (`includes/npmp-abilities.php`, since the release after 2026.12.7). On
   WordPress 6.9 and up (the Abilities API) and with option `npmp_ai_abilities` on (General Settings, "AI assistants",
   default off), we register six abilities in category `nonprofit-manager`: `get-overview`, `search-contacts`,
