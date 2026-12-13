@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.8
+Stable tag: 2026.12.9
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -194,6 +194,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and gateways
 
 == Changelog ==
+
+= 2026.12.9 =
+* Added an optional reason form on deactivation.
 
 = 2026.12.8 =
 * Added read-only access for Claude and other AI assistants, off by default in General Settings (WordPress 6.9 or later).
@@ -787,6 +790,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.9 =
+Update for an optional form where you can tell us why you deactivate. You send nothing unless you click Send.
 
 = 2026.12.8 =
 Update to let Claude and other AI assistants read your contacts, gifts, and events once you turn the access on.
