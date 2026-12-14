@@ -8,13 +8,15 @@ Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The all-in-one WordPress plugin for small nonprofits and clubs. Manage members, donations, newsletters, and events in one place. Free.
+Save money and run your nonprofit or club in one place: donations, members, email newsletters, and events. Free WordPress plugin.
 
 == Description ==
 
-Nonprofit Manager is the free, all-in-one WordPress plugin for small nonprofits, clubs, and community groups. You get membership management, online donations, email newsletters, and an event calendar in one place, so you don't have to bolt four separate plugins together to run your organization.
+Save money and run your whole nonprofit, club, or community group in one WordPress plugin. You get members and donors, one-time online donations, email newsletters, and an event calendar for free, with no trial and no time limit.
 
-Most tools do one job. Donation plugins only take donations. Membership plugins only track members. You keep your members and donors in one system, next to your newsletters and your events. You spend less time wrangling software and more time on your mission. Learn more at [nonprofitmanager.app](https://nonprofitmanager.app/).
+On November 17, 2026, we added up the yearly prices of four paid tools for dues billing, monthly gifts and events, newsletters, and automatic emails, and got $1,190. With [Nonprofit Manager Pro](https://nonprofitmanager.app/pricing/?utm_source=wporg&utm_medium=readme), you can do those jobs for $47 a year on one site. [See each price](https://nonprofitmanager.app/save-money/?utm_source=wporg&utm_medium=readme).
+
+Start free, keep your members and donors on one list, and learn more at [nonprofitmanager.app](https://nonprofitmanager.app/).
 
 = Features =
 
@@ -138,6 +140,14 @@ Auto-sharing posts sends the title, link, and excerpt you configure to the netwo
 
 Yes. You get membership management, donations, newsletters, scheduled emails, and events in the free plugin, with no trial period. With [Nonprofit Manager Pro](https://nonprofitmanager.app/pricing/?utm_source=wporg&utm_medium=readme), you also get groups, recurring donations, email automation, and unlimited imports. You'll see the Pro controls greyed out in the free plugin, each with one line about what it does.
 
+= Do you take a fee from donations? =
+
+No. You connect your own Stripe, PayPal, or Venmo account, and you pay only that company's processing fee.
+
+= Can I replace my paid nonprofit tools? =
+
+For members, one-time gifts, newsletters, and events, yes, with the free plugin. For dues billing, monthly gifts, and automatic emails, you need Pro. We have no event ticketing, so keep your ticketing tool if you sell tickets.
+
 = Which payment services can I use? =
 
 PayPal, Venmo, and Stripe for one-time donations, all in the free plugin. You'll see Stripe gifts in your Donations list. PayPal and Venmo send donors to those sites, so you'll see those gifts in your PayPal or Venmo account. Recording PayPal gifts, recurring donations, and membership dues auto-billing come with Nonprofit Manager Pro.
@@ -184,14 +194,14 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 
 == Screenshots ==
 
-1. Overview with membership and donation totals
-2. Contacts and members with filters, tags, and lifetime value
-3. Donation form with PayPal and Stripe
-4. Newsletter editor with audience selection
+1. Membership dashboard with member counts and donation totals
+2. Members and donors in one list, with filters, tags, and lifetime giving
+3. Donation form with PayPal and Stripe buttons
+4. Newsletter editor with preheader and audience selection
 5. Events overview with upcoming and past events
 6. Setup wizard on first activation
-7. Membership Manager view: members, donations, and newsletters, no settings
-8. Payment settings with currency and gateways
+7. Membership Manager login for volunteers: contacts, donations, and newsletters, no settings
+8. Payment settings with currency and payment methods
 
 == Changelog ==
 
