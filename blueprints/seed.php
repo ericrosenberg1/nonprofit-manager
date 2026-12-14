@@ -229,6 +229,14 @@ $npmp_demo_page = static function ( $title, $slug, $content ) {
 $npmp_demo_code = static function ( $code ) {
 	return "<!-- wp:shortcode -->\n" . $code . "\n<!-- /wp:shortcode -->";
 };
+// A front page, so the site name leads somewhere.
+$npmp_demo_home = $npmp_demo_page(
+	'Welcome',
+	'welcome',
+	"<!-- wp:paragraph -->\n<p>We look after Cedar Fork's creek, park, and each other. Come to an event, give, or join our email list.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">Next events</h2>\n<!-- /wp:heading -->\n\n" . $npmp_demo_code( '[npmp_events limit="3"]' )
+);
+update_option( 'show_on_front', 'page' );
+update_option( 'page_on_front', $npmp_demo_home );
 $npmp_demo_page( 'News', 'news', $npmp_demo_code( '[npmp_newsletters]' ) );
 $npmp_demo_page( 'Contact', 'contact', $npmp_demo_code( '[npmp_contact_form]' ) . "\n\n" . $npmp_demo_code( '[npmp_social_share]' ) );
 
