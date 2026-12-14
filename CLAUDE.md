@@ -173,6 +173,7 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   `--released` tests the wordpress.org build instead.
 - Publish by copying the JSON to SVN `assets/blueprints/blueprint.json` and committing `assets` alone, with
   no version bump. We mail nothing from a preview: the blueprint's mu-plugin answers `pre_wp_mail`.
+- `scripts/shoot-wporg.cjs <folder>` retakes the eight listing screenshots from the same demo data.
 - wordpress.org shows the button to committers only until a committer sets the preview to public on the
   plugin's Advanced page.
 
@@ -872,6 +873,8 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
+
+- Updated the plugin page description, FAQ, and screenshot captions.
 
 Pro (licence server changelog):
 
