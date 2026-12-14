@@ -934,6 +934,12 @@ pre-push gate compares all three.
    right after deploy is edge propagation, retry once. Sites see free and Pro together once
    wordpress.org's hold ends (about six hours after the SVN tag), and anyone who updates free by hand
    before then gets the matching Pro at once.
+7. **Demo.** Once step 6 passes, from the site repo run `demo/deploy.sh --plugins <version> --reset`,
+   then `demo/tests/live-check.sh` (site repo `demo/README.md`). The server pulls free from
+   downloads.wordpress.org and Pro from our download route, checks the Pro zip against
+   `src/lib/pro-releases.ts`, and reseeds `demo.nonprofitmanager.app`. That download uses one slot of the comp
+   key CACC shares. When a release adds a screen or a feature, seed it in the site's `demo/seed.php` and
+   add the screen to `live-check.sh` in the same release.
 
 Don't run wp-cli on a site while its auto-updater is installing. The updater rewrites the plugin
 folder and any WordPress load in that window drops it from `active_plugins`. If you force an update
