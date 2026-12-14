@@ -157,6 +157,25 @@ install`, symlink this repo into `wp-content/plugins/`, then `NPMP_RIG_WP=<wp di
 For SQL, run the exact statements against cloudpanel MySQL through `wp db query` with a throwaway
 table. Anything with infra behind it: verify against the real endpoint and SHA-256 diff uploads.
 
+## wordpress.org Live Preview (blueprint)
+
+A visitor who clicks Live Preview on the listing gets a private WordPress Playground site: the released
+free plugin, every feature on, and a made-up group (26 people, 22 gifts, 8 events, 4 newsletters, 5 pages
+of forms). Groups, recurring gifts, and the other Pro parts stay out.
+
+- `blueprints/seed.php` holds the demo data. The group's name is `NPMP_DEMO_ORG` at the top, and every
+  address is `example.org`.
+- `blueprints/blueprint.json` is generated. After any edit run `php scripts/build-blueprint.php`.
+- `tests/test-blueprint.php` (in `ci-gates.sh`) fails when the JSON is stale or the seed names a function,
+  class, option, or meta key the plugin no longer has.
+- Run `scripts/check-blueprint.sh` before a release and after any change to an admin screen or shortcode:
+  it boots the blueprint in Playground's CLI with this checkout's committed code and reads 17 screens.
+  `--released` tests the wordpress.org build instead.
+- Publish by copying the JSON to SVN `assets/blueprints/blueprint.json` and committing `assets` alone, with
+  no version bump. We mail nothing from a preview: the blueprint's mu-plugin answers `pre_wp_mail`.
+- wordpress.org shows the button to committers only until a committer sets the preview to public on the
+  plugin's Advanced page.
+
 ## Code landmines
 
 - A host can run PHP without mbstring. WordPress polyfills only `mb_substr()` and `mb_strlen()`
