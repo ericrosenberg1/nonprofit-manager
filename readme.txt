@@ -8,11 +8,11 @@ Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Save money and run your nonprofit or club in one place: donations, members, email newsletters, and events. Free WordPress plugin.
+Save money and run your entire nonprofit in one place: donations, members, email newsletters, and events. Free WordPress plugin.
 
 == Description ==
 
-Save money and run your whole nonprofit, club, or community group in one WordPress plugin. You get members and donors, one-time online donations, email newsletters, and an event calendar for free, with no trial and no time limit.
+Save money and run your entire nonprofit, club, or community group with one WordPress plugin. You get members and donors, one-time online donations, email newsletters, and an event calendar for free, with no trial and no time limit.
 
 On November 17, 2026, we added up the yearly prices of four paid tools for dues billing, monthly gifts and events, newsletters, and automatic emails, and got $1,190. With [Nonprofit Manager Pro](https://nonprofitmanager.app/pricing/?utm_source=wporg&utm_medium=readme), you can do those jobs for $47 a year on one site. [See each price](https://nonprofitmanager.app/save-money/?utm_source=wporg&utm_medium=readme).
 
