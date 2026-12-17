@@ -157,6 +157,14 @@ install`, symlink this repo into `wp-content/plugins/`, then `NPMP_RIG_WP=<wp di
 For SQL, run the exact statements against cloudpanel MySQL through `wp db query` with a throwaway
 table. Anything with infra behind it: verify against the real endpoint and SHA-256 diff uploads.
 
+## Publish listing copy with no release
+
+wordpress.org reads the listing from `tags/<stable version>/readme.txt`. When only `readme.txt` copy
+changed and `Stable tag:` still names the live version, commit that one file to `trunk/` and to
+`tags/<stable version>/` in SVN. Sites get no update, Pro and the licence server stay put, and we skip
+the release-day bot downloads. We did this on 2026-12-17 (SVN r3875462, 2026.12.9) and read the new
+description on the listing and in the plugin API minutes later.
+
 ## wordpress.org Live Preview (blueprint)
 
 A visitor who clicks Live Preview on the listing gets a private WordPress Playground site: the released
@@ -874,7 +882,6 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 
-- Updated the plugin page description, FAQ, and screenshot captions.
 
 Pro (licence server changelog):
 
