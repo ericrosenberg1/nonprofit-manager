@@ -50,6 +50,28 @@ function npmp_register_newsletter_settings() {
 
     register_setting(
         'npmp_newsletter_settings',
+        'npmp_email_daily_cap',
+        [
+            'type'              => 'integer',
+            'default'           => 0,
+            'sanitize_callback' => 'absint',
+        ]
+    );
+
+    register_setting(
+        'npmp_newsletter_settings',
+        'npmp_newsletter_retry_window',
+        [
+            'type'              => 'string',
+            'default'           => 'hour',
+            'sanitize_callback' => static function ($value) {
+                return 'day' === $value ? 'day' : 'hour';
+            },
+        ]
+    );
+
+    register_setting(
+        'npmp_newsletter_settings',
         'npmp_newsletter_track_opens',
         [
             'type'              => 'boolean',
@@ -109,6 +131,35 @@ function npmp_register_newsletter_settings() {
         'npmp_newsletter_settings',
         'npmp_newsletter_main',
         array('label_for' => 'npmp_newsletter_rate_limit')
+    );
+
+    add_settings_field(
+        'npmp_email_daily_cap',
+        __('Emails per day', 'nonprofit-manager'),
+        function () {
+            $value = (int) get_option('npmp_email_daily_cap', 0);
+            echo '<input type="number" id="npmp_email_daily_cap" name="npmp_email_daily_cap" value="' . esc_attr((string) $value) . '" min="0" class="small-text" aria-describedby="npmp_email_daily_cap_help" />';
+            echo '<p class="description" id="npmp_email_daily_cap_help">' . esc_html__('Set this to your email provider\'s daily limit, or 0 for no limit. Nonprofit Manager counts every email your site sends in the last 24 hours. Newsletters, the weekly digest, and post and event notifications wait once you reach the number. Receipts and sign-up emails always go out.', 'nonprofit-manager') . '</p>';
+        },
+        'npmp_newsletter_settings',
+        'npmp_newsletter_main',
+        array('label_for' => 'npmp_email_daily_cap')
+    );
+
+    add_settings_field(
+        'npmp_newsletter_retry_window',
+        __('Retry failed newsletters', 'nonprofit-manager'),
+        function () {
+            $value = get_option('npmp_newsletter_retry_window', 'hour');
+            echo '<select id="npmp_newsletter_retry_window" name="npmp_newsletter_retry_window" aria-describedby="npmp_newsletter_retry_window_help">';
+            echo '<option value="hour" ' . selected($value, 'hour', false) . '>' . esc_html__('3 times in about an hour', 'nonprofit-manager') . '</option>';
+            echo '<option value="day" ' . selected($value, 'day', false) . '>' . esc_html__('7 times in about a day', 'nonprofit-manager') . '</option>';
+            echo '</select>';
+            echo '<p class="description" id="npmp_newsletter_retry_window_help">' . esc_html__('Pick a day if your mail server is sometimes down, rate limited, or on a blocklist. After the last try, you can see the address and the reason on Failed Sends and resend from there.', 'nonprofit-manager') . ' <a href="' . esc_url(admin_url('admin.php?page=npmp_failed_sends')) . '">' . esc_html__('Open Failed Sends', 'nonprofit-manager') . '</a></p>';
+        },
+        'npmp_newsletter_settings',
+        'npmp_newsletter_main',
+        array('label_for' => 'npmp_newsletter_retry_window')
     );
 
     add_settings_field(

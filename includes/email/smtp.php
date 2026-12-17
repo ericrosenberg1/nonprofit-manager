@@ -27,7 +27,7 @@ function npmp_email_apply_transport( $phpmailer ) {
 	$password = trim( (string) $smtp['password'] );
 	$port     = (int) $smtp['port'];
 
-	if ( '' === $host || '' === $username || '' === $password || $port <= 0 ) {
+	if ( '' === $host || ! npmp_email_smtp_login_ready( $smtp ) || $port <= 0 ) {
 		npmp_email_record_result(
 			'warning',
 			array(

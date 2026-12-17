@@ -308,7 +308,8 @@ class NPMP_Newsletter_Manager {
 	 * The count is the number of retries, so a row gets one try plus one per
 	 * entry before we mark it failed. The default waits 5, 15, and 45
 	 * minutes, which carries a send through about an hour of mail server
-	 * trouble.
+	 * trouble. Newsletter Settings can stretch that to about a day, for a
+	 * blocklisted or rate-limited server.
 	 *
 	 * @return int[]
 	 */
@@ -319,7 +320,11 @@ class NPMP_Newsletter_Manager {
 		 *
 		 * @param int[] $delays Seconds before each retry, in order.
 		 */
-		$delays = apply_filters( 'npmp_newsletter_retry_delays', array( 5 * 60, 15 * 60, 45 * 60 ) );
+		$delays = array( 5 * 60, 15 * 60, 45 * 60 );
+		if ( 'day' === get_option( 'npmp_newsletter_retry_window', 'hour' ) ) {
+			$delays = array_merge( $delays, array( 2 * 3600, 4 * 3600, 8 * 3600, 10 * 3600 ) );
+		}
+		$delays = apply_filters( 'npmp_newsletter_retry_delays', $delays );
 		return is_array( $delays ) ? array_slice( array_map( 'absint', array_values( $delays ) ), 0, 10 ) : array();
 	}
 
@@ -376,6 +381,15 @@ class NPMP_Newsletter_Manager {
 			$limit = self::EMAILS_PER_RUN;
 		}
 
+		// The site's daily limit. Rows past it wait, untouched, for room.
+		$room = function_exists( 'npmp_email_daily_room' ) ? npmp_email_daily_room() : null;
+		if ( 0 === $room ) {
+			return false;
+		}
+		if ( null !== $room ) {
+			$limit = min( $limit, $room );
+		}
+
 		// id is a deterministic tiebreaker: a whole newsletter's rows share the
 		// same queued_at (one queue_newsletter() call), so ordering by
 		// queued_at alone would drain them in an undefined order across ticks.
@@ -422,6 +436,7 @@ class NPMP_Newsletter_Manager {
 		 */
 		$budget          = (float) apply_filters( 'npmp_mail_queue_batch_seconds', self::BATCH_SECONDS, 'newsletter' );
 		$delays          = $retries ? self::retry_delays() : array();
+		$has_errors      = function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors();
 		$failed_in_a_row = 0;
 
 		// Someone can unsubscribe, or an admin can delete or change a contact,
@@ -446,9 +461,9 @@ class NPMP_Newsletter_Manager {
 					array(
 						'status'  => 'failed',
 						'sent_at' => current_time( 'mysql' ),
-					),
+					) + ( $has_errors ? array( 'last_error' => __( 'This address isn\'t valid.', 'nonprofit-manager' ) ) : array() ),
 					array( 'id' => $queue_id ),
-					array( '%s', '%s' ),
+					array( '%s', '%s', '%s' ),
 					array( '%d' )
 				);
 				if ( $newsletter_id && ! isset( $touched[ $newsletter_id ] ) ) {
@@ -518,6 +533,7 @@ class NPMP_Newsletter_Manager {
 			}
 
 			$tries = isset( $row->attempts ) ? (int) $row->attempts : 0;
+			$info  = function_exists( 'npmp_mail_last_send' ) ? npmp_mail_last_send() : array( 'error' => '' );
 			if ( $sent ) {
 				$failed_in_a_row = 0;
 				$data            = array(
@@ -542,6 +558,10 @@ class NPMP_Newsletter_Manager {
 				}
 			}
 
+			if ( $has_errors ) {
+				$data['last_error'] = $sent ? null : (string) $info['error'];
+			}
+
 			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated queue table.
 				$table,
 				$data,
@@ -549,6 +569,32 @@ class NPMP_Newsletter_Manager {
 				array_map( static fn( $column ) => 'attempts' === $column ? '%d' : '%s', array_keys( $data ) ),
 				array( '%d' )
 			);
+
+			if ( $sent ) {
+				/**
+				 * Fires after the mail server took one newsletter email. It
+				 * may still bounce.
+				 *
+				 * @param int    $queue_id      Queue row ID.
+				 * @param int    $newsletter_id Newsletter ID.
+				 * @param int    $contact_id    Contact ID, 0 when the members module is off.
+				 * @param string $email         Address.
+				 * @param array  $info          See npmp_mail_last_send().
+				 */
+				do_action( 'npmp_newsletter_row_sent', $queue_id, $newsletter_id, $contact_id, $email, $info );
+			} else {
+				/**
+				 * Fires after one try of a newsletter email failed.
+				 *
+				 * @param int    $queue_id      Queue row ID.
+				 * @param int    $newsletter_id Newsletter ID.
+				 * @param int    $contact_id    Contact ID, 0 when the members module is off.
+				 * @param string $email         Address.
+				 * @param string $reason        The mail server's words.
+				 * @param bool   $final         True after the last try.
+				 */
+				do_action( 'npmp_newsletter_row_failed', $queue_id, $newsletter_id, $contact_id, $email, (string) $info['error'], 'failed' === $data['status'] );
+			}
 
 			if ( ! isset( $touched[ $newsletter_id ] ) ) {
 				$touched[ $newsletter_id ] = false;
@@ -565,6 +611,7 @@ class NPMP_Newsletter_Manager {
 		// only inside a successful send, as before) also stops a newsletter
 		// whose final recipient fails from being stuck in the "queued" state.
 		foreach ( $touched as $newsletter_id => $any_sent ) {
+			self::forget_counts( $newsletter_id );
 			if ( isset( $gone[ $newsletter_id ] ) || 'npmp_newsletter' !== get_post_type( $newsletter_id ) ) {
 				continue;
 			}
@@ -585,6 +632,177 @@ class NPMP_Newsletter_Manager {
 			}
 		}
 		return true;
+	}
+
+	/* ===================================================================
+	 * Failed sends
+	 * =================================================================== */
+
+	/**
+	 * Forget the cached counts Newsletter Reports shows for a newsletter.
+	 *
+	 * @param int $newsletter_id Newsletter ID.
+	 * @return void
+	 */
+	public static function forget_counts( $newsletter_id ) {
+		wp_cache_delete( 'npmp_failed_' . (int) $newsletter_id, 'npmp_newsletters' );
+		wp_cache_delete( 'npmp_total_' . (int) $newsletter_id, 'npmp_newsletters' );
+	}
+
+	/**
+	 * Mark an email the mail server took as failed, after it bounced.
+	 *
+	 * @param int    $queue_id Queue row ID.
+	 * @param string $reason   Why it bounced.
+	 * @return bool Whether a sent row changed.
+	 */
+	public static function mark_bounced( $queue_id, $reason ) {
+		global $wpdb;
+		$table = $wpdb->prefix . 'npmp_newsletter_queue';
+		$data  = array( 'status' => 'failed' );
+		if ( function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors() ) {
+			$data['last_error'] = npmp_mail_clean_reason( $reason );
+		}
+		$changed = (bool) $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated queue table.
+			$table,
+			$data,
+			array(
+				'id'     => (int) $queue_id,
+				'status' => 'sent',
+			),
+			array_fill( 0, count( $data ), '%s' ),
+			array( '%d', '%s' )
+		);
+		if ( $changed ) {
+			self::forget_counts( (int) $wpdb->get_var( $wpdb->prepare( "SELECT newsletter_id FROM {$table} WHERE id = %d", (int) $queue_id ) ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+		}
+		return $changed;
+	}
+
+	/**
+	 * Add the reason to a failed row that came without a useful one.
+	 *
+	 * @param int    $queue_id Queue row ID.
+	 * @param string $reason   Why it bounced.
+	 * @return void
+	 */
+	public static function explain_bounce( $queue_id, $reason ) {
+		global $wpdb;
+		if ( ! function_exists( 'npmp_newsletter_queue_has_errors' ) || ! npmp_newsletter_queue_has_errors() ) {
+			return;
+		}
+		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated queue table.
+			$wpdb->prefix . 'npmp_newsletter_queue',
+			array( 'last_error' => npmp_mail_clean_reason( $reason ) ),
+			array(
+				'id'     => (int) $queue_id,
+				'status' => 'failed',
+			),
+			array( '%s' ),
+			array( '%d', '%s' )
+		);
+	}
+
+	/**
+	 * Put failed sends back in the queue, for those addresses alone.
+	 *
+	 * We use the contact's address today, so someone can fix a typo on the
+	 * contact and then resend. We leave out anyone who unsubscribed, anyone
+	 * deleted, and anyone who already got that newsletter at the new address.
+	 *
+	 * @param int[]|null $ids           Queue row IDs, or null for every failed row.
+	 * @param int        $newsletter_id Only this newsletter's rows, 0 for any.
+	 * @return array{resent:int,left:int}
+	 */
+	public static function resend_failed( $ids = null, $newsletter_id = 0 ) {
+		global $wpdb;
+		$table  = $wpdb->prefix . 'npmp_newsletter_queue';
+		$resent = 0;
+		$left   = 0;
+		$after  = 0;
+		$people = class_exists( 'NPMP_Member_Manager' ) ? NPMP_Member_Manager::get_instance() : null;
+		$fresh  = array(
+			'status'    => 'pending',
+			'queued_at' => current_time( 'mysql' ),
+			'sent_at'   => null,
+		);
+		if ( function_exists( 'npmp_newsletter_queue_has_retries' ) && npmp_newsletter_queue_has_retries() ) {
+			$fresh += array( 'attempts' => 0, 'retry_at' => null );
+		}
+		if ( function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors() ) {
+			$fresh['last_error'] = null;
+		}
+		$ids = null === $ids ? null : array_values( array_unique( array_filter( array_map( 'absint', (array) $ids ) ) ) );
+		if ( array() === $ids ) {
+			return compact( 'resent', 'left' );
+		}
+
+		$newsletters = array();
+		$queued      = array();
+		do {
+			$where = $wpdb->prepare( "status = 'failed' AND id > %d", $after );
+			if ( $newsletter_id ) {
+				$where .= $wpdb->prepare( ' AND newsletter_id = %d', (int) $newsletter_id );
+			}
+			if ( null !== $ids ) {
+				$where .= ' AND id IN (' . implode( ',', $ids ) . ')';
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Fixed table name, prepared parts, and integer IDs.
+			$rows = (array) $wpdb->get_results( "SELECT id, newsletter_id, user_id, email FROM {$table} WHERE {$where} ORDER BY id ASC LIMIT 500" );
+			foreach ( $rows as $row ) {
+				$after = (int) $row->id;
+				$nl    = (int) $row->newsletter_id;
+				if ( ! isset( $newsletters[ $nl ] ) ) {
+					$post               = get_post( $nl );
+					$newsletters[ $nl ] = $post && 'npmp_newsletter' === $post->post_type && 'trash' !== $post->post_status
+						&& ! ( function_exists( 'npmp_newsletter_is_imported' ) && npmp_newsletter_is_imported( $nl ) );
+				}
+				$email = sanitize_email( (string) $row->email );
+				if ( $newsletters[ $nl ] && $people ) {
+					$contact = $row->user_id ? $people->get_member_by_id( (int) $row->user_id ) : null;
+					$contact = $contact ? $contact : $people->get_member_by_email( $email );
+					$email   = $contact && 'subscribed' === ( $contact->status ?? '' ) ? sanitize_email( (string) $contact->email ) : '';
+				}
+				if ( ! $newsletters[ $nl ] || '' === (string) $email ) {
+					++$left;
+					continue;
+				}
+				// Another row may have this newsletter for the address already.
+				$other = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Read right before the write below.
+					$wpdb->prepare(
+						"SELECT id FROM {$table} WHERE newsletter_id = %d AND status IN ('sent','pending') AND email = %s AND id <> %d LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Fixed table name.
+						$nl,
+						$email,
+						(int) $row->id
+					)
+				);
+				$data  = array( 'email' => $email ) + $fresh;
+				if ( $other || ! $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated queue table.
+					$table,
+					$data,
+					array(
+						'id'     => (int) $row->id,
+						'status' => 'failed',
+					),
+					array_map( static fn( $column ) => 'attempts' === $column ? '%d' : '%s', array_keys( $data ) ),
+					array( '%d', '%s' )
+				) ) {
+					++$left;
+					continue;
+				}
+				++$resent;
+				$queued[ $nl ] = true;
+			}
+		} while ( 500 === count( $rows ) );
+
+		foreach ( array_keys( $queued ) as $nl ) {
+			update_post_meta( $nl, '_npmp_newsletter_status', 'queued' );
+			self::forget_counts( $nl );
+		}
+		if ( $queued && function_exists( 'npmp_newsletter_queue_arm' ) ) {
+			npmp_newsletter_queue_arm();
+		}
+		return compact( 'resent', 'left' );
 	}
 
 	/* ===================================================================

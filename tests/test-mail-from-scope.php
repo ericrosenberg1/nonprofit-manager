@@ -126,6 +126,7 @@ function wp_mail( $to, $subject, $message, $headers = '', $attachments = array()
 }
 
 require dirname( __DIR__ ) . '/includes/email/helpers.php';
+require dirname( __DIR__ ) . '/includes/email/delivery.php';
 require dirname( __DIR__ ) . '/includes/email/smtp.php';
 
 /**

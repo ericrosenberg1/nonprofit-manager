@@ -3,7 +3,7 @@
  * Plugin Name: Nonprofit Manager
  * Plugin URI: https://nonprofitmanager.app/
  * Description: Manage memberships, donations, newsletters and events from one plugin.
- * Version: 2026.12.9
+ * Version: 2026.12.10
  * Requires at least: 6.0
  * Requires PHP: 8.1
  * Author: Rosenberg Digital LLC
@@ -73,6 +73,7 @@ require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-event-meeting.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-ics.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-event-ics.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/email/helpers.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/email/delivery.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/email/smtp.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-dashboard-widgets.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/npmp-sentry.php';
@@ -268,6 +269,7 @@ add_action(
 			add_submenu_page( 'npmp-newsletters', __( 'Newsletter Templates', 'nonprofit-manager' ), __( 'Newsletter Templates', 'nonprofit-manager' ), 'edit_npmp_newsletters', 'npmp_newsletter_templates', 'npmp_render_newsletter_templates' );
 			add_submenu_page( 'npmp-newsletters', __( 'Newsletter Archive', 'nonprofit-manager' ), __( 'Newsletter Archive', 'nonprofit-manager' ),   'edit_npmp_newsletters', 'npmp_newsletter_archive',   'npmp_render_newsletter_archive' );
 			add_submenu_page( 'npmp-newsletters', __( 'Newsletter Reports', 'nonprofit-manager' ), __( 'Newsletter Reports', 'nonprofit-manager' ),   'edit_npmp_newsletters', 'npmp_newsletter_reports',   'npmp_render_newsletter_reports' );
+			add_submenu_page( 'npmp-newsletters', __( 'Failed Sends', 'nonprofit-manager' ), __( 'Failed Sends', 'nonprofit-manager' ), 'edit_npmp_newsletters', 'npmp_failed_sends', 'npmp_render_failed_sends' );
 			add_submenu_page( 'npmp-newsletters', __( 'Newsletter Settings', 'nonprofit-manager' ), __( 'Newsletter Settings', 'nonprofit-manager' ),  'manage_options','npmp_newsletter_settings',  'npmp_render_newsletter_settings' );
 			// phpcs:enable WordPress.WP.Capabilities.Unknown
 		}

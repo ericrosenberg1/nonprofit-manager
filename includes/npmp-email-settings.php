@@ -64,6 +64,8 @@ function npmp_render_email_settings_page() {
 			$new_settings['smtp']['encryption'] = 'tls';
 		}
 		$new_settings['smtp']['auth']     = isset( $_POST['npmp_smtp_auth'] ) ? 1 : 0;
+		// The owner chose a server with no login (npmp_email_smtp_login_ready()).
+		$new_settings['smtp']['no_login'] = $new_settings['smtp']['auth'] ? 0 : 1;
 		$new_settings['smtp']['auto_tls'] = isset( $_POST['npmp_smtp_auto_tls'] ) ? 1 : 0;
 		$new_settings['smtp']['username'] = sanitize_text_field( wp_unslash( $_POST['npmp_smtp_username'] ?? '' ) );
 
@@ -375,6 +377,7 @@ function npmp_render_email_settings_page() {
 									<input type="checkbox" name="npmp_smtp_auth" value="1" <?php checked( ! empty( $settings['smtp']['auth'] ) ); ?>>
 									<?php esc_html_e( 'My SMTP server requires authentication (usually yes)', 'nonprofit-manager' ); ?>
 								</label>
+								<p class="description"><?php esc_html_e( 'Untick this for a mail server that takes email without a username and password, such as Postfix on the same machine (host localhost, port 25, encryption None).', 'nonprofit-manager' ); ?></p>
 							</td>
 						</tr>
 					</table>

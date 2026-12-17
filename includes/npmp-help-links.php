@@ -71,6 +71,7 @@ function npmp_help_links() {
 		'npmp_newsletter_archive'           => 'public-newsletter-archive',
 		'npmp_newsletter_settings'          => 'unsubscribe-and-preferences',
 		'npmp_newsletter_reports'           => 'send-a-newsletter',
+		'npmp_failed_sends'                 => 'failed-emails',
 		'npmp_scheduled_emails'             => 'scheduled-event-emails',
 		'npmp-events'                       => 'create-an-event',
 		'npmp_event_settings'               => 'event-calendar',
@@ -88,6 +89,7 @@ function npmp_help_links() {
 		'npmp_membership_dues'              => 'membership-dues',
 		'npmp_recurring_donations'          => 'recurring-donations',
 		'npmp_automations'                  => 'email-automations',
+		'npmp_pro_delivery'                 => 'failed-emails',
 		'npmp_mailer'                       => 'nonprofit-mailer-connector',
 	);
 

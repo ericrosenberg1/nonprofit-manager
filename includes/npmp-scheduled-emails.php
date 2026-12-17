@@ -2482,6 +2482,22 @@ function npmp_newsletter_queue_health_test() {
 	);
 
 	$state = npmp_newsletter_queue_state();
+	if ( $state['waiting'] && function_exists( 'npmp_email_daily_room' ) && 0 === npmp_email_daily_room() ) {
+		$result['description'] = '<p>' . esc_html(
+			sprintf(
+				/* translators: 1: number of readers waiting, 2: emails allowed in 24 hours. */
+				_n(
+					'%1$s reader is waiting because you reached the %2$s emails a day you set in Newsletter Settings. Nonprofit Manager sends more as the last 24 hours make room.',
+					'%1$s readers are waiting because you reached the %2$s emails a day you set in Newsletter Settings. Nonprofit Manager sends more as the last 24 hours make room.',
+					(int) $state['waiting'],
+					'nonprofit-manager'
+				),
+				number_format_i18n( (int) $state['waiting'] ),
+				number_format_i18n( npmp_email_daily_cap() )
+			)
+		) . '</p>';
+		return $result;
+	}
 	if ( ! npmp_newsletter_queue_is_stalled( $state['waiting'], $state['oldest'], $state['since_send'] ) ) {
 		return $result;
 	}

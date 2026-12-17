@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.9
+Stable tag: 2026.12.10
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -204,6 +204,12 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and payment methods
 
 == Changelog ==
+
+= 2026.12.10 =
+* Added a Failed Sends screen: see each failed newsletter email with the mail server's reason, and resend to those addresses only.
+* Added "Retry failed newsletters" to Newsletter Settings, with 7 tries over about a day.
+* Added "Emails per day" to Newsletter Settings for mail servers with a daily limit.
+* Allowed Custom SMTP without a login, for a mail server on the same machine.
 
 = 2026.12.9 =
 * Added an optional reason form on deactivation.
@@ -800,6 +806,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.10 =
+Update to see why a newsletter email failed, resend to those addresses only, and stay under your mail server's daily limit.
 
 = 2026.12.9 =
 Update for an optional form where you can tell us why you deactivate. You send nothing unless you click Send.

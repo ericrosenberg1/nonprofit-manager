@@ -189,8 +189,16 @@ function npmp_render_newsletter_reports() {
         // An imported newsletter's numbers stayed in the old plugin, so a 0
         // here would be a made-up number.
         $no_stats = function_exists('npmp_newsletter_is_imported') && npmp_newsletter_is_imported($newsletter_id);
-        foreach (array($total, $opens, $clicks, $failed) as $number) {
+        foreach (array($total, $opens, $clicks) as $number) {
             echo '<td>' . esc_html($no_stats ? '—' : (string) intval($number)) . '</td>';
+        }
+        if ($failed && !$no_stats) {
+            $failed_url = add_query_arg('newsletter', (int) $newsletter_id, admin_url('admin.php?page=npmp_failed_sends'));
+            /* translators: %d: number of failed sends. */
+            $failed_text = sprintf(_n('%d, see why', '%d, see why', (int) $failed, 'nonprofit-manager'), (int) $failed);
+            echo '<td><a href="' . esc_url($failed_url) . '">' . esc_html($failed_text) . '</a></td>';
+        } else {
+            echo '<td>' . esc_html($no_stats ? '—' : '0') . '</td>';
         }
         echo '</tr>';
     }
