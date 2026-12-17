@@ -45,7 +45,7 @@ add_action(
 	PHP_INT_MAX
 );
 // No login: the case a Postfix server on the same machine needs.
-update_option( 'npmp_email_settings', array( 'provider' => 'smtp', 'from_email' => 'hello@npmp-rig.test', 'from_name' => 'Rig', 'smtp' => array( 'host' => '127.0.0.1', 'port' => $port, 'encryption' => 'none', 'auth' => 0, 'username' => '', 'password' => '', 'auto_tls' => 0 ) ) );
+update_option( 'npmp_email_settings', array( 'provider' => 'smtp', 'from_email' => 'hello@npmp-rig.test', 'from_name' => 'Rig', 'smtp' => array( 'host' => '127.0.0.1', 'port' => $port, 'encryption' => 'none', 'auth' => 0, 'no_login' => 1, 'username' => '', 'password' => '', 'auto_tls' => 0 ) ) );
 foreach ( array( 'npmp_email_daily_cap', 'npmp_email_sent_hours', 'npmp_newsletter_retry_window', 'npmp_newsletter_queue_last_batch' ) as $o ) {
 	delete_option( $o );
 }

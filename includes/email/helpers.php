@@ -188,7 +188,7 @@ function npmp_email_from_applies( $settings = null ) {
 function npmp_send_mail( $to, $subject, $message, $headers = '', $attachments = array() ) {
 	npmp_mail_send_depth( 1 );
 	npmp_mail_from_name_override( npmp_mail_header_from_name( $headers ) );
-	npmp_mail_last_send( array() );
+	npmp_mail_start_send();
 	try {
 		$sent = (bool) wp_mail( $to, $subject, $message, $headers, $attachments );
 		if ( $sent ) {
@@ -690,6 +690,24 @@ function npmp_email_provider_requires_smtp( $settings ) {
 }
 
 /**
+ * Whether we have the login this SMTP server needs, or it needs none.
+ *
+ * A mail server on the same machine often takes mail with no login. Through
+ * 2026.12.9 we sent a site with the authentication box off and no login
+ * through WordPress's mailer, so we use the server only once someone has saved
+ * Email Settings since ('no_login').
+ *
+ * @param array $smtp SMTP settings.
+ * @return bool
+ */
+function npmp_email_smtp_login_ready( $smtp ) {
+	if ( '' !== trim( (string) $smtp['username'] ) && '' !== trim( (string) $smtp['password'] ) ) {
+		return true;
+	}
+	return empty( $smtp['auth'] ) && ! empty( $smtp['no_login'] );
+}
+
+/**
  * Helper to detect if SMTP configuration appears complete.
  *
  * @param array $settings Settings array.
@@ -700,15 +718,10 @@ function npmp_email_smtp_is_configured( $settings ) {
 		return true;
 	}
 
-	$host     = trim( $settings['smtp']['host'] );
-	$username = trim( $settings['smtp']['username'] );
-	$password = trim( $settings['smtp']['password'] );
-	$port     = (int) $settings['smtp']['port'];
+	$host = trim( $settings['smtp']['host'] );
+	$port = (int) $settings['smtp']['port'];
 
-	// A mail server on the same machine often takes mail with no login.
-	$login = empty( $settings['smtp']['auth'] ) || ( '' !== $username && '' !== $password );
-
-	return ( '' !== $host && $login && $port > 0 );
+	return ( '' !== $host && npmp_email_smtp_login_ready( $settings['smtp'] ) && $port > 0 );
 }
 
 /**

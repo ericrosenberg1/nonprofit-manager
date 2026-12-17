@@ -680,6 +680,30 @@ class NPMP_Newsletter_Manager {
 	}
 
 	/**
+	 * Add the reason to a failed row that came without a useful one.
+	 *
+	 * @param int    $queue_id Queue row ID.
+	 * @param string $reason   Why it bounced.
+	 * @return void
+	 */
+	public static function explain_bounce( $queue_id, $reason ) {
+		global $wpdb;
+		if ( ! function_exists( 'npmp_newsletter_queue_has_errors' ) || ! npmp_newsletter_queue_has_errors() ) {
+			return;
+		}
+		$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated queue table.
+			$wpdb->prefix . 'npmp_newsletter_queue',
+			array( 'last_error' => npmp_mail_clean_reason( $reason ) ),
+			array(
+				'id'     => (int) $queue_id,
+				'status' => 'failed',
+			),
+			array( '%s' ),
+			array( '%d', '%s' )
+		);
+	}
+
+	/**
 	 * Put failed sends back in the queue, for those addresses alone.
 	 *
 	 * We use the contact's address today, so someone can fix a typo on the

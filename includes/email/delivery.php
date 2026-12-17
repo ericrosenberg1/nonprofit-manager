@@ -13,12 +13,14 @@ defined( 'ABSPATH' ) || exit;
  *
  * @param array|null $set Values to change, or null to read. Pass an empty
  *                        array to start over.
- * @return array{error:string,message_id:string,server_id:string,via:string}
+ * @return array{error:string,message_id:string,server_id:string,via:string,unsent:bool}
  *         error      Why the send failed, '' when it didn't.
  *         message_id The email's Message-ID header, without the < and >.
  *         server_id  The ID the SMTP server gave the email, such as Postfix's
  *                    queue ID, '' when it gave none.
  *         via        'main', or 'backup' when an add-on's fallback sent it.
+ *         unsent     After a failure, whether we know nobody got a copy. A
+ *                    server that went quiet may have sent the email on.
  */
 function npmp_mail_last_send( $set = null ) {
 	static $last = null;
@@ -27,6 +29,7 @@ function npmp_mail_last_send( $set = null ) {
 		'message_id' => '',
 		'server_id'  => '',
 		'via'        => 'main',
+		'unsent'     => false,
 	);
 	if ( null === $last || array() === $set ) {
 		$last = $blank;
@@ -69,10 +72,25 @@ function npmp_mail_watch_smtp( $phpmailer ) {
 		$phpmailer->setSMTPInstance( $smtp );
 	}
 	if ( $smtp instanceof NPMP_SMTP ) {
-		$smtp->npmp_refused = '';
+		$smtp->npmp_reset();
 	}
 }
 add_action( 'phpmailer_init', 'npmp_mail_watch_smtp', 20 );
+
+/**
+ * Start over before a new email, since WordPress reuses one mailer for the
+ * whole request and a provider's API never touches the mailer.
+ *
+ * @return void
+ */
+function npmp_mail_start_send() {
+	global $phpmailer;
+	npmp_mail_last_send( array() );
+	$smtp = is_object( $phpmailer ) && method_exists( $phpmailer, 'getSMTPInstance' ) ? $phpmailer->getSMTPInstance() : null;
+	if ( $smtp instanceof NPMP_SMTP ) {
+		$smtp->npmp_reset();
+	}
+}
 
 /**
  * Keep the reason WordPress or PHPMailer gave for a failed send.
@@ -89,6 +107,17 @@ function npmp_mail_note_failure( $error ) {
 	}
 	global $phpmailer;
 	$reason = npmp_mail_clean_reason( $error->get_error_message() );
+	$data   = $error->get_error_data();
+	if ( is_array( $data ) && isset( $data['npmp_unsent'] ) ) {
+		// A provider's API, which never touched WordPress's mailer.
+		npmp_mail_last_send(
+			array(
+				'error'  => $reason,
+				'unsent' => (bool) $data['npmp_unsent'],
+			)
+		);
+		return;
+	}
 	$detail = is_object( $phpmailer ) && isset( $phpmailer->ErrorInfo ) ? npmp_mail_clean_reason( $phpmailer->ErrorInfo ) : '';
 	if ( '' !== $detail && ( '' === $reason || ( strlen( $detail ) > strlen( $reason ) && 0 === strpos( $detail, rtrim( $reason, '. ' ) ) ) ) ) {
 		$reason = $detail;
@@ -98,7 +127,15 @@ function npmp_mail_note_failure( $error ) {
 	if ( $smtp instanceof NPMP_SMTP && '' !== $smtp->npmp_refused ) {
 		$reason = npmp_mail_clean_reason( $smtp->npmp_refused );
 	}
-	npmp_mail_last_send( array( 'error' => $reason ) );
+	$by_smtp = is_object( $phpmailer ) && 'smtp' === ( $phpmailer->Mailer ?? '' );
+	npmp_mail_last_send(
+		array(
+			'error'  => $reason,
+			// PHP's own mailer says no before it sends. Over SMTP, we know only
+			// with our client.
+			'unsent' => $by_smtp ? $smtp instanceof NPMP_SMTP && ! $smtp->npmp_maybe_taken : true,
+		)
+	);
 }
 add_action( 'wp_mail_failed', 'npmp_mail_note_failure', 5 );
 

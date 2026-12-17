@@ -149,8 +149,12 @@ function npmp_render_failed_sends() {
 
 	if ( $can_send && $found['failed'] ) {
 		echo '<p class="submit"><button type="submit" class="button button-primary" name="scope" value="selected">' . esc_html__( 'Resend to selected', 'nonprofit-manager' ) . '</button> ';
-		/* translators: %s: number of failed addresses. */
-		echo '<button type="submit" class="button" name="scope" value="all">' . esc_html( sprintf( __( 'Resend to all %s failed', 'nonprofit-manager' ), number_format_i18n( $found['failed'] ) ) ) . '</button></p>';
+		// One newsletter at a time, so one click never sends last year's news.
+		if ( $newsletter_id ) {
+			/* translators: %s: number of failed addresses. */
+			echo '<button type="submit" class="button" name="scope" value="all">' . esc_html( sprintf( __( 'Resend to all %s failed', 'nonprofit-manager' ), number_format_i18n( $found['failed'] ) ) ) . '</button>';
+		}
+		echo '</p>';
 		echo '<p class="description">' . esc_html__( 'We use the address on the contact today, so you can fix a typo on the contact first. We skip anyone who unsubscribed.', 'nonprofit-manager' ) . '</p>';
 	}
 	echo '</form>';
@@ -181,7 +185,7 @@ function npmp_handle_resend_failed() {
 		wp_die( esc_html__( 'You can\'t send newsletters.', 'nonprofit-manager' ), '', array( 'response' => 403 ) );
 	}
 	$newsletter_id = isset( $_POST['newsletter'] ) ? absint( $_POST['newsletter'] ) : 0;
-	$all           = isset( $_POST['scope'] ) && 'all' === sanitize_key( wp_unslash( $_POST['scope'] ) );
+	$all           = $newsletter_id && isset( $_POST['scope'] ) && 'all' === sanitize_key( wp_unslash( $_POST['scope'] ) );
 	$ids           = isset( $_POST['rows'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['rows'] ) ) : array();
 	$done          = NPMP_Newsletter_Manager::resend_failed( $all ? null : $ids, $newsletter_id );
 

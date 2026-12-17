@@ -3,7 +3,7 @@
 
 Usage: python3 tests/rig/smtp-sink.py <port> <outfile> [--delay SECONDS]
        [--fail-first N] [--fail-rcpt ADDRESS ...] [--fail-while FILE]
-       [--local-only DOMAIN] [--queue-ids PREFIX]
+       [--local-only DOMAIN] [--queue-ids PREFIX] [--quiet-rcpt ADDRESS]
 
 Each accepted message is appended to <outfile> as one JSON line:
 {"mail_from": ..., "rcpt_to": [...], "auth": true|false, "data": "<raw message>",
@@ -20,6 +20,7 @@ later" and then takes everything. --fail-rcpt refuses one address every time.
 mail for one domain and answers "Relay access denied" for the rest.
 --queue-ids answers the way Postfix does, "queued as 4Rig...", and writes each
 ID to <outfile> as "queue_id". PREFIX starts every ID.
+--quiet-rcpt takes one address's message and hangs up with no answer.
 """
 import argparse
 import json
@@ -37,6 +38,7 @@ ARGS.add_argument("--fail-rcpt", action="append", default=[])
 ARGS.add_argument("--fail-while", default="")
 ARGS.add_argument("--local-only", default="")
 ARGS.add_argument("--queue-ids", default="")
+ARGS.add_argument("--quiet-rcpt", default="")
 OPTS = ARGS.parse_args()
 PORT = OPTS.port
 OUT = OPTS.outfile
@@ -113,6 +115,8 @@ class Handler(socketserver.StreamRequestHandler):
                 queue_id = "%s%d" % (OPTS.queue_ids, time.time_ns()) if OPTS.queue_ids else ""
                 with open(OUT, "a") as fh:
                     fh.write(json.dumps({"queue_id": queue_id, "mail_from": mail_from, "rcpt_to": rcpts, "auth": authed, "data": "".join(body), "at": time.time()}) + "\n")
+                if OPTS.quiet_rcpt and OPTS.quiet_rcpt in rcpts:
+                    return
                 self.send("250 2.0.0 Ok: queued as " + queue_id if queue_id else "250 OK queued")
             elif cmd == "RSET":
                 mail_from, rcpts = "", []

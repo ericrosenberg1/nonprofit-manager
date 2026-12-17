@@ -108,6 +108,9 @@ class WP_Error {
 	public function __construct( $code, $message ) {
 		$this->message = $message;
 	}
+	public function get_error_data() {
+		return null;
+	}
 	public function get_error_message() {
 		return $this->message;
 	}
