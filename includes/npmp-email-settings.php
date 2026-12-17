@@ -375,6 +375,7 @@ function npmp_render_email_settings_page() {
 									<input type="checkbox" name="npmp_smtp_auth" value="1" <?php checked( ! empty( $settings['smtp']['auth'] ) ); ?>>
 									<?php esc_html_e( 'My SMTP server requires authentication (usually yes)', 'nonprofit-manager' ); ?>
 								</label>
+								<p class="description"><?php esc_html_e( 'Untick this for a mail server that takes email without a username and password, such as Postfix on the same machine (host localhost, port 25, encryption None).', 'nonprofit-manager' ); ?></p>
 							</td>
 						</tr>
 					</table>

@@ -21,6 +21,7 @@ $npmp_newsletter_files = [
     'editor.php',
     'templates.php',
     'reports.php',
+    'failed-sends.php',
     'settings.php',
     'can-spam-shortcode.php',
     'archive-pure.php',

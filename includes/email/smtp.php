@@ -27,7 +27,11 @@ function npmp_email_apply_transport( $phpmailer ) {
 	$password = trim( (string) $smtp['password'] );
 	$port     = (int) $smtp['port'];
 
-	if ( '' === $host || '' === $username || '' === $password || $port <= 0 ) {
+	// A login is missing only when the server needs one. A mail server on the
+	// same machine often takes mail without.
+	$no_login = ! empty( $smtp['auth'] ) && ( '' === $username || '' === $password );
+
+	if ( '' === $host || $no_login || $port <= 0 ) {
 		npmp_email_record_result(
 			'warning',
 			array(

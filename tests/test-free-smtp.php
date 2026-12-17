@@ -21,7 +21,7 @@ if ( ! function_exists( 'npmp_is_pro' ) ) {
 }
 
 $src = file_get_contents( __DIR__ . '/../includes/email/helpers.php' );
-foreach ( array( 'npmp_email_free_providers', 'npmp_email_provider_needs_pro', 'npmp_email_get_provider_choices', 'npmp_email_get_transport_smtp' ) as $fn ) {
+foreach ( array( 'npmp_email_free_providers', 'npmp_email_provider_needs_pro', 'npmp_email_get_provider_choices', 'npmp_email_get_transport_smtp', 'npmp_email_provider_requires_smtp', 'npmp_email_smtp_is_configured' ) as $fn ) {
 	$start = strpos( $src, "function $fn(" );
 	$end   = strpos( $src, "\n}", $start ) + 2;
 	eval( substr( $src, $start, $end - $start ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Test harness.
@@ -49,6 +49,9 @@ check( 'Amazon SES keeps its (Pro) tag', 'Amazon SES (Pro)', $choices['aws_ses']
 echo "Transport on a free site\n";
 $smtp = array( 'host' => 'smtp.example.org', 'port' => 587, 'username' => 'u', 'password' => 'p', 'encryption' => 'tls', 'auth' => 1 );
 check( 'Custom SMTP connects without Pro', $smtp, npmp_email_get_transport_smtp( array( 'provider' => 'smtp', 'smtp' => $smtp ) ) );
+$open = array( 'host' => 'localhost', 'port' => 25, 'auth' => 0, 'username' => '', 'password' => '' );
+check( 'a server with no login needs no username', true, npmp_email_smtp_is_configured( array( 'provider' => 'smtp', 'smtp' => $open ) ) );
+check( 'a server with a login still needs one', false, npmp_email_smtp_is_configured( array( 'provider' => 'smtp', 'smtp' => array( 'auth' => 1 ) + $open ) ) );
 check( 'Amazon SES falls back without Pro', null, npmp_email_get_transport_smtp( array( 'provider' => 'aws_ses', 'smtp' => $smtp ) ) );
 
 echo "Email Settings screen\n";

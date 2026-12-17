@@ -564,8 +564,9 @@ function npmp_create_contacts_table() {
  * 2 (the release after 2026.11.26): attempts and retry_at, so a failed send
  * waits and tries again, and the status_queued index the per-minute drain
  * reads.
+ * 3 (the release after 2026.12.9): last_error, the reason a send failed.
  */
-const NPMP_NEWSLETTER_QUEUE_DB_VERSION = '2';
+const NPMP_NEWSLETTER_QUEUE_DB_VERSION = '3';
 
 /**
  * Create (or update) the newsletter queue table.
@@ -597,6 +598,7 @@ function npmp_create_newsletter_queue_table() {
 		sent_at DATETIME NULL,
 		attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		retry_at DATETIME NULL,
+		last_error VARCHAR(500) NULL,
 		PRIMARY KEY (id),
 		KEY newsletter_status (newsletter_id,status),
 		KEY status_queued (status,queued_at,id,retry_at)
@@ -633,17 +635,27 @@ function npmp_newsletter_queue_schema_complete() {
  */
 function npmp_newsletter_queue_schema_missing( $columns, $indexes ) {
 	$have = array_map( 'strtolower', array_merge( (array) $columns, (array) $indexes ) );
-	return array_values( array_diff( array( 'attempts', 'retry_at', 'status_queued' ), $have ) );
+	return array_values( array_diff( array( 'attempts', 'retry_at', 'status_queued', 'last_error' ), $have ) );
 }
 
 /**
- * Whether the queue table is on the current schema, so the drain may use
- * attempts and retry_at. Until it is, the drain runs the way 2026.11.26 did.
+ * Whether the queue table has attempts and retry_at (schema 2), so the drain
+ * may use them. Until it does, the drain runs the way 2026.11.26 did.
  *
  * @return bool
  */
 function npmp_newsletter_queue_has_retries() {
-	return NPMP_NEWSLETTER_QUEUE_DB_VERSION === (string) get_option( 'npmp_newsletter_queue_db_version', '' );
+	return (int) get_option( 'npmp_newsletter_queue_db_version', 0 ) >= 2;
+}
+
+/**
+ * Whether the queue table has last_error (schema 3). A database that refuses
+ * the new column keeps its retries and shows no reasons.
+ *
+ * @return bool
+ */
+function npmp_newsletter_queue_has_errors() {
+	return (int) get_option( 'npmp_newsletter_queue_db_version', 0 ) >= 3;
 }
 
 /**
@@ -694,7 +706,7 @@ function npmp_upgrade_newsletter_queue_table() {
  * @return bool True when the table is on the current schema.
  */
 function npmp_maybe_create_newsletter_queue_table() {
-	if ( npmp_newsletter_queue_has_retries() ) {
+	if ( (int) get_option( 'npmp_newsletter_queue_db_version', 0 ) >= (int) NPMP_NEWSLETTER_QUEUE_DB_VERSION ) {
 		return true;
 	}
 	if ( get_transient( 'npmp_newsletter_queue_db_retry_later' ) ) {

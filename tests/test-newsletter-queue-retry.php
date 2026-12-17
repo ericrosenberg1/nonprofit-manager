@@ -89,7 +89,29 @@ function apply_filters( $hook, $value, ...$args ) {
 	}
 	return $value;
 }
-function do_action( $hook, ...$args ) {}
+function do_action( $hook, ...$args ) {
+	$GLOBALS['t_done'][] = array_merge( array( $hook ), $args );
+	foreach ( $GLOBALS['t_actions'][ $hook ] ?? array() as $cb ) {
+		if ( 0 === strpos( $hook, 'wp_mail' ) ) {
+			$cb( ...$args );
+		}
+	}
+}
+function wp_check_invalid_utf8( $text, $strip = false ) {
+	return $text;
+}
+function wp_strip_all_tags( $text ) {
+	return strip_tags( $text );
+}
+class WP_Error {
+	private $message;
+	public function __construct( $code, $message ) {
+		$this->message = $message;
+	}
+	public function get_error_message() {
+		return $this->message;
+	}
+}
 function do_shortcode( $text ) {
 	return '';
 }
@@ -177,12 +199,16 @@ function wp_mail( $to, $subject, $message, $headers = '', $attachments = array()
 	if ( $GLOBALS['t_on_mail'] ) {
 		( $GLOBALS['t_on_mail'] )( $to );
 	}
+	if ( is_string( $ok ) ) {
+		do_action( 'wp_mail_failed', new WP_Error( 'wp_mail_failed', $ok ) );
+		return false;
+	}
 	return $ok;
 }
 function dbDelta( $sql ) {
 	$GLOBALS['t_dbdelta'][] = $sql;
 	if ( $GLOBALS['t_alter_ok'] ) {
-		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at' ) ) );
+		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at', 'last_error' ) ) );
 		$GLOBALS['wpdb']->indexes = array_unique( array_merge( $GLOBALS['wpdb']->indexes, array( 'status_queued' ) ) );
 	}
 	return array();
@@ -380,6 +406,7 @@ class T_Wpdb {
 				'sent_at'       => null,
 				'attempts'      => 0,
 				'retry_at'      => null,
+				'last_error'    => null,
 			);
 		}
 	}
@@ -398,6 +425,7 @@ class T_Wpdb {
 $GLOBALS['wpdb'] = new T_Wpdb();
 
 require_once dirname( __DIR__ ) . '/includes/email/helpers.php';
+require_once dirname( __DIR__ ) . '/includes/email/delivery.php';
 require_once dirname( __DIR__ ) . '/includes/activation-hooks.php';
 require_once dirname( __DIR__ ) . '/includes/email-newsletter/class-newsletter-manager.php';
 
@@ -425,7 +453,7 @@ function fresh( $current = true ) {
 	$GLOBALS['t_dbdelta']    = array();
 	$GLOBALS['t_alter_ok']   = true;
 	if ( $current ) {
-		$wpdb->columns                                         = array_merge( $wpdb->columns, array( 'attempts', 'retry_at' ) );
+		$wpdb->columns                                         = array_merge( $wpdb->columns, array( 'attempts', 'retry_at', 'last_error' ) );
 		$wpdb->indexes[]                                       = 'status_queued';
 		$GLOBALS['t_options']['npmp_newsletter_queue_db_version'] = NPMP_NEWSLETTER_QUEUE_DB_VERSION;
 	}
@@ -629,8 +657,8 @@ npmp_mail_queue_unlock( 'q' );
 check( 'cleared', false, isset( $wpdb->opts['npmp_queue_lock_q'] ) );
 
 echo "The table upgrade\n";
-check( 'a 2026.11.26 table lacks three things', array( 'attempts', 'retry_at', 'status_queued' ), npmp_newsletter_queue_schema_missing( array( 'id', 'newsletter_id', 'user_id', 'email', 'status', 'queued_at', 'sent_at' ), array( 'PRIMARY', 'newsletter_status' ) ) );
-check( 'a current one lacks nothing', array(), npmp_newsletter_queue_schema_missing( array( 'id', 'attempts', 'RETRY_AT' ), array( 'status_queued' ) ) );
+check( 'a 2026.11.26 table lacks four things', array( 'attempts', 'retry_at', 'status_queued', 'last_error' ), npmp_newsletter_queue_schema_missing( array( 'id', 'newsletter_id', 'user_id', 'email', 'status', 'queued_at', 'sent_at' ), array( 'PRIMARY', 'newsletter_status' ) ) );
+check( 'a current one lacks nothing', array(), npmp_newsletter_queue_schema_missing( array( 'id', 'attempts', 'RETRY_AT', 'last_error' ), array( 'status_queued' ) ) );
 
 fresh( false );
 $GLOBALS['t_options']['npmp_newsletter_queue_table_created'] = 1;
@@ -771,6 +799,83 @@ npmp_newsletter_queue_drain_now( false );
 check( 'a holder that stamped now: drain_now() mails nothing', array(), $GLOBALS['t_mail_log'] );
 npmp_newsletter_queue_arm();
 check( 'and the caller\'s arm lands a minute after the holder\'s stamp', true, isset( $GLOBALS['t_armed_at'][0] ) && abs( $GLOBALS['t_armed_at'][0] - ( time() + 60 ) ) <= 1 );
+
+echo "The reason a send failed\n";
+fresh();
+$GLOBALS['t_done'] = array();
+$wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org', 'cat@example.org' ) );
+$GLOBALS['t_mail_plan']['ann@example.org'] = array( "SMTP Error: The following recipients failed: <ann@example.org>:\r\n  550 5.1.1 No such user" );
+$GLOBALS['t_mail_plan']['cat@example.org'] = array( false );
+drain();
+check( 'the row keeps the server\'s words on one line, with the address', 'SMTP Error: The following recipients failed: ann@example.org: 550 5.1.1 No such user', $wpdb->row( 'ann@example.org' )->last_error );
+check( 'a send that works has no reason', null, $wpdb->row( 'bob@example.org' )->last_error );
+check( 'a sender that gives no reason says so', 'WordPress couldn\'t send this email and gave no reason.', $wpdb->row( 'cat@example.org' )->last_error );
+$hooks = array_values( array_filter( $GLOBALS['t_done'], static fn( $d ) => 0 === strpos( $d[0], 'npmp_newsletter_row_' ) ) );
+check( 'one action per row', array( 'npmp_newsletter_row_failed', 'npmp_newsletter_row_sent', 'npmp_newsletter_row_failed' ), array_column( $hooks, 0 ) );
+check( 'a first failure isn\'t final', false, $hooks[0][6] );
+time_passes();
+drain();
+check( 'a retry that works clears the reason', null, $wpdb->row( 'ann@example.org' )->last_error );
+
+echo "A table that refused last_error keeps its retries\n";
+fresh();
+$wpdb->columns = array_values( array_diff( $wpdb->columns, array( 'last_error' ) ) );
+$GLOBALS['t_options']['npmp_newsletter_queue_db_version'] = '2';
+$GLOBALS['t_transients']['npmp_newsletter_queue_db_retry_later'] = 1;
+$wpdb->seed( 7, array( 'ann@example.org' ) );
+$GLOBALS['t_mail_plan']['ann@example.org'] = array( 'refused' );
+drain();
+check( 'the row waits for its next try', array( 'pending', 1 ), array( $wpdb->row( 'ann@example.org' )->status, $wpdb->row( 'ann@example.org' )->attempts ) );
+fresh();
+$GLOBALS['t_options']['npmp_newsletter_queue_db_version'] = '2';
+$wpdb->columns = array_values( array_diff( $wpdb->columns, array( 'last_error' ) ) );
+check( 'a schema 2 table upgrades', true, npmp_maybe_create_newsletter_queue_table() );
+check( 'to schema 3', array( '3', true ), array( get_option( 'npmp_newsletter_queue_db_version' ), npmp_newsletter_queue_has_errors() ) );
+
+echo "Retrying for about a day\n";
+fresh();
+check( 'the default stays 3 retries', array( 300, 900, 2700 ), NPMP_Newsletter_Manager::retry_delays() );
+$GLOBALS['t_options']['npmp_newsletter_retry_window'] = 'day';
+$GLOBALS['t_opt_cache'] = array();
+check( 'a day is 7 retries', 7, count( NPMP_Newsletter_Manager::retry_delays() ) );
+check( 'over 24 to 26 hours', true, array_sum( NPMP_Newsletter_Manager::retry_delays() ) >= 24 * 3600 && array_sum( NPMP_Newsletter_Manager::retry_delays() ) <= 26 * 3600 );
+
+echo "The daily limit\n";
+fresh();
+check( 'no limit by default', null, npmp_email_daily_room() );
+$wpdb->seed( 7, array( 'a@example.org', 'b@example.org', 'c@example.org', 'd@example.org' ) );
+$GLOBALS['t_options']['npmp_email_daily_cap'] = 3;
+$GLOBALS['t_opt_cache'] = array();
+drain();
+check( 'a limit of 3 mails 3', 3, count( $GLOBALS['t_mail_log'] ) );
+check( 'and leaves no room', 0, npmp_email_daily_room() );
+drain();
+check( 'the 4th waits untouched', array( 'pending', 0, 3 ), array( $wpdb->row( 'd@example.org' )->status, $wpdb->row( 'd@example.org' )->attempts, count( $GLOBALS['t_mail_log'] ) ) );
+$hour = (int) floor( time() / 3600 );
+$GLOBALS['t_options']['npmp_email_sent_hours'] = array( $hour - 25 => 3 );
+drain();
+check( 'a day later it goes out', 'sent', $wpdb->row( 'd@example.org' )->status );
+check( 'an hour stays counted until all of it is a day old', array( 5, 0 ), array( npmp_email_sent_since( array( 100 => 5 ), 124 * 3600 + 3599 ), npmp_email_sent_since( array( 100 => 5 ), 125 * 3600 ) ) );
+check( 'old hours get dropped', array( $hour => 1 ), get_option( 'npmp_email_sent_hours' ) );
+fresh();
+$GLOBALS['t_options']['npmp_email_daily_cap'] = 5;
+$GLOBALS['t_mail_plan']['x@example.org'] = array( 'refused' );
+npmp_send_mail( 'x@example.org', 's', 'm' );
+check( 'a refused email uses no room', 5, npmp_email_daily_room() );
+
+echo "A fallback gets the failed email\n";
+fresh();
+$GLOBALS['t_options']['npmp_email_daily_cap'] = 5;
+$GLOBALS['t_mail_plan']['x@example.org'] = array( 'server down' );
+$seen = null;
+add_filter( 'npmp_mail_fallback', static function ( $sent, $mail ) use ( &$seen ) { $seen = $mail; return true; } );
+check( 'the send counts as sent', true, npmp_send_mail( 'x@example.org', 's', 'm', 'H: 1' ) );
+check( 'the fallback saw the whole email', array( 'x@example.org', 's', 'm', 'H: 1', array() ), array_values( (array) $seen ) );
+check( 'we know the backup sent it', array( '', 'backup' ), array( npmp_mail_last_send()['error'], npmp_mail_last_send()['via'] ) );
+check( 'and the main server\'s limit keeps its room', 5, npmp_email_daily_room() );
+$seen = null;
+npmp_send_mail( 'y@example.org', 's', 'm' );
+check( 'a send that works never asks the fallback', null, $seen );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );

@@ -205,6 +205,12 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 
 == Changelog ==
 
+= 2026.12.10 =
+* Added a Failed Sends screen: see each failed newsletter email with the mail server's reason, and resend to those addresses only.
+* Added "Retry failed newsletters" to Newsletter Settings, with 7 tries over about a day.
+* Added "Emails per day" to Newsletter Settings for mail servers with a daily limit.
+* Allowed Custom SMTP without a login, for a mail server on the same machine.
+
 = 2026.12.9 =
 * Added an optional reason form on deactivation.
 

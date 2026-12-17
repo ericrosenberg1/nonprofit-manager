@@ -60,6 +60,7 @@ function npmp_uninstall_tables() {
 		'npmp_recurring_donations',
 		'npmp_stripe_events',
 		'npmp_mailer_queue',
+		'npmp_email_sends',
 	);
 }
 

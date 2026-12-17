@@ -357,6 +357,7 @@ function npmp_admin_footer_version( $text ) {
 		'email-newsletters_page_npmp_newsletter_templates',
 		'email-newsletters_page_npmp_newsletter_archive',
 		'email-newsletters_page_npmp_newsletter_reports',
+		'email-newsletters_page_npmp_failed_sends',
 		'email-newsletters_page_npmp_newsletter_settings',
 		'toplevel_page_npmp_donations_group',
 		'donations_page_npmp_donation_settings',

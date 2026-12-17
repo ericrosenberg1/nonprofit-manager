@@ -210,7 +210,7 @@ function wp_mail( $to, $subject, $message, $headers = '', $attachments = array()
 function dbDelta( $sql ) {
 	$GLOBALS['t_dbdelta'][] = $sql;
 	if ( $GLOBALS['t_alter_ok'] ) {
-		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at' ) ) );
+		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at', 'last_error' ) ) );
 		$GLOBALS['wpdb']->indexes = array_unique( array_merge( $GLOBALS['wpdb']->indexes, array( 'status_queued' ) ) );
 	}
 	return array();
@@ -451,6 +451,7 @@ class T_Wpdb {
 				'sent_at'       => null,
 				'attempts'      => 0,
 				'retry_at'      => null,
+				'last_error'    => null,
 			);
 		}
 	}
@@ -469,6 +470,7 @@ class T_Wpdb {
 $GLOBALS['wpdb'] = new T_Wpdb();
 
 require_once dirname( __DIR__ ) . '/includes/email/helpers.php';
+require_once dirname( __DIR__ ) . '/includes/email/delivery.php';
 require_once dirname( __DIR__ ) . '/includes/activation-hooks.php';
 require_once dirname( __DIR__ ) . '/includes/email-newsletter/class-newsletter-manager.php';
 require_once dirname( __DIR__ ) . '/includes/email-newsletter/class-newsletter-tracker.php';
@@ -478,7 +480,7 @@ require_once dirname( __DIR__ ) . '/includes/npmp-subscription-preferences.php';
 function fresh() {
 	global $wpdb;
 	$wpdb                    = new T_Wpdb();
-	$wpdb->columns           = array_merge( $wpdb->columns, array( 'attempts', 'retry_at' ) );
+	$wpdb->columns           = array_merge( $wpdb->columns, array( 'attempts', 'retry_at', 'last_error' ) );
 	$wpdb->indexes[]         = 'status_queued';
 	$GLOBALS['t_options']    = array(
 		'npmp_newsletter_rate_limit'       => 10,

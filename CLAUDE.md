@@ -267,6 +267,17 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   job. We never write a cached value, so a stale copy of another option can't reach a shared object cache. Unit
   `tests/test-cron-guard.php` (core's cron paths ported, with and without the guard), rig `tests/rig/cron-guard-race.php`
   (two real processes, `NPMP_RIG_NO_GUARD=1` for core alone).
+- **Failed Sends, the daily limit, and the day of retries** (since 2026.12.10, Pete's "email failure cases" topic).
+  `includes/email/delivery.php` keeps the last send's error, Message-ID, server queue ID, and route
+  (`npmp_mail_last_send()`), fed by `wp_mail_failed` and `wp_mail_succeeded`. Core drops the SMTP codes from a refused
+  recipient, so we swap in `NPMP_SMTP` (`class-npmp-smtp.php`) for our own sends and keep the whole answer. A client
+  another plugin set stays. Queue schema 3 adds `last_error`. `NPMP_Newsletter_Manager::resend_failed()` uses the
+  contact's address today, and leaves out anyone unsubscribed or already mailed. `mark_bounced()` is Pro's way in for a
+  late bounce. The daily limit (`npmp_email_daily_cap`, 0 = off) counts every `wp_mail` in hourly buckets, and only
+  newsletters, the digest, and notifications wait. Pro's API senders count through
+  `npmp_email_count_send()`. Filter `npmp_mail_fallback` hands Pro one refused message, actions
+  `npmp_newsletter_row_sent` and `npmp_newsletter_row_failed` report each row. Unit `tests/test-newsletter-queue-retry.php`
+  and `tests/test-mail-from-scope.php`, rig `tests/rig/failed-sends.php`.
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant
   `NPMP_NEWSLETTER_QUEUE_DB_VERSION`, since the release after 2026.11.26). The old `npmp_newsletter_queue_table_created`
   flag ran dbDelta once, so an existing table never got a new column. We upgrade from the drain (inside its lock) and

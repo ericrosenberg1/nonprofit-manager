@@ -46,6 +46,9 @@ $frame_lines = array(
 	"\t\tif ( \$wrap ) {\n\t\t\t\$personal_body = npmp_email_wrap( \$personal_body );\n\t\t}\n",
 	"\n\t// The email frame (Newsletter Settings), around the finished body only.\n\t\$wrap = function_exists( 'npmp_email_wrapper_enabled' ) && npmp_email_wrapper_enabled( 'digest' );\n",
 );
+// So do the daily limit's, which only decide how many go out per run.
+$frame_lines[] = "\n\t// The site's daily limit. With no room left, we pick up here in an hour.\n\t\$room = function_exists( 'npmp_email_daily_room' ) ? npmp_email_daily_room() : null;\n\tif ( 0 === \$room ) {\n\t\twp_schedule_single_event( time() + HOUR_IN_SECONDS, 'npmp_async_post_notification', array( (int) \$post_id, \$meta_key, \$after_id ) );\n\t\treturn;\n\t}\n\tif ( null !== \$room ) {\n\t\t\$batch_size = min( \$batch_size, \$room );\n\t}\n";
+$frame_lines[] = "\n\t// The site's daily limit. The rest of the queue waits for room.\n\t\$room = function_exists( 'npmp_email_daily_room' ) ? npmp_email_daily_room() : null;\n\tif ( 0 === \$room ) {\n\t\treturn;\n\t}\n\tif ( null !== \$room ) {\n\t\t\$limit = min( \$limit, \$room );\n\t}\n";
 foreach ( $frame_lines as $line ) {
 	check( 'frame line found once', 1, substr_count( $now, $line ) );
 }

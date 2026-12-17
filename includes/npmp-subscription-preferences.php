@@ -489,6 +489,16 @@ function npmp_process_post_notification( $post_id, $meta_key, $after_id = 0 ) {
 
 	$after_id = (int) $after_id;
 
+	// The site's daily limit. With no room left, we pick up here in an hour.
+	$room = function_exists( 'npmp_email_daily_room' ) ? npmp_email_daily_room() : null;
+	if ( 0 === $room ) {
+		wp_schedule_single_event( time() + HOUR_IN_SECONDS, 'npmp_async_post_notification', array( (int) $post_id, $meta_key, $after_id ) );
+		return;
+	}
+	if ( null !== $room ) {
+		$batch_size = min( $batch_size, $room );
+	}
+
 	// Page by ascending contact ID rather than by offset. The cursor is stable:
 	// a contact added or deleted mid-run cannot shift rows past the reader, so
 	// nobody is skipped and nobody is emailed twice.
@@ -876,6 +886,15 @@ function npmp_drain_digest_batch() {
 	$limit = intval( get_option( 'npmp_digest_rate_limit', 10 ) );
 	if ( $limit <= 0 ) {
 		$limit = 10;
+	}
+
+	// The site's daily limit. The rest of the queue waits for room.
+	$room = function_exists( 'npmp_email_daily_room' ) ? npmp_email_daily_room() : null;
+	if ( 0 === $room ) {
+		return;
+	}
+	if ( null !== $room ) {
+		$limit = min( $limit, $room );
 	}
 
 	$batch = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- $limit is cast to int above. Fixed table name.

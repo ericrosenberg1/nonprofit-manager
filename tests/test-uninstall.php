@@ -130,7 +130,7 @@ $all = implode( "\n", $wpdb->queries );
 foreach ( npmp_uninstall_tables() as $t ) {
 	check( "Drops wp_$t", 1, substr_count( $all, "DROP TABLE IF EXISTS `wp_$t`" ) );
 }
-check( '14 tables (9 free, 5 Pro)', 14, count( npmp_uninstall_tables() ) );
+check( '15 tables (9 free, 6 Pro)', 15, count( npmp_uninstall_tables() ) );
 check( 'Posts deleted by our prefix', 1, substr_count( $all, "DELETE FROM wp_posts WHERE post_type LIKE 'npmp\\_%'" ) );
 check( 'Options, transients, and locks by our prefix', 1, substr_count( $all, "option_name LIKE 'npmp\\_%' OR option_name LIKE '\\_transient\\_npmp\\_%'" ) );
 check( 'Terms by our taxonomy prefix', 1, substr_count( $all, "DELETE FROM wp_term_taxonomy WHERE taxonomy LIKE 'npmp\\_%'" ) );
