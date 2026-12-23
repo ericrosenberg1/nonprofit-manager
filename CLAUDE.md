@@ -278,7 +278,8 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   `npmp_email_count_send()`. Filter `npmp_mail_fallback` hands Pro one refused message, actions
   `npmp_newsletter_row_sent` and `npmp_newsletter_row_failed` report each row. `unsent` in `npmp_mail_last_send()` is
   true only when we know nobody got a copy. Never hand an email to a fallback without it, or a timeout after DATA mails
-  the reader twice. SMTP without a login needs `no_login`, set on an Email Settings save, so an older site keeps its
+  the reader twice. Since 2026.12.11, `npmp_mail_skip_main( $reason )` sends the next `npmp_send_mail()` straight to that
+  fallback (one use, then cleared), and filter `npmp_newsletter_row_main_refused` does the same for one queue row. SMTP without a login needs `no_login`, set on an Email Settings save, so an older site keeps its
   route. Unit `tests/test-newsletter-queue-retry.php`
   and `tests/test-mail-from-scope.php`, rig `tests/rig/failed-sends.php`.
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant

@@ -258,5 +258,20 @@ $GLOBALS['t_is_pro'] = true;
 update_option( 'npmp_aws_ses_secret_key', '' );
 check( 'SES with no secret key: default mailer', 'mail', t_send( false )->Mailer );
 
+echo "\nSkipping the main server for one email\n";
+$GLOBALS['t_sent']     = array();
+$GLOBALS['t_fallback'] = array();
+add_filter( 'npmp_mail_fallback', static function ( $sent, $mail ) {
+	$GLOBALS['t_fallback'][] = array( $mail['to'], npmp_mail_last_send()['error'], npmp_mail_last_send()['unsent'] );
+	return true;
+}, 10, 2 );
+npmp_mail_skip_main( '550 5.7.1 blocked' );
+check( 'the fallback sends it', true, npmp_send_mail( 'donor@example.org', 'Hi', 'Body' ) );
+check( 'with the earlier reason, and safe to send', array( array( 'donor@example.org', '550 5.7.1 blocked', true ) ), $GLOBALS['t_fallback'] );
+check( 'the main server never sees it', array(), $GLOBALS['t_sent'] );
+check( 'it counts as sent through the backup', array( '', 'backup' ), array( npmp_mail_last_send()['error'], npmp_mail_last_send()['via'] ) );
+npmp_send_mail( 'donor@example.org', 'Hi', 'Body' );
+check( 'the next email goes to the main server', array( 1, 1 ), array( count( $GLOBALS['t_sent'] ), count( $GLOBALS['t_fallback'] ) ) );
+
 echo "\n$pass passed, $fail failed\n";
 exit( $fail ? 1 : 0 );

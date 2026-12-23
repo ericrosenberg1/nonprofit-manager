@@ -578,6 +578,25 @@ drain();
 check( 'a success between failures starts the count over', 6, count( $GLOBALS['t_mail_log'] ) );
 check( 'so the seventh waits for the next run', 0, (int) $wpdb->row( 'b7@example.org' )->attempts );
 
+echo "A down backup server holds up nobody else\n";
+fresh();
+$all = array( 'r1@example.org', 'r2@example.org', 'r3@example.org', 'r4@example.org', 'r5@example.org', 'ok1@example.org', 'ok2@example.org' );
+$wpdb->seed( 17, $all );
+add_filter( 'npmp_newsletter_row_main_refused', static fn( $r, $id, $email ) => 'r' === $email[0] ? '550 5.7.1 Blocked' : $r, 10, 3 );
+$GLOBALS['t_backup'] = array();
+add_filter( 'npmp_mail_fallback', static function ( $sent, $mail ) {
+	$GLOBALS['t_backup'][] = $mail['to'];
+	return false;
+}, 10, 2 );
+drain();
+check( 'three tries through the backup', array( 'r1@example.org', 'r2@example.org', 'r3@example.org' ), $GLOBALS['t_backup'] );
+check( 'and the main server sends the others', array( 'ok1@example.org', 'ok2@example.org' ), $GLOBALS['t_mail_log'] );
+$GLOBALS['t_filters']['npmp_mail_fallback']               = array();
+$GLOBALS['t_filters']['npmp_newsletter_row_main_refused'] = array();
+check( 'the ones we skipped used a try', array( 1, 'pending' ), array( (int) $wpdb->row( 'r5@example.org' )->attempts, $wpdb->row( 'r5@example.org' )->status ) );
+check( 'and wait like the rest', true, null !== $wpdb->row( 'r5@example.org' )->retry_at );
+check( 'the reader after them got the newsletter', 'sent', $wpdb->row( 'ok2@example.org' )->status );
+
 echo "The drain upgrades the table before it sends\n";
 fresh( false );
 $wpdb->seed( 16, array( 'up@example.org' ) );
