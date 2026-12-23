@@ -438,6 +438,9 @@ class NPMP_Newsletter_Manager {
 		$delays          = $retries ? self::retry_delays() : array();
 		$has_errors      = function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors();
 		$failed_in_a_row = 0;
+		// Rows the main server is out for count alone, so a backup server
+		// that's down never holds up everyone else.
+		$backup_failed_in_a_row = 0;
 
 		// Someone can unsubscribe, or an admin can delete or change a contact,
 		// after the newsletter was queued. Look the batch up once and mail
@@ -529,13 +532,37 @@ class NPMP_Newsletter_Manager {
 
 				$content = self::personalize_content( $bodies[ $newsletter_id ], $newsletter_id, false, $user_id, $email );
 				$subject = self::personalize_subject( get_the_title( $newsletter_id ), $user_id, $email );
-				$sent    = self::send_email( $email, $subject, $content, $newsletter_id );
+
+				/**
+				 * Filter why the main mail server is out for this one email.
+				 * Pro gives the bounce here when the backup server should
+				 * send it. '' sends the normal way.
+				 *
+				 * @param string $reason   The earlier bounce, or ''.
+				 * @param int    $queue_id Queue row ID.
+				 * @param string $email    Address.
+				 */
+				$refused = (string) apply_filters( 'npmp_newsletter_row_main_refused', '', $queue_id, $email );
+				// Three failures in a row: the backup is likely down, so the
+				// rest of its rows in this batch use up a try without a wait.
+				$skipped = '' !== $refused && $backup_failed_in_a_row >= self::FAILURES_IN_A_ROW;
+				if ( '' !== $refused && ! $skipped && function_exists( 'npmp_mail_skip_main' ) ) {
+					npmp_mail_skip_main( $refused );
+				}
+				$sent = ! $skipped && self::send_email( $email, $subject, $content, $newsletter_id );
 			}
 
 			$tries = isset( $row->attempts ) ? (int) $row->attempts : 0;
 			$info  = function_exists( 'npmp_mail_last_send' ) ? npmp_mail_last_send() : array( 'error' => '' );
+			if ( $skipped ) {
+				$info = array( 'error' => $refused );
+			}
+			if ( '' !== $refused ) {
+				$backup_failed_in_a_row = $sent ? 0 : $backup_failed_in_a_row + 1;
+			} else {
+				$failed_in_a_row = $sent ? 0 : $failed_in_a_row + 1;
+			}
 			if ( $sent ) {
-				$failed_in_a_row = 0;
 				$data            = array(
 					'status'  => 'sent',
 					'sent_at' => current_time( 'mysql' ),
@@ -544,7 +571,6 @@ class NPMP_Newsletter_Manager {
 					$data['attempts'] = min( 255, $tries + 1 );
 				}
 			} else {
-				++$failed_in_a_row;
 				$next = self::after_failed_send( $tries, $delays );
 				$data = array( 'status' => $next['status'] );
 				if ( 'failed' === $next['status'] ) {
@@ -712,9 +738,12 @@ class NPMP_Newsletter_Manager {
 	 *
 	 * @param int[]|null $ids           Queue row IDs, or null for every failed row.
 	 * @param int        $newsletter_id Only this newsletter's rows, 0 for any.
+	 * @param int|null   $wait          Null for a resend someone clicked. For one nobody
+	 *                                  clicked, the seconds to wait first: the newsletter
+	 *                                  then stays "sent", so its web page stays up.
 	 * @return array{resent:int,left:int}
 	 */
-	public static function resend_failed( $ids = null, $newsletter_id = 0 ) {
+	public static function resend_failed( $ids = null, $newsletter_id = 0, $wait = null ) {
 		global $wpdb;
 		$table  = $wpdb->prefix . 'npmp_newsletter_queue';
 		$resent = 0;
@@ -727,7 +756,7 @@ class NPMP_Newsletter_Manager {
 			'sent_at'   => null,
 		);
 		if ( function_exists( 'npmp_newsletter_queue_has_retries' ) && npmp_newsletter_queue_has_retries() ) {
-			$fresh += array( 'attempts' => 0, 'retry_at' => null );
+			$fresh += array( 'attempts' => 0, 'retry_at' => null === $wait ? null : gmdate( 'Y-m-d H:i:s', time() + (int) $wait ) );
 		}
 		if ( function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors() ) {
 			$fresh['last_error'] = null;
@@ -796,7 +825,9 @@ class NPMP_Newsletter_Manager {
 		} while ( 500 === count( $rows ) );
 
 		foreach ( array_keys( $queued ) as $nl ) {
-			update_post_meta( $nl, '_npmp_newsletter_status', 'queued' );
+			if ( null === $wait ) {
+				update_post_meta( $nl, '_npmp_newsletter_status', 'queued' );
+			}
 			self::forget_counts( $nl );
 		}
 		if ( $queued && function_exists( 'npmp_newsletter_queue_arm' ) ) {

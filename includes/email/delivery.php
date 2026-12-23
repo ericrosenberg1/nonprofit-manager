@@ -41,6 +41,23 @@ function npmp_mail_last_send( $set = null ) {
 }
 
 /**
+ * Send the next npmp_send_mail() email through the fallback alone, for an
+ * address the main mail server already gave up on.
+ *
+ * It covers one email: reading the value clears it.
+ *
+ * @param string|null $reason Why the main server is out, '' for no reason, or
+ *                            null to read.
+ * @return string|null The value before this call, null for a normal send.
+ */
+function npmp_mail_skip_main( $reason = null ) {
+	static $next = null;
+	$was  = $next;
+	$next = $reason;
+	return $was;
+}
+
+/**
  * A mail server's words as one plain line, at most 500 characters.
  *
  * @param string $text Raw text.

@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.10
+Stable tag: 2026.12.11
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -204,6 +204,10 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and payment methods
 
 == Changelog ==
+
+= 2026.12.11 =
+* Added support for backup server tests in Pro.
+* Added support for backup resends after bounces in Pro.
 
 = 2026.12.10 =
 * Added a Failed Sends screen: see each failed newsletter email with the mail server's reason, and resend to those addresses only.
@@ -806,6 +810,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.11 =
+Update for the backup server test and the resend after a bounce in Nonprofit Manager Pro. The free features stay the same.
 
 = 2026.12.10 =
 Update to see why a newsletter email failed, resend to those addresses only, and stay under your mail server's daily limit.

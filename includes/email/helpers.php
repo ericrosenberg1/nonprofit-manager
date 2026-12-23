@@ -189,13 +189,19 @@ function npmp_send_mail( $to, $subject, $message, $headers = '', $attachments = 
 	npmp_mail_send_depth( 1 );
 	npmp_mail_from_name_override( npmp_mail_header_from_name( $headers ) );
 	npmp_mail_start_send();
+	$skip = npmp_mail_skip_main();
 	try {
-		$sent = (bool) wp_mail( $to, $subject, $message, $headers, $attachments );
-		if ( $sent ) {
+		if ( null !== $skip ) {
+			npmp_mail_last_send(
+				array(
+					'error'  => $skip,
+					'unsent' => true,
+				)
+			);
+		} elseif ( wp_mail( $to, $subject, $message, $headers, $attachments ) ) {
 			npmp_email_count_send();
 			return true;
-		}
-		if ( '' === npmp_mail_last_send()['error'] ) {
+		} elseif ( '' === npmp_mail_last_send()['error'] ) {
 			npmp_mail_last_send( array( 'error' => __( 'WordPress couldn\'t send this email and gave no reason.', 'nonprofit-manager' ) ) );
 		}
 
