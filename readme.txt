@@ -12,7 +12,7 @@ Save money and run your entire nonprofit in one place: donations, members, email
 
 == Description ==
 
-Save money and run your entire nonprofit, club, or community group with one WordPress plugin. You get members and donors, one-time online donations, email newsletters, and an event calendar for free, with no trial and no time limit.
+Save money and run your entire nonprofit, charity, church, club, or community group with one WordPress plugin. You get a nonprofit CRM for members and donors, one-time online donations, email newsletters, and an event calendar for free, with no trial and no time limit.
 
 On November 17, 2026, we added up the yearly prices of four paid tools for dues billing, monthly gifts and events, newsletters, and automatic emails, and got $1,190. With [Nonprofit Manager Pro](https://nonprofitmanager.app/pricing/?utm_source=wporg&utm_medium=readme), you can do those jobs for $47 a year on one site. [See each price](https://nonprofitmanager.app/save-money/?utm_source=wporg&utm_medium=readme).
 
@@ -139,6 +139,14 @@ Auto-sharing posts sends the title, link, and excerpt you configure to the netwo
 = Is Nonprofit Manager free? =
 
 Yes. You get membership management, donations, newsletters, scheduled emails, and events in the free plugin, with no trial period. With [Nonprofit Manager Pro](https://nonprofitmanager.app/pricing/?utm_source=wporg&utm_medium=readme), you also get groups, recurring donations, email automation, and unlimited imports. You'll see the Pro controls greyed out in the free plugin, each with one line about what it does.
+
+= Is Nonprofit Manager a nonprofit CRM? =
+
+Yes. You keep members and donors in one contact list with their levels, tags, and lifetime giving, inside your own WordPress site. With the free plugin, you can filter the list, send newsletters, and see each Stripe gift. With Pro, you can add custom fields, segments, and groups.
+
+= Can a charity, church, or club use it? =
+
+Yes. You can use it for a charity, a church, a club, an association, or any other non-profit group. You don't need 501(c)(3) status to install the plugin.
 
 = Do you take a fee from donations? =
 
