@@ -138,6 +138,10 @@ if ( ! function_exists( 'npmp_review_nudge_check_milestones' ) ) {
 
 		$events   = npmp_review_nudge_count_published( 'npmp_event' );
 		$contacts = npmp_review_nudge_count_published( 'npmp_contact' );
+		if ( $events >= NPMP_REVIEW_NUDGE_EVENTS && function_exists( 'npmp_event_repeat_count_copies' ) ) {
+			// Twelve dates of one meeting are one event someone set up.
+			$events = max( 1, $events - npmp_event_repeat_count_copies() );
+		}
 
 		if ( $events >= NPMP_REVIEW_NUDGE_EVENTS ) {
 			npmp_mark_milestone( 'events' );

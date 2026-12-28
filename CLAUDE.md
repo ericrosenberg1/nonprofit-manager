@@ -900,6 +900,24 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   `tests/rig/abilities.php` (phases seed, off, enable, on, http with the adapter and an application password, clean).
 - The X share uses OAuth 1.0a with HMAC-SHA1 (`includes/social-sharing/networks/x-twitter.php`).
   Never exercised against the live X API.
+- **Repeating events** (`includes/npmp-event-repeat.php`, since the release after 2026.12.11). Every
+  date is its own `npmp_event` post, made when someone first publishes or schedules an event with
+  `_npmp_repeat` on it. `_npmp_series_id` links them and locks the pattern, and `_npmp_series_copy`
+  marks every date but the first. Rules that are easy to break:
+  - **Anything that runs on publish must check `npmp_event_repeat_is_copy()`**: the "new event" email,
+    the social share, the weekly digest, and the review milestone already do. Event emails
+    (`npmp_scheduled_emails`) run for every date as usual, but a copy's late email always skips
+    (`npmp_scheduled_emails_late_mode`), or 12 dates can mail everyone at once.
+  - **Write other dates only inside `npmp_event_repeat_quietly()`.** The editor boxes save from
+    `$_POST` on every `save_post`, so with the form in place each copy takes the first event's start.
+  - A new event setting named `_npmp_*` goes to the copies on its own. A record of what happened to
+    one post (sent, shared, imported) doesn't belong on a copy: add its key to
+    `npmp_event_repeat_copies_key()`.
+  - The block editor's REST request has the boxes' old values, so we make the dates in its second
+    request. A REST-only publish gets them from cron (`npmp_event_repeat_resume`) 2 minutes later.
+  - ActivityPub (checked in 9.6.0) sends every published post to followers. We set its own "Do not
+    federate" meta, `activitypub_content_visibility` = `local`, on each copy before publish.
+  - Rig: `tests/rig/event-repeat.php`, with Pro on and off, and with ActivityPub on.
 
 ## Pending changelog
 
@@ -910,6 +928,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 
+- New: Repeat an event every week, every 2 weeks, every month, or every year. Pick "first Monday" once, and you get a separate event for each date, each with its own event emails.
 
 Pro (licence server changelog):
 

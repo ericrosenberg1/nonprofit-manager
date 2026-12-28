@@ -32,6 +32,12 @@ function npmp_social_maybe_share( $new_status, $old_status, $post ) {
 		return;
 	}
 
+	// A later date of a repeating event. We shared the first date, and "Share
+	// now" still works on any of them.
+	if ( function_exists( 'npmp_event_repeat_is_copy' ) && npmp_event_repeat_is_copy( $post->ID ) ) {
+		return;
+	}
+
 	$manager  = NPMP_Social_Share_Manager::get_instance();
 	$settings = $manager->get_settings();
 

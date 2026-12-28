@@ -391,6 +391,11 @@ function npmp_maybe_send_post_notification( $new_status, $old_status, $post ) {
 		return;
 	}
 
+	// A later date of a repeating event. The first date's email covers it.
+	if ( function_exists( 'npmp_event_repeat_is_copy' ) && npmp_event_repeat_is_copy( $post->ID ) ) {
+		return;
+	}
+
 	$meta_key = null;
 	if ( 'post' === $post->post_type && get_option( 'npmp_enable_post_notifications', false ) ) {
 		$meta_key = '_npmp_notify_posts';
@@ -682,6 +687,9 @@ function npmp_process_weekly_digest() {
 		'post_status'    => 'publish',
 		'posts_per_page' => 20,
 		'date_query'     => array( array( 'after' => $week_ago ) ),
+		// A repeating event gets one line, for its first date.
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Weekly digest batch query.
+		'meta_query'     => array( array( 'key' => '_npmp_series_copy', 'compare' => 'NOT EXISTS' ) ),
 	) );
 
 	if ( empty( $recent_posts ) && empty( $recent_events ) ) {

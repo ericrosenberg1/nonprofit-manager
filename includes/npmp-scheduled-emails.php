@@ -1299,6 +1299,14 @@ function npmp_scheduled_emails_sync_event( $event_id ) {
 	$skips    = npmp_scheduled_emails_admin_skips( $event_id );
 	$now      = npmp_scheduled_emails_now();
 	$seen     = array();
+	/**
+	 * Filter the late rule for one event. A later date of a repeating event
+	 * always skips (includes/npmp-event-repeat.php).
+	 *
+	 * @param string $mode     'send_if', 'skip', or 'send'.
+	 * @param int    $event_id Event ID.
+	 */
+	$late_mode = (string) apply_filters( 'npmp_scheduled_emails_late_mode', $defaults['late_mode'], $event_id );
 	$pending  = 0;
 
 	foreach ( $rules as $rule ) {
@@ -1332,12 +1340,14 @@ function npmp_scheduled_emails_sync_event( $event_id ) {
 			$fields['send_at'] = $row->send_at;
 			$fields['note']    = (string) $row->note;
 		} elseif ( npmp_scheduled_emails_utc_to_ts( $send_at ) <= $now ) {
-			if ( 'send' === npmp_scheduled_emails_late_decision( $defaults['late_mode'], $defaults['late_min_hours'], $start_ts, $now ) ) {
+			if ( 'send' === npmp_scheduled_emails_late_decision( $late_mode, $defaults['late_min_hours'], $start_ts, $now ) ) {
 				$fields['send_at'] = gmdate( 'Y-m-d H:i:s', $now );
 				$fields['note']    = __( 'Someone saved the event after its send time, so the late rule sends this email right away.', 'nonprofit-manager' );
 			} else {
 				$fields['status'] = 'skipped';
-				$fields['note']   = __( 'Someone saved the event after its send time, and the late rule skipped this email.', 'nonprofit-manager' );
+				$fields['note']   = function_exists( 'npmp_event_repeat_is_copy' ) && npmp_event_repeat_is_copy( $event_id )
+					? __( 'This email\'s send time had already passed when someone added or changed this date of a repeating event, so we skip it.', 'nonprofit-manager' )
+					: __( 'Someone saved the event after its send time, and the late rule skipped this email.', 'nonprofit-manager' );
 			}
 		}
 		if ( 'pending' === $fields['status'] ) {
