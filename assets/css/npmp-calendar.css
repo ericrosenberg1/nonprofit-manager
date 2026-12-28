@@ -93,6 +93,16 @@
 	min-width: 12ch;
 }
 
+/* "Subscribe in your calendar app", in the theme's own text color. */
+.npmp-calendar-subscribe {
+	margin: 0 0 12px;
+}
+
+.npmp-calendar-wrapper .npmp-calendar-subscribe a {
+	color: inherit;
+	text-decoration: underline;
+}
+
 /* View switch tabs */
 .npmp-calendar-views {
 	display: inline-flex;

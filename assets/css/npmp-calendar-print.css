@@ -74,6 +74,7 @@
 	.npmp-print-bar,
 	.npmp-print-button,
 	.npmp-calendar-toolbar,
+	.npmp-calendar-subscribe,
 	.npmp-event-more {
 		display: none !important;
 	}
