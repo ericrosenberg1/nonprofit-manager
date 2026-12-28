@@ -437,6 +437,7 @@ class NPMP_Newsletter_Manager {
 		$budget          = (float) apply_filters( 'npmp_mail_queue_batch_seconds', self::BATCH_SECONDS, 'newsletter' );
 		$delays          = $retries ? self::retry_delays() : array();
 		$has_errors      = function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors();
+		$has_route       = function_exists( 'npmp_newsletter_queue_has_route' ) && npmp_newsletter_queue_has_route();
 		$failed_in_a_row = 0;
 		// Rows the main server is out for count alone, so a backup server
 		// that's down never holds up everyone else.
@@ -587,6 +588,9 @@ class NPMP_Newsletter_Manager {
 			if ( $has_errors ) {
 				$data['last_error'] = $sent ? null : (string) $info['error'];
 			}
+			if ( $has_route && $sent ) {
+				$data['sent_via'] = 'backup' === ( $info['via'] ?? '' ) ? 'backup' : 'main';
+			}
 
 			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated queue table.
 				$table,
@@ -673,6 +677,7 @@ class NPMP_Newsletter_Manager {
 	public static function forget_counts( $newsletter_id ) {
 		wp_cache_delete( 'npmp_failed_' . (int) $newsletter_id, 'npmp_newsletters' );
 		wp_cache_delete( 'npmp_total_' . (int) $newsletter_id, 'npmp_newsletters' );
+		wp_cache_delete( 'npmp_sends_' . (int) $newsletter_id, 'npmp_newsletters' );
 	}
 
 	/**
@@ -760,6 +765,10 @@ class NPMP_Newsletter_Manager {
 		}
 		if ( function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors() ) {
 			$fresh['last_error'] = null;
+		}
+		// The next send records its own route.
+		if ( function_exists( 'npmp_newsletter_queue_has_route' ) && npmp_newsletter_queue_has_route() ) {
+			$fresh['sent_via'] = null;
 		}
 		$ids = null === $ids ? null : array_values( array_unique( array_filter( array_map( 'absint', (array) $ids ) ) ) );
 		if ( array() === $ids ) {

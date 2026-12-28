@@ -282,6 +282,19 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   fallback (one use, then cleared), and filter `npmp_newsletter_row_main_refused` does the same for one queue row. SMTP without a login needs `no_login`, set on an Email Settings save, so an older site keeps its
   route. Unit `tests/test-newsletter-queue-retry.php`
   and `tests/test-mail-from-scope.php`, rig `tests/rig/failed-sends.php`.
+- **A link tag in an email's running text becomes a link** (release after 2026.12.11). `npmp_scheduled_emails_fill()`
+  hands the HTML body to `npmp_scheduled_emails_swap_html()`, which writes `<a href="URL">URL</a>` for a `_url` or `_link`
+  tag, and keeps the plain address inside a tag, comment, link, button, or longer address, and after HTML it can't read.
+  Subjects stay plain. Pro passes the same function into its meeting marker fill, so keep its signature. With click
+  tracking on, `track_links()` treats the new link like `href="[join_link]"`. Unit `tests/test-email-link-anchors.php`.
+- **A calendar with no `group` gets "Subscribe in your calendar app"** (`npmp_calendar_subscribe_link_html()`, option
+  `npmp_calendar_subscribe_link`, unset = on, filter `npmp_calendar_subscribe_label`). Pro prints its own link on a group
+  calendar, so never print ours there. `?npmp-ical=1&category=slug` narrows the feed (an unknown slug matches nothing).
+  Unit `tests/test-calendar-subscribe.php`.
+- **Queue schema 4 adds `sent_via`** (`main` or `backup`, `npmp_newsletter_queue_has_route()`). Reports reads sends through
+  `NPMP_Newsletter_Stats::get_send_counts()`, one grouped query (cache key `npmp_sends_<id>`, cleared in `forget_counts()`).
+  Rows sent before it are NULL, so `get_backup_count()` returns null and screens show a dash, never 0. Pro calls these
+  behind `method_exists()`. Unit `tests/test-newsletter-send-counts.php`.
 - **The newsletter queue table has a schema version** (option `npmp_newsletter_queue_db_version`, constant
   `NPMP_NEWSLETTER_QUEUE_DB_VERSION`, since the release after 2026.11.26). The old `npmp_newsletter_queue_table_created`
   flag ran dbDelta once, so an existing table never got a new column. We upgrade from the drain (inside its lock) and

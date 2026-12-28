@@ -210,7 +210,7 @@ function wp_mail( $to, $subject, $message, $headers = '', $attachments = array()
 function dbDelta( $sql ) {
 	$GLOBALS['t_dbdelta'][] = $sql;
 	if ( $GLOBALS['t_alter_ok'] ) {
-		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at', 'last_error' ) ) );
+		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at', 'last_error', 'sent_via' ) ) );
 		$GLOBALS['wpdb']->indexes = array_unique( array_merge( $GLOBALS['wpdb']->indexes, array( 'status_queued' ) ) );
 	}
 	return array();
@@ -480,7 +480,7 @@ require_once dirname( __DIR__ ) . '/includes/npmp-subscription-preferences.php';
 function fresh() {
 	global $wpdb;
 	$wpdb                    = new T_Wpdb();
-	$wpdb->columns           = array_merge( $wpdb->columns, array( 'attempts', 'retry_at', 'last_error' ) );
+	$wpdb->columns           = array_merge( $wpdb->columns, array( 'attempts', 'retry_at', 'last_error', 'sent_via' ) );
 	$wpdb->indexes[]         = 'status_queued';
 	$GLOBALS['t_options']    = array(
 		'npmp_newsletter_rate_limit'       => 10,
