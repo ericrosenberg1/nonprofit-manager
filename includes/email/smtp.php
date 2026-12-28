@@ -80,8 +80,7 @@ add_action( 'phpmailer_init', 'npmp_email_apply_transport' );
 
 /**
  * Enforce the configured From address. Rewrites mail this plugin sends via
- * npmp_send_mail() (see includes/email/helpers.php) when force_from is on,
- * and every message on the site only when the admin turned on "Send all site
+ * npmp_send_mail() (see includes/email/helpers.php), and every message on the site only when the admin turned on "Send all site
  * email from this address" (from_all_mail). A plain wp_mail() call from core
  * WordPress or another plugin keeps its own From otherwise.
  *
@@ -95,11 +94,17 @@ function npmp_email_filter_from_address( $value ) {
 		return $value;
 	}
 
-	if ( empty( $settings['from_all_mail'] ) && empty( $settings['force_from'] ) ) {
+	$from = sanitize_email( $settings['from_email'] );
+
+	// Every save of Email Settings from 2.0.1 through 2026.12.12 stored
+	// force_from as 0, because the form had lost its checkbox. A site saved
+	// that way gets its own address back when the address is on the site's
+	// domain. Any other address (a Gmail one, say) keeps WordPress's, since
+	// mail servers often refuse it from a web host.
+	if ( empty( $settings['from_all_mail'] ) && empty( $settings['force_from'] ) && ! npmp_email_from_is_on_site_domain( $from ) ) {
 		return $value;
 	}
 
-	$from = sanitize_email( $settings['from_email'] );
 	return $from ?: $value;
 }
 add_filter( 'wp_mail_from', 'npmp_email_filter_from_address' );
@@ -115,10 +120,6 @@ function npmp_email_filter_from_name( $value ) {
 	$settings = npmp_email_get_settings();
 
 	if ( ! npmp_email_from_applies( $settings ) ) {
-		return $value;
-	}
-
-	if ( empty( $settings['from_all_mail'] ) && empty( $settings['force_from'] ) ) {
 		return $value;
 	}
 

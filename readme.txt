@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.12
+Stable tag: 2026.12.13
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -221,6 +221,12 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and payment methods
 
 == Changelog ==
+
+= 2026.12.13 =
+* Fixed your From address on Nonprofit Manager's own email when you send through WordPress's mailer.
+* Fixed the test email so you see when your main mail server refused it and your backup server sent it.
+* Fixed Failed Sends to list a bounced email while it waits for your backup server.
+* Explained how your cron schedule changes the newsletter sending rate.
 
 = 2026.12.12 =
 * Added repeating events: every week, 2 weeks, month (such as the first Monday), or year.
@@ -834,6 +840,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.13 =
+Update to fix your From address with WordPress's mailer, and to see when your main mail server refused a test email.
 
 = 2026.12.12 =
 Update to repeat an event every week, month, or year, add a subscribe link to your calendar, and see sent counts in Newsletter Reports.

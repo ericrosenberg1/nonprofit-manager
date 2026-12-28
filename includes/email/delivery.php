@@ -13,12 +13,13 @@ defined( 'ABSPATH' ) || exit;
  *
  * @param array|null $set Values to change, or null to read. Pass an empty
  *                        array to start over.
- * @return array{error:string,message_id:string,server_id:string,via:string,unsent:bool}
+ * @return array{error:string,message_id:string,server_id:string,via:string,main_error:string,unsent:bool}
  *         error      Why the send failed, '' when it didn't.
  *         message_id The email's Message-ID header, without the < and >.
  *         server_id  The ID the SMTP server gave the email, such as Postfix's
  *                    queue ID, '' when it gave none.
  *         via        'main', or 'backup' when an add-on's fallback sent it.
+ *         main_error Why the main server refused an email the fallback sent.
  *         unsent     After a failure, whether we know nobody got a copy. A
  *                    server that went quiet may have sent the email on.
  */
@@ -29,6 +30,7 @@ function npmp_mail_last_send( $set = null ) {
 		'message_id' => '',
 		'server_id'  => '',
 		'via'        => 'main',
+		'main_error' => '',
 		'unsent'     => false,
 	);
 	if ( null === $last || array() === $set ) {

@@ -333,8 +333,15 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   Amazon SES carry every message on the site either way. Before 2026.10.8 the transport called
   `setFrom()` on all site mail. Send plugin mail through `npmp_send_mail()`, never bare `wp_mail()`
   (`tests/test-mail-from-scope.php`, real-WordPress rig `tests/rig/mail-from-scope.php` with
-  `tests/rig/smtp-sink.py`). `force_from` and `set_return_path` have no checkbox, so every settings
-  save writes 0 to both.
+  `tests/rig/smtp-sink.py`). `force_from` and `set_return_path` lost their checkboxes in 2.0.1, and
+  every settings save through 2026.12.12 wrote 0 to both, so WordPress Default sent our mail as wordpress@. Since
+  2026.12.13 a save keeps the stored value, and a stored `force_from` of 0 still applies a From address on the site's
+  own domain (`npmp_email_from_is_on_site_domain()`). An address elsewhere, such as Gmail, keeps WordPress's From on
+  those sites, since DMARC can sink it.
+- **`npmp_send_mail()` returns true when the backup server sent the email.** To say the main server took it, check
+  `npmp_mail_last_send()['via']`, and read `main_error` for the main server's answer (Email Settings' test email).
+- **A bounced email waiting for the backup is `pending` with 0 tries and a `last_error`.** Failed Sends lists it on
+  that reason, so `resend_failed()` clears `last_error` only when someone clicked.
 - Amazon SES (provider `aws_ses`) sends over SMTP with the access key ID as login and the SMTP
   password derived from the IAM secret (`npmp_email_ses_smtp_password()`, AWS's SigV4 recipe),
   ports 587, 2587, 465, 2465. Before 2026.10.8 it fell back to PHP `mail()` without a word.
@@ -928,8 +935,6 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-
-* Explained how your cron schedule changes the newsletter sending rate.
 
 Pro (licence server changelog):
 

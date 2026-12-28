@@ -40,9 +40,7 @@ function npmp_render_email_settings_page() {
 
 		$new_settings['from_name']       = sanitize_text_field( wp_unslash( $_POST['npmp_email_from_name'] ?? '' ) );
 		$new_settings['from_email']      = sanitize_email( wp_unslash( $_POST['npmp_email_from_email'] ?? '' ) );
-		$new_settings['force_from']      = isset( $_POST['npmp_email_force_from'] ) ? 1 : 0;
 		$new_settings['from_all_mail']   = isset( $_POST['npmp_email_from_all_mail'] ) ? 1 : 0;
-		$new_settings['set_return_path'] = isset( $_POST['npmp_email_return_path'] ) ? 1 : 0;
 
 		$provider = sanitize_key( wp_unslash( $_POST['npmp_email_provider'] ?? 'wordpress' ) );
 
@@ -207,7 +205,12 @@ function npmp_render_email_settings_page() {
 			$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 			$success = npmp_send_mail( $to, $subject, nl2br( $message ), $headers );
 
-			if ( $success ) {
+			$sent_by = npmp_mail_last_send();
+			if ( $success && 'backup' === $sent_by['via'] ) {
+				// The email arrives, so without this nobody learns that the
+				// settings on this screen don't work.
+				$test_result = '<div class="notice notice-warning is-dismissible"><p>' . esc_html__( 'Your main mail server refused the test email, so we sent the test through your backup server. Fix the main server\'s settings below, then send another test. The main server\'s answer:', 'nonprofit-manager' ) . '<br><code class="npmp-error-detail">' . esc_html( '' !== $sent_by['main_error'] ? $sent_by['main_error'] : __( 'WordPress couldn\'t send this email and gave no reason.', 'nonprofit-manager' ) ) . '</code></p></div>';
+			} elseif ( $success ) {
 				$test_result = '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Your mail server accepted the test email. Check the inbox you sent it to, and the spam folder too.', 'nonprofit-manager' ) . '</p></div>';
 			} else {
 				$error_msg = esc_html__( 'Failed to send test email.', 'nonprofit-manager' );
