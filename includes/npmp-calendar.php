@@ -368,7 +368,7 @@ function npmp_render_events_dashboard() {
 			$location = $details['location'];
 
 			echo '<tr>';
-			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a></td>';
+			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a>' . npmp_event_repeat_mark( get_the_ID() ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in npmp_event_repeat_mark().
 			echo '<td>' . wp_kses_post( npmp_format_event_datetime( $details ) ) . '</td>';
 			echo '<td>' . esc_html( $location ? $location : '—' ) . '</td>';
 			npmp_events_overview_extra_cells( $extra_columns, get_the_ID() );
@@ -404,7 +404,7 @@ function npmp_render_events_dashboard() {
 			$location = $details['location'];
 
 			echo '<tr>';
-			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a></td>';
+			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a>' . npmp_event_repeat_mark( get_the_ID() ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in npmp_event_repeat_mark().
 			echo '<td>' . wp_kses_post( npmp_format_event_datetime( $details ) ) . '</td>';
 			echo '<td>' . esc_html( $location ? $location : '—' ) . '</td>';
 			npmp_events_overview_extra_cells( $extra_columns, get_the_ID() );

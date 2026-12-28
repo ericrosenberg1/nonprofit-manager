@@ -1,0 +1,29 @@
+/* The event editor's Repeat box. */
+.npmp-repeat-ends p {
+	margin: 6px 0;
+}
+.npmp-repeat #npmp-repeat-count,
+.npmp-repeat #npmp-repeat-add {
+	width: 64px;
+}
+.npmp-repeat #npmp-repeat-until {
+	max-width: 160px;
+}
+.npmp-repeat-dates {
+	border: 1px solid #dcdcde;
+	list-style-position: inside;
+	margin: 0 0 12px;
+	max-height: 180px;
+	overflow-y: auto;
+	padding: 6px 10px;
+}
+.npmp-repeat-dates li {
+	margin: 2px 0;
+}
+.npmp-repeat-note {
+	border-left: 4px solid #0f766e;
+	padding-left: 8px;
+}
+.npmp-repeat-message:empty {
+	display: none;
+}

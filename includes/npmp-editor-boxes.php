@@ -38,6 +38,7 @@ function npmp_sidebar_box_ids( $screen ) {
 	$ids = array(
 		'npmp_event'      => array(
 			'npmp-event-details',
+			'npmp-event-repeat',
 			'npmp-event-scheduled-email',
 			'npmp_event_email_template',
 			'npmp_social_share_box',
