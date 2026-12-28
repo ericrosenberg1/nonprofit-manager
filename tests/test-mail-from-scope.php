@@ -76,6 +76,14 @@ function sanitize_key( $key ) {
 function wp_strip_all_tags( $text ) {
 	return trim( strip_tags( (string) $text ) );
 }
+function home_url() {
+	return $GLOBALS['t_home'] ?? 'https://example.org';
+}
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	function wp_parse_url( $url, $part = -1 ) {
+		return parse_url( $url, $part );
+	}
+}
 function npmp_is_pro() {
 	return $GLOBALS['t_is_pro'];
 }
@@ -210,6 +218,30 @@ check( 'plugin mail: no SMTP', 'mail', $m->Mailer );
 $m = t_send( false );
 check( 'core mail: keeps WordPress From', 'wordpress@example.org', $m->From );
 
+echo "\nWordPress default mailer, saved with no From checkbox (Pete, 2026-12-28)\n";
+$saved = array_merge( $smtp_settings, array( 'provider' => 'wordpress', 'force_from' => 0 ) );
+update_option( 'npmp_email_settings', $saved );
+$m = t_send( true );
+check( 'an address on the site\'s domain goes out', 'hello@example.org', $m->From );
+check( 'with the configured name', 'Example Council', $m->FromName );
+check( 'core mail still keeps WordPress From', 'wordpress@example.org', t_send( false )->From );
+update_option( 'npmp_email_settings', array_merge( $saved, array( 'from_email' => 'club@gmail.com' ) ) );
+$m = t_send( true );
+check( 'an address elsewhere keeps WordPress From', 'wordpress@example.org', $m->From );
+check( 'and takes the configured name', 'Example Council', $m->FromName );
+foreach ( array( 'a@example.org' => true, 'a@mail.example.org' => true, 'a@notexample.org' => false, 'a@org' => false, '' => false ) as $address => $want ) {
+	check( "on the site's domain: '$address'", $want, npmp_email_from_is_on_site_domain( $address ) );
+}
+$GLOBALS['t_home'] = 'https://www.club.example.org';
+check( 'a site on a subdomain can use the main domain', true, npmp_email_from_is_on_site_domain( 'a@example.org' ) );
+$GLOBALS['t_home'] = 'https://example.org';
+$screen = (string) file_get_contents( dirname( __DIR__ ) . '/includes/npmp-email-settings.php' );
+preg_match_all( "/isset\( \\\$_POST\['(npmp_email_[a-z_]+)'\] \) \? 1 : 0/", $screen, $boxes );
+check( 'the form reads at least one checkbox', true, count( $boxes[1] ) > 0 );
+foreach ( $boxes[1] as $box ) {
+	check( "the form has the $box checkbox it reads", true, false !== strpos( $screen, 'name="' . $box . '"' ) );
+}
+
 echo "\nA sender name passed to npmp_send_mail()\n";
 update_option( 'npmp_email_settings', $smtp_settings );
 $m = t_send( true, array( 'From: Art Group <art@elsewhere.example>' ) );
@@ -269,8 +301,10 @@ npmp_mail_skip_main( '550 5.7.1 blocked' );
 check( 'the fallback sends it', true, npmp_send_mail( 'donor@example.org', 'Hi', 'Body' ) );
 check( 'with the earlier reason, and safe to send', array( array( 'donor@example.org', '550 5.7.1 blocked', true ) ), $GLOBALS['t_fallback'] );
 check( 'the main server never sees it', array(), $GLOBALS['t_sent'] );
+check( 'and we keep the main server\'s answer', '550 5.7.1 blocked', npmp_mail_last_send()['main_error'] );
 check( 'it counts as sent through the backup', array( '', 'backup' ), array( npmp_mail_last_send()['error'], npmp_mail_last_send()['via'] ) );
 npmp_send_mail( 'donor@example.org', 'Hi', 'Body' );
+check( 'with no answer left over', '', npmp_mail_last_send()['main_error'] );
 check( 'the next email goes to the main server', array( 1, 1 ), array( count( $GLOBALS['t_sent'] ), count( $GLOBALS['t_fallback'] ) ) );
 
 echo "\n$pass passed, $fail failed\n";

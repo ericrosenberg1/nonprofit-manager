@@ -174,6 +174,21 @@ function npmp_email_from_applies( $settings = null ) {
 }
 
 /**
+ * Whether an address is on this site's own domain, or a parent or subdomain.
+ *
+ * @param string $email Address.
+ * @return bool
+ */
+function npmp_email_from_is_on_site_domain( $email ) {
+	$domain = strtolower( (string) substr( (string) strrchr( (string) $email, '@' ), 1 ) );
+	$host   = preg_replace( '/^www\./', '', strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) );
+	if ( '' === $domain || '' === $host || false === strpos( $domain, '.' ) ) {
+		return false;
+	}
+	return $domain === $host || str_ends_with( $host, '.' . $domain ) || str_ends_with( $domain, '.' . $host );
+}
+
+/**
  * Send mail as Nonprofit Manager. Use this instead of calling wp_mail()
  * directly anywhere in the plugin, so the force_from setting (see
  * includes/email/smtp.php) only ever rewrites the plugin's own mail.
@@ -213,9 +228,10 @@ function npmp_send_mail( $to, $subject, $message, $headers = '', $attachments = 
 		 * @param array $mail to, subject, message, headers, attachments, as
 		 *                    passed to wp_mail().
 		 */
-		$sent = (bool) apply_filters( 'npmp_mail_fallback', false, compact( 'to', 'subject', 'message', 'headers', 'attachments' ) );
+		$refused = npmp_mail_last_send()['error'];
+		$sent    = (bool) apply_filters( 'npmp_mail_fallback', false, compact( 'to', 'subject', 'message', 'headers', 'attachments' ) );
 		if ( $sent ) {
-			npmp_mail_last_send( array( 'error' => '', 'via' => 'backup' ) );
+			npmp_mail_last_send( array( 'error' => '', 'via' => 'backup', 'main_error' => $refused ) );
 		}
 		return $sent;
 	} finally {

@@ -23,7 +23,9 @@ function npmp_failed_sends_query( $newsletter_id = 0, $paged = 1, $per_page = 50
 	$reason  = npmp_newsletter_queue_has_errors() ? 'q.last_error' : "''";
 	$tries   = $retries ? 'q.attempts' : '1';
 	$next    = $retries ? 'q.retry_at' : 'NULL';
-	$waiting = $retries ? "( q.status = 'pending' AND q.attempts > 0 )" : '0 = 1';
+	// A bounced email waiting for the backup server has a reason and no tries yet.
+	$bounced = npmp_newsletter_queue_has_errors() ? " OR q.last_error <> ''" : '';
+	$waiting = $retries ? "( q.status = 'pending' AND ( q.attempts > 0{$bounced} ) )" : '0 = 1';
 	$only    = $newsletter_id ? $wpdb->prepare( ' AND q.newsletter_id = %d', (int) $newsletter_id ) : '';
 
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQL.NotPrepared -- Fixed names and expressions, every value prepared. An admin screen read fresh.
@@ -141,7 +143,8 @@ function npmp_render_failed_sends() {
 			echo esc_html( $row->sent_at ? sprintf( __( 'Failed %s', 'nonprofit-manager' ), mysql2date( $format, $row->sent_at ) ) : __( 'Failed', 'nonprofit-manager' ) );
 		} else {
 			/* translators: %s: date and time. */
-			echo esc_html( sprintf( __( 'Next try %s', 'nonprofit-manager' ), get_date_from_gmt( (string) $row->next_try, $format ) ) );
+			$next = sprintf( __( 'Next try %s', 'nonprofit-manager' ), get_date_from_gmt( (string) $row->next_try, $format ) );
+			echo esc_html( 0 === (int) $row->tries ? __( 'Bounced.', 'nonprofit-manager' ) . ' ' . $next : $next );
 		}
 		echo '</td></tr>';
 	}

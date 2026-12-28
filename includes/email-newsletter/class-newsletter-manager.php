@@ -763,7 +763,9 @@ class NPMP_Newsletter_Manager {
 		if ( function_exists( 'npmp_newsletter_queue_has_retries' ) && npmp_newsletter_queue_has_retries() ) {
 			$fresh += array( 'attempts' => 0, 'retry_at' => null === $wait ? null : gmdate( 'Y-m-d H:i:s', time() + (int) $wait ) );
 		}
-		if ( function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors() ) {
+		// A resend nobody clicked keeps its reason, so Failed Sends can list
+		// the bounced address while it waits.
+		if ( null === $wait && function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors() ) {
 			$fresh['last_error'] = null;
 		}
 		// The next send records its own route.
