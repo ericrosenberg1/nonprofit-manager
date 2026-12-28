@@ -8,11 +8,11 @@ Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Save money and run your entire nonprofit in one place: donations, members, email newsletters, and events. Free WordPress plugin.
+Save money and run your nonprofit, church, or club in one place: donor management, donations, members, newsletters, and events. Free.
 
 == Description ==
 
-Save money and run your entire nonprofit, charity, church, club, or community group with one WordPress plugin. You get a nonprofit CRM for members and donors, one-time online donations, email newsletters, and an event calendar for free, with no trial and no time limit.
+Save money and run your entire nonprofit, charity, church, club, association, or community group with one WordPress plugin. You get a nonprofit CRM for member and donor management, one-time online donations, email newsletters, and an event calendar for free, with no trial and no time limit.
 
 On November 17, 2026, we added up the yearly prices of four paid tools for dues billing, monthly gifts and events, newsletters, and automatic emails, and got $1,190. With [Nonprofit Manager Pro](https://nonprofitmanager.app/pricing/?utm_source=wporg&utm_medium=readme), you can do those jobs for $47 a year on one site. [See each price](https://nonprofitmanager.app/save-money/?utm_source=wporg&utm_medium=readme).
 
@@ -147,6 +147,14 @@ Yes. You keep members and donors in one contact list with their levels, tags, an
 = Can a charity, church, or club use it? =
 
 Yes. You can use it for a charity, a church, a club, an association, or any other non-profit group. You don't need 501(c)(3) status to install the plugin.
+
+= Can I use it for donor management? =
+
+Yes. You keep every donor in the same list as your members, with their gifts and lifetime giving. You can bring donors and past gifts over from Zeffy, Givebutter, Donorbox, or a spreadsheet, then filter the list and send your donors a newsletter.
+
+= Can I send donation receipts? =
+
+With [Nonprofit Manager Pro](https://nonprofitmanager.app/pricing/?utm_source=wporg&utm_medium=readme), you can email each donor a thank-you with the gift amount and date. With the free plugin, your donors see your thank-you message on the page, and you see each Stripe gift in your Donations list.
 
 = Do you take a fee from donations? =
 
