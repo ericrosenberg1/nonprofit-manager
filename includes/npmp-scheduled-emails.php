@@ -289,7 +289,7 @@ function npmp_scheduled_emails_placeholder_help() {
 		'[event_time]'     => __( 'The time it starts', 'nonprofit-manager' ),
 		'[event_location]' => __( 'Where it is', 'nonprofit-manager' ),
 		'[event_url]'      => __( 'The event page on your site', 'nonprofit-manager' ),
-		'[join_link]'      => __( 'The event link (a meeting link, say), or the event page', 'nonprofit-manager' ),
+		'[join_link]'      => __( 'The event link (a meeting link, say), or the event page. We make a link like this clickable when you type the tag in your text', 'nonprofit-manager' ),
 		'[meeting_id]'     => __( 'The meeting ID. When the event has none, we take its whole line out of the email', 'nonprofit-manager' ),
 		'[passcode]'       => __( 'The meeting passcode. When the event has none, we take its whole line out of the email', 'nonprofit-manager' ),
 		'[ical_link]'      => sprintf( /* translators: %s: lowercase plural word for members, such as members. */ __( 'A calendar file %s can add to their calendar', 'nonprofit-manager' ), npmp_label( 'members_lc' ) ),
@@ -313,7 +313,9 @@ function npmp_scheduled_emails_placeholder_help() {
  * Values arrive raw. In HTML, link placeholders (names ending in _url or
  * _link) go through esc_url() and the rest through esc_html(). The block
  * editor's link box turns "[join_link]" into "http://[join_link]", so those
- * prefixed forms are swapped too.
+ * prefixed forms are swapped too. A link placeholder in the running text
+ * becomes a link (npmp_scheduled_emails_swap_html()), since some mail apps,
+ * Thunderbird on Android for one, leave a bare address unclickable.
  *
  * @param string $text Body or subject.
  * @param array  $map  '[placeholder]' => raw value.
@@ -371,6 +373,7 @@ function npmp_scheduled_emails_fill( $text, $map, $html = true ) {
 	}
 
 	$pairs = array();
+	$links = array();
 	foreach ( $map as $tag => $value ) {
 		$tag   = (string) $tag;
 		$value = (string) $value;
@@ -380,13 +383,108 @@ function npmp_scheduled_emails_fill( $text, $map, $html = true ) {
 			if ( $is_link ) {
 				$pairs[ 'http://' . $tag ]  = $value;
 				$pairs[ 'https://' . $tag ] = $value;
+				array_push( $links, $tag, 'http://' . $tag, 'https://' . $tag );
 			}
 		} else {
 			$value = trim( wp_strip_all_tags( $value ) );
 		}
 		$pairs[ $tag ] = $value;
 	}
-	return strtr( $text, $pairs );
+	return $html ? npmp_scheduled_emails_swap_html( $text, $pairs, $links ) : strtr( $text, $pairs );
+}
+
+/**
+ * Swap strings in an HTML body, and make a link of each address that stands in
+ * the running text: <a href="URL">URL</a>.
+ *
+ * Inside a tag, an attribute, a comment (a block's settings), a link, or a
+ * button, script, style, or similar element, the value goes in as it is, so we
+ * never nest a link or break an attribute. The same goes for an address that
+ * is part of a longer one, or a shortcode's attribute. After a tag we can't
+ * read (an unclosed quote), the rest of the body gets plain values too.
+ *
+ * Pro uses this for its meeting link marker.
+ *
+ * @param string   $html  Body.
+ * @param array    $pairs Search string => replacement, already escaped.
+ * @param string[] $links The search strings whose replacement is an address.
+ * @return string
+ */
+function npmp_scheduled_emails_swap_html( $html, $pairs, $links = array() ) {
+	$html = (string) $html;
+	if ( ! $pairs ) {
+		return $html;
+	}
+	$tag   = '<\/?[a-zA-Z][^\s\/>]*+(?:[\s\/]++|[^\s\/>"\'=<]++(?:\s*+=\s*+(?:"[^"]*+"|\'[^\']*+\'|[^\s>"\'<`]++))?+)*+>';
+	$parts = preg_split( '~(<!--.*?-->|<![^>]*+>|<\?[^>]*+>|' . $tag . ')~s', $html, -1, PREG_SPLIT_DELIM_CAPTURE );
+	if ( false === $parts ) {
+		return strtr( $html, $pairs );
+	}
+	$keys = array_map( 'strval', array_keys( $pairs ) );
+	usort(
+		$keys,
+		static function ( $a, $b ) {
+			return strlen( $b ) - strlen( $a );
+		}
+	);
+	$find = '~' . implode( '|', array_map( static function ( $k ) { return preg_quote( $k, '~' ); }, $keys ) ) . '~';
+
+	$in_link = false;
+	$inside  = ''; // The element we're in that can't hold a link.
+	$broken  = false;
+	$out     = '';
+	foreach ( $parts as $i => $part ) {
+		if ( $i % 2 ) {
+			if ( preg_match( '~^<(/?)([a-zA-Z][a-zA-Z0-9]*)~', $part, $m ) ) {
+				$name  = strtolower( $m[2] );
+				$close = '/' === $m[1];
+				if ( '' !== $inside ) {
+					if ( $close && $name === $inside ) {
+						$inside = '';
+					}
+				} elseif ( 'a' === $name ) {
+					$in_link = ! $close;
+				} elseif ( ! $close && in_array( $name, array( 'button', 'script', 'style', 'textarea', 'title', 'select', 'svg' ), true ) ) {
+					$inside = $name;
+				}
+			}
+			$out .= strtr( $part, $pairs );
+			continue;
+		}
+		if ( $broken || $in_link || '' !== $inside ) {
+			$out .= strtr( $part, $pairs );
+			continue;
+		}
+		// A "<" that starts a tag we couldn't read: stop making links there.
+		$rest = '';
+		if ( preg_match( '~<[a-zA-Z/!?]~', $part, $m, PREG_OFFSET_CAPTURE ) ) {
+			$broken = true;
+			$rest   = substr( $part, $m[0][1] );
+			$part   = substr( $part, 0, $m[0][1] );
+		}
+		$out .= (string) preg_replace_callback(
+			$find,
+			static function ( $m ) use ( $part, $pairs, $links ) {
+				list( $found, $at ) = $m[0];
+				$value = (string) $pairs[ $found ];
+				if ( '' === $value || ! in_array( $found, $links, true ) ) {
+					return $value;
+				}
+				$before = substr( $part, max( 0, $at - 2 ), min( 2, $at ) );
+				$after  = substr( $part, $at + strlen( $found ), 40 );
+				if ( preg_match( '~[=/?&]["\']?$~', $before ) || preg_match( '~^(?:[/#]|[?&][\w%.-]*=)~', $after ) ) {
+					return $value;
+				}
+				return '<a href="' . $value . '">' . $value . '</a>';
+			},
+			$part,
+			-1,
+			$count,
+			PREG_OFFSET_CAPTURE
+		);
+		$out .= strtr( $rest, $pairs );
+	}
+	return $out;
 }
 
 /**
