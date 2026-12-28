@@ -929,6 +929,7 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 
+* Explained how your cron schedule changes the newsletter sending rate.
 
 Pro (licence server changelog):
 

@@ -126,7 +126,7 @@ function npmp_register_newsletter_settings() {
         function () {
             $value = get_option('npmp_newsletter_rate_limit', 10);
             echo '<input type="number" id="npmp_newsletter_rate_limit" name="npmp_newsletter_rate_limit" value="' . esc_attr($value) . '" min="1" class="small-text" aria-describedby="npmp_newsletter_rate_limit_help" />';
-            echo '<p class="description" id="npmp_newsletter_rate_limit_help">' . esc_html__('Nonprofit Manager sends this many newsletter emails each minute. The default is 10, or 600 an hour. Lower it if your email provider limits how fast you can send.', 'nonprofit-manager') . '</p>';
+            echo '<p class="description" id="npmp_newsletter_rate_limit_help">' . esc_html__('Nonprofit Manager sends this many newsletter emails each minute. The default is 10, or 600 an hour. Lower it if your email provider limits how fast you can send. If your server runs wp-cron.php less often than every minute, you send this many each time it runs.', 'nonprofit-manager') . '</p>';
         },
         'npmp_newsletter_settings',
         'npmp_newsletter_main',
