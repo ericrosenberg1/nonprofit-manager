@@ -1096,6 +1096,24 @@ class NPMP_Newsletter_Manager {
 		$tracker = NPMP_Newsletter_Tracker::get_instance();
 		$dom     = new DOMDocument();
 
+		// An event email turns a bare [join_link] into a link whose text is the
+		// address (npmp_scheduled_emails_swap_html()). With a tracked address
+		// behind it, the text and the target differ, which mail apps flag as a
+		// scam, so set those links aside and put them back untouched.
+		$plain = array();
+		if ( get_post_meta( (int) $newsletter_id, '_npmp_newsletter_scheduled_event', true ) ) {
+			$aside = preg_replace_callback(
+				'~<a\b[^>]*\bhref="(https?://[^"]+)"[^>]*>\s*\1\s*</a>~i',
+				static function ( $m ) use ( &$plain ) {
+					$key           = '<!--npmp-plain-link-' . count( $plain ) . '-->';
+					$plain[ $key ] = $m[0];
+					return $key;
+				},
+				$content
+			);
+			$content = null === $aside ? $content : $aside;
+		}
+
 		// DOMDocument::loadHTML() assumes ISO-8859-1 without an explicit
 		// charset, which mangles multi-byte UTF-8 characters. The old fix
 		// was mb_convert_encoding( $content, 'HTML-ENTITIES', 'UTF-8' ), but
@@ -1126,7 +1144,7 @@ class NPMP_Newsletter_Manager {
 			}
 		}
 
-		return $content;
+		return $plain ? strtr( $content, $plain ) : $content;
 	}
 
 	/* ===================================================================

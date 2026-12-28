@@ -2449,7 +2449,7 @@ function npmp_render_event_settings_page() {
 	echo '<tr>';
 	echo '<th scope="row">' . esc_html__( 'Subscribing', 'nonprofit-manager' ) . '</th>';
 	echo '<td><label><input type="checkbox" name="npmp_calendar_subscribe_link" value="1"' . checked( $opt_sub, 1, false ) . '> ' . esc_html__( 'Show a Subscribe in your calendar app link on calendars', 'nonprofit-manager' ) . '</label>';
-	echo '<p class="description">' . esc_html__( 'Visitors can add your events to Google Calendar, Apple Calendar, Outlook, and other apps, and get your changes as you make them. A calendar with category="..." links to those categories only.', 'nonprofit-manager' ) . '</p></td>';
+	echo '<p class="description">' . esc_html__( 'Visitors can add your events to Google Calendar, Apple Calendar, Outlook, and other apps. They see your changes the next time their app checks. A calendar with category="..." links to those categories only.', 'nonprofit-manager' ) . '</p></td>';
 	echo '</tr>';
 
 	npmp_events_loop_render_settings_rows();

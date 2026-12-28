@@ -75,5 +75,26 @@ check( 'an empty value', '<p></p>', npmp_scheduled_emails_fill( '<p>[join_link]<
 check( 'a javascript address', '<p></p>', npmp_scheduled_emails_fill( '<p>[join_link]</p>', array( '[join_link]' => 'javascript:alert(1)' ) ) );
 check( 'a subject stays plain', "Join $url", npmp_scheduled_emails_fill( 'Join [join_link]', $map, false ) );
 
+echo "Click tracking\n";
+class NPMP_Newsletter_Tracker {
+	public static function get_instance() {
+		return new self();
+	}
+	public function create_tracked_url( $url, $newsletter_id, $user_id ) {
+		return 'https://example.org/?npmp_track=' . md5( $url );
+	}
+}
+function get_post_meta( $id, $key, $single = false ) {
+	return 5 === $id && '_npmp_newsletter_scheduled_event' === $key ? '12' : '';
+}
+require_once dirname( __DIR__ ) . '/includes/email-newsletter/class-newsletter-manager.php';
+$tracked = 'https://example.org/?npmp_track=' . md5( $url );
+$body    = "<p>$a and <a href=\"$url\">Join us</a></p>";
+check( 'an event email keeps the direct address behind a plain link', "<p>$a and <a href=\"$tracked\">Join us</a></p>", NPMP_Newsletter_Manager::track_links( $body, 5, 1 ) );
+check( 'with only plain links the body stays the same', "<p>$a $e</p>", NPMP_Newsletter_Manager::track_links( "<p>$a $e</p>", 5, 1 ) );
+check( 'a newsletter someone wrote tracks as before', "<p><a href=\"$tracked\">$url</a> and <a href=\"$tracked\">Join us</a></p>", NPMP_Newsletter_Manager::track_links( $body, 6, 1 ) );
+$amp = 'https://zoom.example/j/1?a=1&#038;b=2';
+check( 'an address with an ampersand', "<p><a href=\"$amp\">$amp</a></p>", NPMP_Newsletter_Manager::track_links( "<p><a href=\"$amp\">$amp</a></p>", 5, 1 ) );
+
 echo "\n$pass passed, $fail failed\n";
 exit( $fail ? 1 : 0 );
