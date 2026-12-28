@@ -62,7 +62,8 @@ update_option( 'npmp_newsletter_queue_db_version', '2' );
 delete_transient( 'npmp_newsletter_queue_db_retry_later' );
 npmp_maybe_create_newsletter_queue_table();
 $ok( 'the table gets last_error', null !== $wpdb->get_row( "SHOW COLUMNS FROM {$queue} LIKE 'last_error'" ) );
-$ok( 'and the version', '3' === get_option( 'npmp_newsletter_queue_db_version' ) );
+$ok( 'gets sent_via', null !== $wpdb->get_row( "SHOW COLUMNS FROM {$queue} LIKE 'sent_via'" ) );
+$ok( 'and the version', NPMP_NEWSLETTER_QUEUE_DB_VERSION === get_option( 'npmp_newsletter_queue_db_version' ) );
 $ok( 'and keeps its row', '1' === $wpdb->get_var( "SELECT COUNT(*) FROM {$queue} WHERE email = 'old@example.org' AND attempts = 4" ) );
 
 echo "A newsletter with two bad addresses\n";

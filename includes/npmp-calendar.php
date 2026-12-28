@@ -368,7 +368,7 @@ function npmp_render_events_dashboard() {
 			$location = $details['location'];
 
 			echo '<tr>';
-			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a></td>';
+			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a>' . npmp_event_repeat_mark( get_the_ID() ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in npmp_event_repeat_mark().
 			echo '<td>' . wp_kses_post( npmp_format_event_datetime( $details ) ) . '</td>';
 			echo '<td>' . esc_html( $location ? $location : '—' ) . '</td>';
 			npmp_events_overview_extra_cells( $extra_columns, get_the_ID() );
@@ -404,7 +404,7 @@ function npmp_render_events_dashboard() {
 			$location = $details['location'];
 
 			echo '<tr>';
-			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a></td>';
+			echo '<td><a href="' . esc_url( get_edit_post_link() ) . '">' . esc_html( get_the_title() ) . '</a>' . npmp_event_repeat_mark( get_the_ID() ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in npmp_event_repeat_mark().
 			echo '<td>' . wp_kses_post( npmp_format_event_datetime( $details ) ) . '</td>';
 			echo '<td>' . esc_html( $location ? $location : '—' ) . '</td>';
 			npmp_events_overview_extra_cells( $extra_columns, get_the_ID() );
@@ -867,7 +867,8 @@ function npmp_calendar_shortcode( $atts ) {
 	 *                       receives it.
 	 */
 	do_action( 'npmp_calendar_before_grid', $print_context );
-	$before_grid = (string) ob_get_clean();
+	// Where Pro puts a group calendar's own subscribe link.
+	$before_grid = npmp_calendar_subscribe_link_html( $print_context ) . (string) ob_get_clean();
 
 	$out  = '<div class="npmp-calendar-wrapper npmp-print-region" data-view="' . esc_attr( $view ) . '"' . $style . '>';
 	$out .= npmp_calendar_render_toolbar( $view, $anchor, $timezone, $category, $show_print );
@@ -877,6 +878,84 @@ function npmp_calendar_shortcode( $atts ) {
 	$out .= '</div>';
 
 	return $out;
+}
+
+/**
+ * The "Subscribe in your calendar app" link for a calendar that isn't
+ * narrowed to a group, pointing at the whole site's iCal feed, or at one
+ * category's when the calendar shows one. Pro prints its own link on a group
+ * calendar, so we print none there and no calendar gets two. The setting is
+ * option `npmp_calendar_subscribe_link`, and an unset option means on.
+ *
+ * @param array $context source, view, category, and atts.
+ * @return string
+ */
+function npmp_calendar_subscribe_link_html( $context ) {
+	if ( ! (int) get_option( 'npmp_calendar_subscribe_link', 1 ) ) {
+		return '';
+	}
+	$atts  = isset( $context['atts'] ) && is_array( $context['atts'] ) ? $context['atts'] : array();
+	$group = $atts['group'] ?? '';
+	if ( '' !== trim( is_array( $group ) ? implode( '', $group ) : (string) $group, " ,\t\n\r" ) ) {
+		return '';
+	}
+
+	$query    = array( 'npmp-ical' => '1' );
+	$category = trim( (string) ( $context['category'] ?? '' ) );
+	if ( '' !== $category ) {
+		$query['category'] = implode( ',', array_map( 'sanitize_title', explode( ',', $category ) ) );
+	}
+
+	/**
+	 * Filter the words of the calendar's subscribe link. Pro adds
+	 * "(all groups)" on a site whose groups have events.
+	 *
+	 * @param string $label   The words.
+	 * @param array  $context source, view, category, and atts.
+	 */
+	$label = (string) apply_filters( 'npmp_calendar_subscribe_label', __( 'Subscribe in your calendar app', 'nonprofit-manager' ), $context );
+
+	return '<p class="npmp-calendar-subscribe"><a href="' . esc_url( add_query_arg( $query, home_url( '/' ) ) ) . '" rel="nofollow">' . esc_html( $label ) . '</a></p>';
+}
+
+/**
+ * Narrow the iCal feed's query to ?category= (slugs, comma separated), the
+ * same events a [npmp_calendar category="..."] shows. A category that doesn't
+ * exist matches nothing, never everything, and every unknown one gives the
+ * same query, so they share one cached copy.
+ *
+ * @param array $args     WP_Query arguments.
+ * @param mixed $category The raw query value.
+ * @return array
+ */
+function npmp_calendar_ical_category_args( $args, $category ) {
+	if ( is_scalar( $category ) && '' === trim( (string) $category ) ) {
+		return $args;
+	}
+	$slugs = is_scalar( $category ) ? array_filter( array_map( 'sanitize_title', explode( ',', (string) $category ) ) ) : array();
+	$ids   = $slugs ? get_terms(
+		array(
+			'taxonomy'   => 'npmp_event_category',
+			'slug'       => array_values( $slugs ),
+			'hide_empty' => false,
+			'fields'     => 'ids',
+		)
+	) : array();
+	if ( ! is_array( $ids ) || ! $ids ) {
+		$args['post__in'] = array( 0 );
+		return $args;
+	}
+	$ids = array_map( 'intval', $ids );
+	sort( $ids );
+	// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Event categories are taxonomy filters.
+	$args['tax_query'] = array(
+		array(
+			'taxonomy' => 'npmp_event_category',
+			'field'    => 'term_id',
+			'terms'    => $ids,
+		),
+	);
+	return $args;
 }
 
 /**
@@ -2109,11 +2188,12 @@ function npmp_maybe_render_ical_feed() {
 		'order'          => 'ASC',
 	);
 
-	// Pro narrows the feed to one group (?npmp-ical=1&group=art) here. A
-	// narrowed feed caches under its own key, tied to a counter that every
-	// event save bumps, so it never serves the whole feed's copy.
+	// ?category= narrows the feed here, and Pro narrows it to one group
+	// (?npmp-ical=1&group=art) in the filter. A narrowed feed caches under its
+	// own key, tied to a counter that every event save bumps, so it never
+	// serves the whole feed's copy.
 	$filtered  = npmp_events_filter_query_args(
-		$args,
+		npmp_calendar_ical_category_args( $args, isset( $_GET['category'] ) ? wp_unslash( $_GET['category'] ) : '' ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Public read-only feed. sanitize_title() on each slug.
 		array(
 			'source'   => 'ical',
 			'view'     => 'list',
@@ -2223,6 +2303,7 @@ function npmp_render_event_settings_page() {
 		update_option( 'npmp_calendar_list_limit', max( 1, absint( wp_unslash( $_POST['npmp_calendar_list_limit'] ?? 10 ) ) ) );
 		update_option( 'npmp_calendar_list_show_past', empty( $_POST['npmp_calendar_list_show_past'] ) ? 0 : 1 );
 		update_option( 'npmp_calendar_print_button', empty( $_POST['npmp_calendar_print_button'] ) ? 0 : 1 );
+		update_option( 'npmp_calendar_subscribe_link', empty( $_POST['npmp_calendar_subscribe_link'] ) ? 0 : 1 );
 		npmp_events_loop_save_from_post();
 		npmp_calendar_save_appearance( isset( $_POST['npmp_calendar_appearance'] ) && is_array( $_POST['npmp_calendar_appearance'] ) ? wp_unslash( $_POST['npmp_calendar_appearance'] ) : array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each add-on sanitizes its own keys in npmp_calendar_save_appearance.
 	}
@@ -2321,6 +2402,7 @@ function npmp_render_event_settings_page() {
 	$opt_limit   = (int) get_option( 'npmp_calendar_list_limit', 10 );
 	$opt_past    = (int) get_option( 'npmp_calendar_list_show_past', 0 );
 	$opt_print   = npmp_calendar_print_site_enabled() ? 1 : 0;
+	$opt_sub     = (int) get_option( 'npmp_calendar_subscribe_link', 1 ) ? 1 : 0;
 	$view_labels = array(
 		'month' => __( 'Month grid', 'nonprofit-manager' ),
 		'week'  => __( 'Week', 'nonprofit-manager' ),
@@ -2362,6 +2444,12 @@ function npmp_render_event_settings_page() {
 	echo '<th scope="row">' . esc_html__( 'Printing', 'nonprofit-manager' ) . '</th>';
 	echo '<td><label><input type="checkbox" name="npmp_calendar_print_button" value="1"' . checked( $opt_print, 1, false ) . '> ' . esc_html__( 'Show a Print or save as PDF button on calendars', 'nonprofit-manager' ) . '</label>';
 	echo '<p class="description">' . esc_html__( 'Visitors can print a calendar or event list, or save it as a PDF from the print dialog. Your theme\'s header, menus, and sidebars stay off the printout. To hide the button on one calendar, add print="no" to its shortcode.', 'nonprofit-manager' ) . '</p></td>';
+	echo '</tr>';
+
+	echo '<tr>';
+	echo '<th scope="row">' . esc_html__( 'Subscribing', 'nonprofit-manager' ) . '</th>';
+	echo '<td><label><input type="checkbox" name="npmp_calendar_subscribe_link" value="1"' . checked( $opt_sub, 1, false ) . '> ' . esc_html__( 'Show a Subscribe in your calendar app link on calendars', 'nonprofit-manager' ) . '</label>';
+	echo '<p class="description">' . esc_html__( 'Visitors can add your events to Google Calendar, Apple Calendar, Outlook, and other apps. They see your changes the next time their app checks. A calendar with category="..." links to those categories only.', 'nonprofit-manager' ) . '</p></td>';
 	echo '</tr>';
 
 	npmp_events_loop_render_settings_rows();

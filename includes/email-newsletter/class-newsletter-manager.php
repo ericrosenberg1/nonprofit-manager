@@ -437,6 +437,7 @@ class NPMP_Newsletter_Manager {
 		$budget          = (float) apply_filters( 'npmp_mail_queue_batch_seconds', self::BATCH_SECONDS, 'newsletter' );
 		$delays          = $retries ? self::retry_delays() : array();
 		$has_errors      = function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors();
+		$has_route       = function_exists( 'npmp_newsletter_queue_has_route' ) && npmp_newsletter_queue_has_route();
 		$failed_in_a_row = 0;
 		// Rows the main server is out for count alone, so a backup server
 		// that's down never holds up everyone else.
@@ -587,6 +588,9 @@ class NPMP_Newsletter_Manager {
 			if ( $has_errors ) {
 				$data['last_error'] = $sent ? null : (string) $info['error'];
 			}
+			if ( $has_route && $sent ) {
+				$data['sent_via'] = 'backup' === ( $info['via'] ?? '' ) ? 'backup' : 'main';
+			}
 
 			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Dedicated queue table.
 				$table,
@@ -673,6 +677,7 @@ class NPMP_Newsletter_Manager {
 	public static function forget_counts( $newsletter_id ) {
 		wp_cache_delete( 'npmp_failed_' . (int) $newsletter_id, 'npmp_newsletters' );
 		wp_cache_delete( 'npmp_total_' . (int) $newsletter_id, 'npmp_newsletters' );
+		wp_cache_delete( 'npmp_sends_' . (int) $newsletter_id, 'npmp_newsletters' );
 	}
 
 	/**
@@ -760,6 +765,10 @@ class NPMP_Newsletter_Manager {
 		}
 		if ( function_exists( 'npmp_newsletter_queue_has_errors' ) && npmp_newsletter_queue_has_errors() ) {
 			$fresh['last_error'] = null;
+		}
+		// The next send records its own route.
+		if ( function_exists( 'npmp_newsletter_queue_has_route' ) && npmp_newsletter_queue_has_route() ) {
+			$fresh['sent_via'] = null;
 		}
 		$ids = null === $ids ? null : array_values( array_unique( array_filter( array_map( 'absint', (array) $ids ) ) ) );
 		if ( array() === $ids ) {
@@ -1087,6 +1096,24 @@ class NPMP_Newsletter_Manager {
 		$tracker = NPMP_Newsletter_Tracker::get_instance();
 		$dom     = new DOMDocument();
 
+		// An event email turns a bare [join_link] into a link whose text is the
+		// address (npmp_scheduled_emails_swap_html()). With a tracked address
+		// behind it, the text and the target differ, which mail apps flag as a
+		// scam, so set those links aside and put them back untouched.
+		$plain = array();
+		if ( get_post_meta( (int) $newsletter_id, '_npmp_newsletter_scheduled_event', true ) ) {
+			$aside = preg_replace_callback(
+				'~<a\b[^>]*\bhref="(https?://[^"]+)"[^>]*>\s*\1\s*</a>~i',
+				static function ( $m ) use ( &$plain ) {
+					$key           = '<!--npmp-plain-link-' . count( $plain ) . '-->';
+					$plain[ $key ] = $m[0];
+					return $key;
+				},
+				$content
+			);
+			$content = null === $aside ? $content : $aside;
+		}
+
 		// DOMDocument::loadHTML() assumes ISO-8859-1 without an explicit
 		// charset, which mangles multi-byte UTF-8 characters. The old fix
 		// was mb_convert_encoding( $content, 'HTML-ENTITIES', 'UTF-8' ), but
@@ -1117,7 +1144,7 @@ class NPMP_Newsletter_Manager {
 			}
 		}
 
-		return $content;
+		return $plain ? strtr( $content, $plain ) : $content;
 	}
 
 	/* ===================================================================

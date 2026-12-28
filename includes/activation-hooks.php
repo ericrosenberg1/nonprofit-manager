@@ -565,8 +565,10 @@ function npmp_create_contacts_table() {
  * waits and tries again, and the status_queued index the per-minute drain
  * reads.
  * 3 (the release after 2026.12.9): last_error, the reason a send failed.
+ * 4 (the release after 2026.12.11): sent_via, how a sent row went ('main' or
+ * 'backup'). Rows sent before it stay NULL.
  */
-const NPMP_NEWSLETTER_QUEUE_DB_VERSION = '3';
+const NPMP_NEWSLETTER_QUEUE_DB_VERSION = '4';
 
 /**
  * Create (or update) the newsletter queue table.
@@ -599,6 +601,7 @@ function npmp_create_newsletter_queue_table() {
 		attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		retry_at DATETIME NULL,
 		last_error VARCHAR(500) NULL,
+		sent_via VARCHAR(20) NULL,
 		PRIMARY KEY (id),
 		KEY newsletter_status (newsletter_id,status),
 		KEY status_queued (status,queued_at,id,retry_at)
@@ -635,7 +638,7 @@ function npmp_newsletter_queue_schema_complete() {
  */
 function npmp_newsletter_queue_schema_missing( $columns, $indexes ) {
 	$have = array_map( 'strtolower', array_merge( (array) $columns, (array) $indexes ) );
-	return array_values( array_diff( array( 'attempts', 'retry_at', 'status_queued', 'last_error' ), $have ) );
+	return array_values( array_diff( array( 'attempts', 'retry_at', 'status_queued', 'last_error', 'sent_via' ), $have ) );
 }
 
 /**
@@ -656,6 +659,16 @@ function npmp_newsletter_queue_has_retries() {
  */
 function npmp_newsletter_queue_has_errors() {
 	return (int) get_option( 'npmp_newsletter_queue_db_version', 0 ) >= 3;
+}
+
+/**
+ * Whether the queue table has sent_via (schema 4). Until it does, sends run as
+ * before and Reports shows no backup count.
+ *
+ * @return bool
+ */
+function npmp_newsletter_queue_has_route() {
+	return (int) get_option( 'npmp_newsletter_queue_db_version', 0 ) >= 4;
 }
 
 /**

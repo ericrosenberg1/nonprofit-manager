@@ -211,7 +211,7 @@ function wp_mail( $to, $subject, $message, $headers = '', $attachments = array()
 function dbDelta( $sql ) {
 	$GLOBALS['t_dbdelta'][] = $sql;
 	if ( $GLOBALS['t_alter_ok'] ) {
-		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at', 'last_error' ) ) );
+		$GLOBALS['wpdb']->columns = array_unique( array_merge( $GLOBALS['wpdb']->columns, array( 'attempts', 'retry_at', 'last_error', 'sent_via' ) ) );
 		$GLOBALS['wpdb']->indexes = array_unique( array_merge( $GLOBALS['wpdb']->indexes, array( 'status_queued' ) ) );
 	}
 	return array();
@@ -297,6 +297,9 @@ class T_Wpdb {
 				}
 			}
 			return null;
+		}
+		if ( 'SELECT newsletter_id FROM wp_npmp_newsletter_queue WHERE id = %d' === $sql ) {
+			return (string) ( $this->rows[ (int) $args[0] ]->newsletter_id ?? 0 );
 		}
 		throw new Exception( 'Unexpected get_var: ' . $sql );
 	}
@@ -410,6 +413,7 @@ class T_Wpdb {
 				'attempts'      => 0,
 				'retry_at'      => null,
 				'last_error'    => null,
+				'sent_via'      => null,
 			);
 		}
 	}
@@ -456,7 +460,7 @@ function fresh( $current = true ) {
 	$GLOBALS['t_dbdelta']    = array();
 	$GLOBALS['t_alter_ok']   = true;
 	if ( $current ) {
-		$wpdb->columns                                         = array_merge( $wpdb->columns, array( 'attempts', 'retry_at', 'last_error' ) );
+		$wpdb->columns                                         = array_merge( $wpdb->columns, array( 'attempts', 'retry_at', 'last_error', 'sent_via' ) );
 		$wpdb->indexes[]                                       = 'status_queued';
 		$GLOBALS['t_options']['npmp_newsletter_queue_db_version'] = NPMP_NEWSLETTER_QUEUE_DB_VERSION;
 	}
@@ -679,8 +683,8 @@ npmp_mail_queue_unlock( 'q' );
 check( 'cleared', false, isset( $wpdb->opts['npmp_queue_lock_q'] ) );
 
 echo "The table upgrade\n";
-check( 'a 2026.11.26 table lacks four things', array( 'attempts', 'retry_at', 'status_queued', 'last_error' ), npmp_newsletter_queue_schema_missing( array( 'id', 'newsletter_id', 'user_id', 'email', 'status', 'queued_at', 'sent_at' ), array( 'PRIMARY', 'newsletter_status' ) ) );
-check( 'a current one lacks nothing', array(), npmp_newsletter_queue_schema_missing( array( 'id', 'attempts', 'RETRY_AT', 'last_error' ), array( 'status_queued' ) ) );
+check( 'a 2026.11.26 table lacks five things', array( 'attempts', 'retry_at', 'status_queued', 'last_error', 'sent_via' ), npmp_newsletter_queue_schema_missing( array( 'id', 'newsletter_id', 'user_id', 'email', 'status', 'queued_at', 'sent_at' ), array( 'PRIMARY', 'newsletter_status' ) ) );
+check( 'a current one lacks nothing', array(), npmp_newsletter_queue_schema_missing( array( 'id', 'attempts', 'RETRY_AT', 'last_error', 'sent_via' ), array( 'status_queued' ) ) );
 
 fresh( false );
 $GLOBALS['t_options']['npmp_newsletter_queue_table_created'] = 1;
@@ -852,7 +856,28 @@ fresh();
 $GLOBALS['t_options']['npmp_newsletter_queue_db_version'] = '2';
 $wpdb->columns = array_values( array_diff( $wpdb->columns, array( 'last_error' ) ) );
 check( 'a schema 2 table upgrades', true, npmp_maybe_create_newsletter_queue_table() );
-check( 'to schema 3', array( '3', true ), array( get_option( 'npmp_newsletter_queue_db_version' ), npmp_newsletter_queue_has_errors() ) );
+check( 'to the current schema', array( NPMP_NEWSLETTER_QUEUE_DB_VERSION, true ), array( get_option( 'npmp_newsletter_queue_db_version' ), npmp_newsletter_queue_has_errors() ) );
+
+echo "Which server sent each row\n";
+fresh();
+$wpdb->seed( 7, array( 'ann@example.org', 'bob@example.org', 'cy@example.org' ) );
+$GLOBALS['t_mail_plan']['bob@example.org'] = array( 'server down' );
+$GLOBALS['t_mail_plan']['cy@example.org']  = array( 'server down' );
+add_filter( 'npmp_mail_fallback', static function ( $sent, $mail ) { return 'bob@example.org' === $mail['to']; } );
+drain();
+check( 'the main server\'s send says main', array( 'sent', 'main' ), array( $wpdb->row( 'ann@example.org' )->status, $wpdb->row( 'ann@example.org' )->sent_via ) );
+check( 'the backup server\'s send says backup', array( 'sent', 'backup' ), array( $wpdb->row( 'bob@example.org' )->status, $wpdb->row( 'bob@example.org' )->sent_via ) );
+check( 'a row that didn\'t go has none', array( 'pending', null ), array( $wpdb->row( 'cy@example.org' )->status, $wpdb->row( 'cy@example.org' )->sent_via ) );
+NPMP_Newsletter_Manager::mark_bounced( $wpdb->row( 'bob@example.org' )->id, 'bounced' );
+check( 'a bounce keeps which server sent it', array( 'failed', 'backup' ), array( $wpdb->row( 'bob@example.org' )->status, $wpdb->row( 'bob@example.org' )->sent_via ) );
+
+fresh();
+$GLOBALS['t_options']['npmp_newsletter_queue_db_version'] = '3';
+$GLOBALS['t_transients']['npmp_newsletter_queue_db_retry_later'] = 1;
+$wpdb->columns = array_values( array_diff( $wpdb->columns, array( 'sent_via' ) ) );
+$wpdb->seed( 7, array( 'ann@example.org' ) );
+drain();
+check( 'until the table has the column, sending works as before', 'sent', $wpdb->row( 'ann@example.org' )->status );
 
 echo "Retrying for about a day\n";
 fresh();

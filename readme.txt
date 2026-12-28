@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.11
+Stable tag: 2026.12.12
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -63,7 +63,8 @@ Everything without an asterisk is free. Features marked with an asterisk (*) com
 **Events**
 
 * Event calendar with Month, Week, and List views, plus Calendar and Events blocks for any page, with list, grid, cards, and mosaic layouts
-* iCal feed, quick-add from the dashboard, and one-click convert of any post or page into an event
+* Repeating events, such as a meeting on the first Monday of every month, with event emails for each date
+* iCal feed with a subscribe link on your calendar, quick-add from the dashboard, and one-click convert of any post or page into an event
 * A Print or save as PDF button on calendars and event lists, with a setting to turn it off
 * Move your events over from The Events Calendar, review each one, and keep redirects from the old event URLs
 * Print or save as PDF any admin list or report*
@@ -220,6 +221,13 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and payment methods
 
 == Changelog ==
+
+= 2026.12.12 =
+* Added repeating events: every week, 2 weeks, month (such as the first Monday), or year.
+* Added a "Subscribe in your calendar app" link to calendars, and iCal feeds by category.
+* Added sent and backup server counts to Newsletter Reports.
+* Made [join_link] and other link tags clickable in event emails.
+* Fixed email schedule updates for sites with more than 500 upcoming events.
 
 = 2026.12.11 =
 * Added support for backup server tests in Pro.
@@ -826,6 +834,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.12 =
+Update to repeat an event every week, month, or year, add a subscribe link to your calendar, and see sent counts in Newsletter Reports.
 
 = 2026.12.11 =
 Update for the backup server test and the resend after a bounce in Nonprofit Manager Pro. The free features stay the same.
