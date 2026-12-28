@@ -1517,7 +1517,9 @@ function npmp_scheduled_emails_sync_upcoming_events() {
 		array(
 			'post_type'      => 'npmp_event',
 			'post_status'    => 'publish',
-			'posts_per_page' => 500,
+			// Every one: 50 groups with a year of monthly meetings are 600
+			// events, and a limit left the rest on the old settings.
+			'posts_per_page' => -1,
 			'fields'         => 'ids',
 			'no_found_rows'  => true,
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Event start is the only date an event has.

@@ -282,11 +282,12 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   fallback (one use, then cleared), and filter `npmp_newsletter_row_main_refused` does the same for one queue row. SMTP without a login needs `no_login`, set on an Email Settings save, so an older site keeps its
   route. Unit `tests/test-newsletter-queue-retry.php`
   and `tests/test-mail-from-scope.php`, rig `tests/rig/failed-sends.php`.
-- **A link tag in an email's running text becomes a link** (release after 2026.12.11). `npmp_scheduled_emails_fill()`
+- **A link tag in an email's running text becomes a link** (release 2026.12.12). `npmp_scheduled_emails_fill()`
   hands the HTML body to `npmp_scheduled_emails_swap_html()`, which writes `<a href="URL">URL</a>` for a `_url` or `_link`
   tag, and keeps the plain address inside a tag, comment, link, button, or longer address, and after HTML it can't read.
   Subjects stay plain. Pro passes the same function into its meeting marker fill, so keep its signature. With click
-  tracking on, `track_links()` treats the new link like `href="[join_link]"`. Unit `tests/test-email-link-anchors.php`.
+  tracking on, `track_links()` leaves an event email's link alone when its text is its address, since a visible Zoom
+  address over a tracking address looks like a scam to mail apps. Unit `tests/test-email-link-anchors.php`.
 - **A calendar with no `group` gets "Subscribe in your calendar app"** (`npmp_calendar_subscribe_link_html()`, option
   `npmp_calendar_subscribe_link`, unset = on, filter `npmp_calendar_subscribe_label`). Pro prints its own link on a group
   calendar, so never print ours there. `?npmp-ical=1&category=slug` narrows the feed (an unknown slug matches nothing).
@@ -900,7 +901,7 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   `tests/rig/abilities.php` (phases seed, off, enable, on, http with the adapter and an application password, clean).
 - The X share uses OAuth 1.0a with HMAC-SHA1 (`includes/social-sharing/networks/x-twitter.php`).
   Never exercised against the live X API.
-- **Repeating events** (`includes/npmp-event-repeat.php`, since the release after 2026.12.11). Every
+- **Repeating events** (`includes/npmp-event-repeat.php`, since the release 2026.12.12). Every
   date is its own `npmp_event` post, made when someone first publishes or schedules an event with
   `_npmp_repeat` on it. `_npmp_series_id` links them and locks the pattern, and `_npmp_series_copy`
   marks every date but the first. Rules that are easy to break:
@@ -928,7 +929,6 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 
-- New: Repeat an event every week, every 2 weeks, every month, or every year. Pick "first Monday" once, and you get a separate event for each date, each with its own event emails.
 
 Pro (licence server changelog):
 
