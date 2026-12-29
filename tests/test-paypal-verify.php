@@ -113,6 +113,7 @@ function created_order( $merchant = 'OURMERCHANT1' ) {
 
 // The order currency is checked against the site currency.
 require_once __DIR__ . '/../includes/npmp-currency.php';
+require_once __DIR__ . '/../includes/payments/npmp-gateway-rules.php';
 
 // Take the three functions out of a file that needs WordPress to load.
 $src = file_get_contents( __DIR__ . '/../includes/payments/npmp-payment-gateways.php' );
@@ -148,13 +149,15 @@ function calls( $route ) {
 
 $merchant_option = 'npmp_paypal_merchant_' . md5( 'live|LIVECLIENT' );
 
-echo "\n== 1. No API secret: legacy unverified path ==\n";
-reset_site();
-unset( $GLOBALS['t_options']['npmp_paypal_live_secret'] );
-list( $r, $data ) = verify();
-check( 'accepted without verification', true, $r );
-check( 'order data left null so the caller knows', null, $data );
-check( 'PayPal never called', 0, count( $GLOBALS['t_calls'] ) );
+echo "\n== 1. No API credentials: refused ==\n";
+foreach ( array( 'npmp_paypal_live_secret', 'npmp_paypal_live_client_id' ) as $missing ) {
+	reset_site();
+	unset( $GLOBALS['t_options'][ $missing ] );
+	list( $r, $data ) = verify();
+	check( "$missing missing: refused", 'npmp_paypal_no_credentials', $r );
+	check( 'order data stays null', null, $data );
+	check( 'PayPal never called', 0, count( $GLOBALS['t_calls'] ) );
+}
 
 echo "\n== 2. Order id is sanitized before it reaches a URL ==\n";
 reset_site();

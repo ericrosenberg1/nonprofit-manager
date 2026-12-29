@@ -1128,6 +1128,10 @@ function npmp_payment_setup_gaps( $enabled, $is_pro ) {
 		if ( '' === trim( (string) $client ) ) {
 			$gaps[] = __( 'The PayPal API is on, but you haven\'t saved a client ID for the mode you picked, so its buttons won\'t show. Add it below.', 'nonprofit-manager' );
 		}
+		$secret = get_option( $sandbox ? 'npmp_paypal_sandbox_secret' : 'npmp_paypal_live_secret', '' );
+		if ( '' === trim( (string) $secret ) ) {
+			$gaps[] = __( 'The PayPal API secret is missing. We hide the PayPal API buttons until you save the secret key for the mode you picked. Add it below.', 'nonprofit-manager' );
+		}
 	}
 
 	return $gaps;
@@ -1187,7 +1191,8 @@ function npmp_render_donation_form() {
 	}
 
 	// Venmo only moves US dollars, so it drops out on any other currency.
-	$enabled_gateways = npmp_filter_gateways_for_currency( $enabled_gateways );
+	// The PayPal API drops out while its secret is missing.
+	$enabled_gateways = npmp_drop_unverifiable_gateways( npmp_filter_gateways_for_currency( $enabled_gateways ) );
 
 	// If no gateways are enabled, show message
 	if ( empty( $enabled_gateways ) ) {
