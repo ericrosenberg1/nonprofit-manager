@@ -936,7 +936,12 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 
+* Fixed PayPal gift records so one PayPal order records once.
+* Fixed newsletter privacy in the WordPress REST API.
+
 Pro (licence server changelog):
+
+* Fixed the personal data export to read custom field text as stored.
 
 ## Releasing: three systems, always in this order
 
