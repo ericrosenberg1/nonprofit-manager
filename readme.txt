@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.13
+Stable tag: 2026.12.14
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -221,6 +221,11 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and payment methods
 
 == Changelog ==
+
+= 2026.12.14 =
+* Fixed newsletter privacy in the WordPress REST API.
+* Fixed PayPal gift records so one PayPal order records once.
+* Hid the PayPal API buttons until you save your PayPal secret key.
 
 = 2026.12.13 =
 * Fixed your From address on Nonprofit Manager's own email when you send through WordPress's mailer.
@@ -840,6 +845,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.14 =
+Security update for every site. Logged-out visitors can no longer read your newsletters through the WordPress REST API. If you use the PayPal API with Pro, save your PayPal secret key to keep its buttons. PayPal email buttons work as before.
 
 = 2026.12.13 =
 Update to fix your From address with WordPress's mailer, and to see when your main mail server refused a test email.
