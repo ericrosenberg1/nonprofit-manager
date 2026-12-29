@@ -999,6 +999,14 @@ function npmp_ajax_log_donation() {
 		wp_send_json_error( array( 'message' => __( 'We could not verify this payment with PayPal. If you completed the donation, please contact us.', 'nonprofit-manager' ) ) );
 	}
 
+	// PayPal order ids use only these characters. We refuse any other text
+	// here, before the look for a duplicate, so we look for the same id that
+	// we ask PayPal about.
+	if ( ! preg_match( '/\A[A-Za-z0-9_-]+\z/', $transaction_id ) ) {
+		npmp_payment_debug_log( 'donation log rejected: malformed order id' );
+		wp_send_json_error( array( 'message' => __( 'We could not verify this payment with PayPal. If you completed the donation, please contact us.', 'nonprofit-manager' ) ) );
+	}
+
 	// A PayPal order already recorded is a replay (a double-fired onApprove,
 	// or someone re-posting a real order id). Answer as the first call did
 	// without re-verifying, re-logging the verification row, or emailing the
@@ -1020,6 +1028,13 @@ function npmp_ajax_log_donation() {
 			npmp_payment_debug_log( 'donation log rejected: ' . $verified->get_error_code() );
 			wp_send_json_error( array( 'message' => __( 'We could not verify this payment with PayPal. If you completed the donation, please contact us.', 'nonprofit-manager' ) ) );
 		}
+	}
+
+	// Record the id as PayPal spells it, so two spellings of one order share
+	// one record. The look below and the lock in log_donation() both use it.
+	$paypal_order_id = is_array( $paypal_order_data ) && is_string( $paypal_order_data['id'] ?? null ) ? sanitize_text_field( $paypal_order_data['id'] ) : '';
+	if ( '' !== $paypal_order_id ) {
+		$transaction_id = $paypal_order_id;
 	}
 
 	try {
