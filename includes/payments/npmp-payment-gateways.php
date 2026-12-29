@@ -47,8 +47,8 @@ function npmp_render_gateway_donation_form( $gateway ) {
  * @return string HTML form output.
  */
 function npmp_render_multi_gateway_donation_form( $gateways ) {
-	// Venmo only moves US dollars.
-	$gateways = npmp_filter_gateways_for_currency( $gateways );
+	// Venmo only moves US dollars, and the PayPal API needs its secret.
+	$gateways = npmp_drop_unverifiable_gateways( npmp_filter_gateways_for_currency( $gateways ) );
 
 	if ( empty( $gateways ) ) {
 		return '<div class="npmp-donation-form npmp-donation-form--inactive"><p>' . esc_html__( 'No payment gateways configured.', 'nonprofit-manager' ) . '</p></div>';
@@ -684,7 +684,7 @@ function npmp_render_paypal_api_form() {
 	$mode      = get_option( 'npmp_paypal_mode', 'live' );
 	$client_id = 'sandbox' === $mode ? get_option( 'npmp_paypal_sandbox_client_id', '' ) : get_option( 'npmp_paypal_live_client_id', '' );
 
-	if ( empty( $client_id ) ) {
+	if ( empty( $client_id ) || ! npmp_paypal_api_secret_saved() ) {
 		return '<div class="npmp-donation-form npmp-donation-form--inactive"><p>' . esc_html__( 'PayPal API is not configured. Please contact the administrator.', 'nonprofit-manager' ) . '</p></div>';
 	}
 
@@ -989,13 +989,20 @@ function npmp_ajax_log_donation() {
 	}
 
 	// Both PayPal buttons post the id of the order PayPal just captured, so a
-	// claim with no order can't be a real gift. Without an API secret it would
-	// record with nothing to dedupe on. We refuse only claims like this one
-	// and never add a per-visitor or per-site cap here: the buttons post each
+	// claim with no order can't be a real gift. We refuse only claims we can't
+	// check and never add a per-visitor or per-site cap here: the buttons post each
 	// paid order once and ignore our answer, so a cap would lose a real gift
 	// from a donor who shares an address with someone abusing the form.
 	if ( '' === $transaction_id ) {
 		npmp_payment_debug_log( 'donation log rejected: no order id' );
+		wp_send_json_error( array( 'message' => __( 'We could not verify this payment with PayPal. If you completed the donation, please contact us.', 'nonprofit-manager' ) ) );
+	}
+
+	// PayPal order ids use only these characters. We refuse any other text
+	// here, before the look for a duplicate, so we look for the same id that
+	// we ask PayPal about.
+	if ( ! preg_match( '/\A[A-Za-z0-9_-]+\z/', $transaction_id ) ) {
+		npmp_payment_debug_log( 'donation log rejected: malformed order id' );
 		wp_send_json_error( array( 'message' => __( 'We could not verify this payment with PayPal. If you completed the donation, please contact us.', 'nonprofit-manager' ) ) );
 	}
 
@@ -1022,6 +1029,13 @@ function npmp_ajax_log_donation() {
 		}
 	}
 
+	// Record the id as PayPal spells it, so two spellings of one order share
+	// one record. The look below and the lock in log_donation() both use it.
+	$paypal_order_id = is_array( $paypal_order_data ) && is_string( $paypal_order_data['id'] ?? null ) ? sanitize_text_field( $paypal_order_data['id'] ) : '';
+	if ( '' !== $paypal_order_id ) {
+		$transaction_id = $paypal_order_id;
+	}
+
 	try {
 		$donation_manager = NPMP_Donation_Manager::get_instance();
 
@@ -1035,8 +1049,6 @@ function npmp_ajax_log_donation() {
 
 		// The currency PayPal says it captured, when the order was checked
 		// against PayPal (verification already refused any other currency).
-		// Without API credentials there is nothing to read, and the order was
-		// created in the site currency.
 		$currency = npmp_normalize_currency_code( $paypal_order_data['purchase_units'][0]['amount']['currency_code'] ?? '' );
 		if ( '' === $currency ) {
 			$currency = npmp_currency();
@@ -1104,7 +1116,7 @@ function npmp_ajax_log_donation() {
 				sprintf(
 					'donation %d captured via paypal_api, verified=%s',
 					(int) $donation_id,
-					null !== $paypal_order_data ? 'yes' : 'no (no API credentials configured)'
+					null !== $paypal_order_data ? 'yes' : 'no'
 				)
 			);
 		}
@@ -1686,14 +1698,15 @@ function npmp_payment_debug_log( $message ) {
  * The PayPal Smart Buttons flow captures in the browser and then reports the
  * result to our AJAX logger. Without this check, anyone holding the public
  * page nonce could report fake captures, creating donation records and
- * triggering thank-you emails with no payment. When API credentials are
- * configured we confirm the order is COMPLETED and covers the claimed amount.
+ * triggering thank-you emails with no payment. We confirm the order is
+ * COMPLETED and covers the claimed amount. With no API credentials saved we
+ * can't ask PayPal, so we refuse. The buttons stay hidden in that state
+ * (npmp_drop_unverifiable_gateways()), so no donor pays through them.
  *
  * @param string     $order_id   PayPal order id from the client.
  * @param float      $amount     Claimed donation amount.
- * @param array|null $order_data Output. Set to PayPal's decoded order response when a
- *                                real API check ran and passed. Left null when verification
- *                                was skipped (no API credentials) or failed.
+ * @param array|null $order_data Output. Set to PayPal's decoded order response when the
+ *                                check passed. Left null when we refuse.
  * @return true|WP_Error True when verified. WP_Error when PayPal refuses or the order doesn't match.
  */
 function npmp_paypal_verify_order( $order_id, $amount, &$order_data = null ) {
@@ -1703,12 +1716,8 @@ function npmp_paypal_verify_order( $order_id, $amount, &$order_data = null ) {
 	$client_id = 'sandbox' === $mode ? get_option( 'npmp_paypal_sandbox_client_id', '' ) : get_option( 'npmp_paypal_live_client_id', '' );
 	$secret    = 'sandbox' === $mode ? get_option( 'npmp_paypal_sandbox_secret', '' ) : get_option( 'npmp_paypal_live_secret', '' );
 
-	if ( ! $client_id || ! $secret ) {
-		// No API secret on file: verification is impossible, keep legacy
-		// behavior rather than breaking existing installs. The settings page
-		// encourages adding the secret. $order_data stays null so the caller
-		// can tell this donation was never actually checked against PayPal.
-		return true;
+	if ( ! $client_id || ! npmp_paypal_api_secret_saved() ) {
+		return new WP_Error( 'npmp_paypal_no_credentials', __( 'PayPal is not set up on this site, so we could not check the donation.', 'nonprofit-manager' ) );
 	}
 
 	$order_id = preg_replace( '/[^A-Za-z0-9\-_]/', '', (string) $order_id );
@@ -2112,53 +2121,42 @@ function npmp_add_donor_to_membership( $email, $name = '' ) {
 }
 
 /**
- * Warn when PayPal donations are being accepted but cannot be verified.
+ * Tell administrators the PayPal API secret is missing.
  *
- * npmp_paypal_verify_order() deliberately returns true when no API secret is
- * saved, because failing closed there would stop a site recording genuine
- * donations it has no way to check -- donors would pay and the organization
- * would have no record. The trade-off is that on such a site the donation-
- * logging endpoint accepts whatever it is handed, so a fake donation can be
- * recorded without a payment behind it.
- *
- * That trade-off is only defensible if the site owner knows about it, and
- * nothing surfaced it before: the donation record already carries
- * verified => false, but nobody reads raw post meta. This puts it on screen.
+ * With the PayPal API on and no secret saved for the mode in use, we hide its
+ * buttons and refuse its gifts, so the owner has to hear about it. A site that
+ * uses only the PayPal email button never sees this.
  */
 function npmp_paypal_verification_admin_notice() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
 
+	// Payment Settings lists the same gap itself (npmp_payment_setup_gaps()),
+	// after it saves, so a notice printed up here before the save would still
+	// ask for a secret the owner just added.
 	$screen = get_current_screen();
-	if ( ! $screen ) {
+	if ( ! $screen || false !== strpos( (string) $screen->id, 'npmp_payment_settings' ) ) {
 		return;
 	}
 
-	// Only the PayPal REST gateway routes through npmp_paypal_verify_order(),
-	// and its form renders only with Pro active. A site that turned Pro off
-	// takes no PayPal API gifts, so there is nothing to warn about.
+	// The PayPal API form renders only with Pro active. A site that turned Pro
+	// off takes no PayPal API gifts, so there is nothing to warn about.
 	if ( ! npmp_is_pro() ) {
 		return;
 	}
 	$enabled = get_option( 'npmp_enabled_payment_gateways', array() );
-	if ( ! is_array( $enabled ) || ! in_array( 'paypal_api', $enabled, true ) ) {
-		return;
+	if ( empty( $enabled ) ) {
+		$enabled = array( get_option( 'npmp_payment_gateway', '' ) );
 	}
-
-	$mode   = get_option( 'npmp_paypal_mode', 'live' );
-	$secret = 'sandbox' === $mode
-		? get_option( 'npmp_paypal_sandbox_secret', '' )
-		: get_option( 'npmp_paypal_live_secret', '' );
-
-	if ( $secret ) {
+	if ( ! is_array( $enabled ) || ! in_array( 'paypal_api', $enabled, true ) || npmp_paypal_api_secret_saved() ) {
 		return;
 	}
 
 	printf(
-		'<div class="notice notice-warning"><p><strong>%1$s</strong> %2$s</p><p><a href="%3$s">%4$s</a></p></div>',
-		esc_html__( 'Nonprofit Manager can\'t check your PayPal donations.', 'nonprofit-manager' ),
-		esc_html__( 'You haven\'t saved a PayPal API secret, so the plugin records each PayPal donation without asking PayPal about it first. You\'ll still get every genuine gift, but someone could also submit a fake one. Add your PayPal API secret in Payment Settings to turn the check on.', 'nonprofit-manager' ),
+		'<div class="notice notice-error"><p><strong>%1$s</strong> %2$s</p><p><a href="%3$s">%4$s</a></p></div>',
+		esc_html__( 'Your PayPal API secret is missing.', 'nonprofit-manager' ),
+		esc_html__( 'You turned on the PayPal API but haven\'t saved the secret key for the mode you picked, so we hid its buttons from donors. Add the secret key in Payment Settings to bring them back.', 'nonprofit-manager' ),
 		esc_url( admin_url( 'admin.php?page=npmp_payment_settings' ) ),
 		esc_html__( 'Open Payment Settings', 'nonprofit-manager' )
 	);

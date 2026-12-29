@@ -155,8 +155,50 @@ $ids = get_posts( array( 'post_type' => 'npmp_contact', 'post_status' => 'publis
 rig_check( 'digest query keeps the subscribed contact', true, in_array( (int) $m->id, array_map( 'intval', $ids ), true ) );
 rig_check( 'digest query drops the unsubscribed one', false, in_array( (int) $sub_row->id, array_map( 'intval', $ids ), true ) );
 
+echo "== PayPal API with no secret ==\n";
+$rig_pp_keep = array();
+foreach ( array( 'npmp_enabled_payment_gateways', 'npmp_paypal_email', 'npmp_paypal_mode', 'npmp_paypal_live_client_id', 'npmp_paypal_live_secret' ) as $opt ) {
+	$rig_pp_keep[ $opt ] = get_option( $opt, null );
+}
+require_once ABSPATH . 'wp-admin/includes/admin.php';
+$rig_notice = function () {
+	wp_set_current_user( 1 );
+	set_current_screen( 'dashboard' );
+	ob_start();
+	npmp_paypal_verification_admin_notice();
+	return ob_get_clean();
+};
+$rig_api_button = function () { return false !== strpos( do_shortcode( '[npmp_donation_form]' ), 'paypal.Buttons' ); };
+update_option( 'npmp_paypal_mode', 'live' );
+update_option( 'npmp_paypal_live_client_id', 'RIGCLIENT' );
+update_option( 'npmp_paypal_email', 'giving@example.org' );
+delete_option( 'npmp_paypal_live_secret' );
+update_option( 'npmp_enabled_payment_gateways', array( 'paypal_link' ) );
+rig_check( 'PayPal email only: the button shows', true, false !== strpos( do_shortcode( '[npmp_donation_form]' ), 'giving@example.org' ) );
+rig_check( 'PayPal email only: no notice', '', $rig_notice() );
+update_option( 'npmp_enabled_payment_gateways', array( 'paypal_link', 'paypal_api' ) );
+rig_check( 'both on: the email button stays', true, false !== strpos( do_shortcode( '[npmp_donation_form]' ), 'giving@example.org' ) );
+rig_check( 'both on: the API button goes', false, $rig_api_button() );
+rig_check( 'the Dashboard says the secret is missing', true, false !== strpos( $rig_notice(), 'secret is missing' ) );
+$_POST = array( 'nonce' => wp_create_nonce( 'npmp_donation' ), 'email' => 'rig-unchecked@example.org', 'amount' => '5', 'gateway' => 'paypal_api', 'transaction_id' => 'RIGNOSECRET' . wp_rand() );
+$r = rig_ajax( 'npmp_ajax_log_donation' );
+rig_check( 'a posted order is refused', false, $r['success'] ?? null );
+rig_check( 'and records nothing', 0, (int) NPMP_Donation_Manager::get_instance()->find_by_transaction_id( $_POST['transaction_id'] ) );
+rig_check( 'and adds no member', null, $mm->get_member_by_email( 'rig-unchecked@example.org' ) );
+update_option( 'npmp_paypal_live_secret', 'rigsecret' );
+rig_check( 'secret saved: the API button shows', true, $rig_api_button() );
+rig_check( 'secret saved: no notice', '', $rig_notice() );
+
 echo "== PayPal replay ==\n";
-delete_option( 'npmp_paypal_live_secret' ); delete_option( 'npmp_paypal_sandbox_secret' );
+// PayPal confirms every order and names this site as the payee.
+update_option( 'npmp_paypal_merchant_' . md5( 'live|RIGCLIENT' ), 'RIGMERCHANT' );
+add_filter( 'pre_http_request', $rig_pp_ok = function ( $pre, $args, $url ) {
+	if ( false === strpos( $url, 'paypal.com' ) ) { return $pre; }
+	$body = false !== strpos( $url, '/oauth2/token' )
+		? array( 'access_token' => 'rig' )
+		: array( 'id' => basename( $url ), 'status' => 'COMPLETED', 'purchase_units' => array( array( 'amount' => array( 'currency_code' => npmp_currency(), 'value' => '5.00' ), 'payee' => array( 'merchant_id' => 'RIGMERCHANT' ) ) ) );
+	return array( 'headers' => array(), 'body' => wp_json_encode( $body ), 'response' => array( 'code' => 200, 'message' => 'OK' ), 'cookies' => array(), 'filename' => null );
+}, 10, 3 );
 $mails = array();
 $_POST = array( 'nonce' => wp_create_nonce( 'npmp_donation' ), 'email' => 'rig-donor@example.org', 'name' => 'Donor', 'amount' => '5', 'gateway' => 'paypal_api', 'transaction_id' => 'RIGORDER' . wp_rand() );
 $first  = rig_ajax( 'npmp_ajax_log_donation' ); if ( empty( $first['success'] ) ) { echo '    first: ' . wp_json_encode( $first ) . "\n"; }
@@ -167,7 +209,14 @@ rig_check( 'first capture recorded', true, ! empty( $first['success'] ) );
 rig_check( 'replay answers the same donation', $first['data']['donation_id'] ?? 'x', $second['data']['donation_id'] ?? 'y' );
 rig_check( 'replay sends no email', $count1, count( $mails ) );
 rig_check( 'replay adds no member', null, $mm->get_member_by_email( 'victim@example.org' ) );
+$_POST['transaction_id'] .= '.';
+rig_check( 'the same order with a period added is refused', false, rig_ajax( 'npmp_ajax_log_donation' )['success'] ?? null );
 $_POST = array();
+remove_filter( 'pre_http_request', $rig_pp_ok, 10 );
+delete_option( 'npmp_paypal_merchant_' . md5( 'live|RIGCLIENT' ) );
+foreach ( $rig_pp_keep as $opt => $value ) {
+	null === $value ? delete_option( $opt ) : update_option( $opt, $value );
+}
 
 echo "== Stripe return URL ==\n";
 rig_check( 'fragment dropped', home_url( '/donate/' ), npmp_payment_return_base( home_url( '/donate/#give' ) ) );
@@ -270,7 +319,11 @@ delete_option( 'npmp_paypal_merchant_' . md5( 'live|CLIENT3' ) );
 echo "== Newsletters stay out of the public REST API ==\n";
 wp_set_current_user( 0 );
 rig_check( 'anonymous newsletter list refused', 401, rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/npmp_newsletter' ) )->get_status() );
+foreach ( array( '/wp/v2/NPMP_newsletter', '/WP/V2/npmp_newsletter', '/wp/v2/npmp_NL_template', '/wp/v2/Npmp_Newsletter_Topic', '/wp/v2/npmp_email_BODY' ) as $route ) {
+	rig_check( "anonymous $route refused", 401, rest_do_request( new WP_REST_Request( 'GET', $route ) )->get_status() );
+}
 wp_set_current_user( 1 );
+rig_check( 'admin mixed-case newsletter list allowed', 200, rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/NPMP_newsletter' ) )->get_status() );
 rig_check( 'admin newsletter list allowed', 200, rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/npmp_newsletter' ) )->get_status() );
 
 // Cleanup.

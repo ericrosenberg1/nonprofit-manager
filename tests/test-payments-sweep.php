@@ -88,7 +88,7 @@ $GLOBALS['npmp_test_options']['npmp_stripe_mode'] = 'live';
 $gaps = npmp_payment_setup_gaps( array( 'stripe' ), false );
 check( 'switching to live with only test keys warns', true, 1 === count( $gaps ) && false !== strpos( $gaps[0], 'Live mode' ) );
 check( 'PayPal API on a free site never warns (free has no PayPal API)', array(), npmp_payment_setup_gaps( array( 'paypal_api' ), false ) );
-check( 'PayPal API on Pro with no client ID warns', 1, count( npmp_payment_setup_gaps( array( 'paypal_api' ), true ) ) );
+check( 'PayPal API on Pro with no client ID and no secret warns about each', 2, count( npmp_payment_setup_gaps( array( 'paypal_api' ), true ) ) );
 foreach ( array_merge( npmp_payment_setup_gaps( array( 'paypal_link', 'venmo_link', 'stripe', 'paypal_api' ), true ) ) as $line ) {
 	check( 'no em dash or semicolon: ' . substr( $line, 0, 40 ), false, false !== strpos( $line, "\xE2\x80\x94" ) || false !== strpos( $line, ';' ) );
 }

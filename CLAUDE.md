@@ -218,9 +218,11 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
 - Both Smart Buttons forms build their PayPal order from `npmp_paypal_purchase_unit()`. Pro's
   opt-in setting adds a DONATION item through the `npmp_paypal_donation_item` filter, and its
   checkbox hangs off `npmp_paypal_api_settings_fields` and `npmp_paypal_api_settings_save`.
-- PayPal orders on a site with no API secret saved can't be verified, and
-  `npmp_paypal_verify_order()` accepts them on purpose (failing closed would drop paid gifts). An
-  admin notice asks for the secret.
+- **No PayPal API secret, no PayPal API button** (Eric, 2026-12-29). With no secret saved for the mode in use, we drop
+  `paypal_api` from every form (`npmp_drop_unverifiable_gateways()`), refuse the gift in `npmp_paypal_verify_order()`, and
+  show administrators a missing-secret error on every admin screen (Payment Settings lists the gap itself). Until
+  2026.12.13 we recorded those gifts unchecked. The PayPal email button (`paypal_link`) needs no secret and never changes.
+  Unit `tests/test-paypal-missing-secret.php`, rig `tests/rig/security-regressions.php`.
 - **`update_option()` on an option with no row never fires `update_option_<name>`.** WordPress hands it to
   `add_option()` and fires `add_option_<name>` instead. `npmp_enabled_features` has no row on a new install, so
   the first save of the Features screen and the setup wizard both took that path, and the newsletter queue
@@ -738,7 +740,7 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   (`tests/test-paypal-one-time.php`).
 - **We never rate-limit the PayPal logger** (`npmp_ajax_log_donation()`). We post each captured PayPal order from the
   browser once and ignore the answer, so if we refused a post we'd lose a paid gift, and with a per-site cap one abuser could
-  block every gift. We refuse only a claim with no order ID. We cap the contact form (`contact_form`, 10 an hour per visitor,
+  block every gift. We refuse only a claim we can't check: no order ID, a malformed one, or no API secret saved. We cap the contact form (`contact_form`, 10 an hour per visitor,
   `contact_form_site`, 100) and Pro's join checkout (`join_checkout`, 10 in 10 minutes per visitor, no site cap) with
   `npmp_rate_limit_allows()`, and you can change or turn off each cap with the `npmp_rate_limit_max` filter. Unit `tests/test-donation-replay.php` (sections 5 and 6),
   `tests/test-contact-form-limits.php`, Pro's `tests/test-join-checkout.php`, rigs `tests/rig/contact-form.php` and Pro's
@@ -936,7 +938,13 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 
+* Fixed PayPal gift records so one PayPal order records once.
+* Fixed newsletter privacy in the WordPress REST API.
+* Changed PayPal API buttons to stay hidden until you save your PayPal secret key. PayPal email buttons work as before.
+
 Pro (licence server changelog):
+
+* Fixed the personal data export to read custom field text as stored.
 
 ## Releasing: three systems, always in this order
 

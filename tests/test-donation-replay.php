@@ -78,6 +78,10 @@ function npmp_stripe_session_is_this_site( $session ) { return true; }
 function npmp_paypal_verify_order( $order_id, $amount, &$order_data = null ) {
 	$GLOBALS['t_verified']++;
 	$order_data = array( 'status' => 'COMPLETED' );
+	// PayPal answers with its own spelling of the id.
+	if ( 0 === strcasecmp( 'PAYPAL-ORDER-CASE', $order_id ) ) {
+		$order_data['id'] = 'PAYPAL-ORDER-CASE';
+	}
 	if ( 'PAYPAL-ORDER-JPY' === $order_id ) {
 		$order_data['purchase_units'][0] = array(
 			'amount'   => array( 'value' => '101', 'currency_code' => 'JPY' ),
@@ -297,6 +301,23 @@ check( 'PayPal: answers success with the other request\'s row', 888, $late->data
 check( 'PayPal: no second thank-you', 0, $GLOBALS['t_emails'] );
 check( 'PayPal: no second audit row', $audit_before, $GLOBALS['t_audit_rows'] );
 $dm->late_writer = false;
+
+echo "\n== 8. One PayPal order records once, however the id is spelled ==\n";
+$first  = paypal_post( '5O190127TN364715T' );
+$before = array( $GLOBALS['t_verified'], count( $dm->by_txn ), $GLOBALS['t_emails'], $GLOBALS['t_members'], $GLOBALS['t_audit_rows'] );
+check( 'the paid order records', true, $first->success );
+foreach ( array( '5O190127TN364715T.', '5O190127TN364715T..', '5O190127TN364715T!', '5O190127 TN364715T', '5O190127TN364715T/', "5O190127TN364715T\n.", '5O190127TN364715Té' ) as $spelling ) {
+	$r = paypal_post( $spelling );
+	check( json_encode( $spelling ) . ': refused', false, $r->success );
+}
+check( 'no spelling asked PayPal, recorded a gift, thanked, added a member, or logged', $before, array( $GLOBALS['t_verified'], count( $dm->by_txn ), $GLOBALS['t_emails'], $GLOBALS['t_members'], $GLOBALS['t_audit_rows'] ) );
+
+// The duplicate look can be case-sensitive, so the record uses PayPal's spelling.
+$upper  = paypal_post( 'PAYPAL-ORDER-CASE' );
+$before = array( count( $dm->by_txn ), $GLOBALS['t_emails'], $GLOBALS['t_audit_rows'] );
+$lower  = paypal_post( 'paypal-order-case' );
+check( 'another case of the id answers with the first record', $upper->data['donation_id'], $lower->data['donation_id'] ?? 0 );
+check( 'and records, thanks, and logs nothing', $before, array( count( $dm->by_txn ), $GLOBALS['t_emails'], $GLOBALS['t_audit_rows'] ) );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail > 0 ? 1 : 0 );
