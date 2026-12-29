@@ -270,7 +270,11 @@ delete_option( 'npmp_paypal_merchant_' . md5( 'live|CLIENT3' ) );
 echo "== Newsletters stay out of the public REST API ==\n";
 wp_set_current_user( 0 );
 rig_check( 'anonymous newsletter list refused', 401, rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/npmp_newsletter' ) )->get_status() );
+foreach ( array( '/wp/v2/NPMP_newsletter', '/WP/V2/npmp_newsletter', '/wp/v2/npmp_NL_template', '/wp/v2/Npmp_Newsletter_Topic', '/wp/v2/npmp_email_BODY' ) as $route ) {
+	rig_check( "anonymous $route refused", 401, rest_do_request( new WP_REST_Request( 'GET', $route ) )->get_status() );
+}
 wp_set_current_user( 1 );
+rig_check( 'admin mixed-case newsletter list allowed', 200, rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/NPMP_newsletter' ) )->get_status() );
 rig_check( 'admin newsletter list allowed', 200, rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/npmp_newsletter' ) )->get_status() );
 
 // Cleanup.

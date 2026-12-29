@@ -1007,14 +1007,15 @@ add_action('admin_action_npmp_duplicate_newsletter', 'npmp_handle_duplicate_news
  * Both types are private (public => false) but need show_in_rest for the
  * block editor, which also let logged-out visitors list every published
  * newsletter at /wp-json/wp/v2/npmp_newsletter, members-only issues included.
- * Only users who can edit newsletters get these routes.
+ * Only users who can edit newsletters get these routes. WordPress matches
+ * routes in any letter case, so this pattern does too.
  */
 add_filter('rest_pre_dispatch', function ($result, $server, $request) {
     if (null !== $result) {
         return $result;
     }
     $route = (string) $request->get_route();
-    if (preg_match('#^/wp/v2/(npmp_newsletter|npmp_nl_template|npmp_newsletter_topic|npmp_email_body)(/|$)#', $route) && !current_user_can('edit_npmp_newsletters')) {
+    if (preg_match('#^/wp/v2/(npmp_newsletter|npmp_nl_template|npmp_newsletter_topic|npmp_email_body)(/|$)#i', $route) && !current_user_can('edit_npmp_newsletters')) {
         return new WP_Error('rest_forbidden', __('Sorry, you are not allowed to do that.', 'nonprofit-manager'), array('status' => rest_authorization_required_code()));
     }
     return $result;
