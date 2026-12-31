@@ -3,7 +3,7 @@ Contributors: eric1985
 Tags: nonprofit, donations, membership, fundraising, newsletter
 Requires at least: 6.0
 Tested up to: 7.2
-Stable tag: 2026.12.14
+Stable tag: 2026.12.15
 Requires PHP: 8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -221,6 +221,10 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 8. Payment settings with currency and payment methods
 
 == Changelog ==
+
+= 2026.12.15 =
+* Limited contact, donation, and newsletter tracking records to people with Nonprofit Manager access, XML-RPC included.
+* Limited draft and private templates in `[npmp_nl_template]` to people who can open the template.
 
 = 2026.12.14 =
 * Fixed newsletter privacy in the WordPress REST API.
@@ -845,6 +849,9 @@ Ask in the WordPress.org support forums and we'll help. Pro includes email suppo
 * Setup wizard
 
 == Upgrade Notice ==
+
+= 2026.12.15 =
+Security update for every site. Editors and Authors can no longer reach your contacts and donations over XML-RPC, and Contributors can no longer read draft newsletter templates.
 
 = 2026.12.14 =
 Security update for every site. Logged-out visitors can no longer read your newsletters through the WordPress REST API. If you use the PayPal API with Pro, save your PayPal secret key to keep its buttons. PayPal email buttons work as before.

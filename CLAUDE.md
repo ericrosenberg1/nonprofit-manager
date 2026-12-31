@@ -937,12 +937,8 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 `version.ts` entry, then empty both lists.
 
 Free (`readme.txt`):
-- Contacts, donations, and newsletter tracking rows now take the Nonprofit Manager staff permission, so Editors and Authors can't reach them over XML-RPC.
-- We now print a draft or private template through `[npmp_nl_template]` only for people who can open the template.
 
 Pro (licence server changelog):
-- A cheaper join with a member's email address no longer lowers their level. We keep the higher level and email the administrator.
-- Deactivating a license now takes a token only your site holds, so a license key alone can't free your site's seat.
 
 ## Releasing: three systems, always in this order
 
