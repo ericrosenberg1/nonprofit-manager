@@ -62,6 +62,11 @@ function npmp_is_importing() {
 	return $GLOBALS['t_importing'];
 }
 
+$GLOBALS['t_can_read'] = false;
+function current_user_can( $cap, $id = 0 ) {
+	return 'read_post' === $cap && $GLOBALS['t_can_read'];
+}
+
 // [npmp_can_spam]: a stand-in for the footer builder records what the tag
 // passes it. The shortcode file defines the real one only when it's missing.
 $GLOBALS['t_can_spam_args'] = 'never called';
@@ -129,14 +134,28 @@ $ajax = substr( $ajax, 0, strpos( $ajax, '* Duplicate' ) ?: 4000 );
 check( 'no esc_html in the send and test answers', 0, preg_match_all( '/esc_html/', $ajax ) );
 
 echo "== A template that includes itself ==\n";
-$GLOBALS['t_posts'][40] = (object) array( 'ID' => 40, 'post_type' => 'npmp_nl_template', 'post_content' => 'A[npmp_nl_template id="40"]B' );
-$GLOBALS['t_posts'][41] = (object) array( 'ID' => 41, 'post_type' => 'npmp_nl_template', 'post_content' => 'X[npmp_nl_template id="42"]' );
-$GLOBALS['t_posts'][42] = (object) array( 'ID' => 42, 'post_type' => 'npmp_nl_template', 'post_content' => 'Y[npmp_nl_template id="41"]' );
+$GLOBALS['t_posts'][40] = (object) array( 'ID' => 40, 'post_type' => 'npmp_nl_template', 'post_status' => 'publish', 'post_content' => 'A[npmp_nl_template id="40"]B' );
+$GLOBALS['t_posts'][41] = (object) array( 'ID' => 41, 'post_type' => 'npmp_nl_template', 'post_status' => 'publish', 'post_content' => 'X[npmp_nl_template id="42"]' );
+$GLOBALS['t_posts'][42] = (object) array( 'ID' => 42, 'post_type' => 'npmp_nl_template', 'post_status' => 'publish', 'post_content' => 'Y[npmp_nl_template id="41"]' );
 $GLOBALS['t_posts'][43] = (object) array( 'ID' => 43, 'post_type' => 'post', 'post_content' => 'secret' );
 check( 'self-include renders once', 'AB', npmp_nl_template_shortcode( array( 'id' => 40 ) ) );
 check( 'two templates that include each other stop', 'XY', npmp_nl_template_shortcode( array( 'id' => 41 ) ) );
 check( 'the same template still renders twice side by side', 'ABAB', npmp_nl_template_shortcode( array( 'id' => 40 ) ) . npmp_nl_template_shortcode( array( 'id' => 40 ) ) );
 check( 'a post that is not a template prints nothing', '', npmp_nl_template_shortcode( array( 'id' => 43 ) ) );
+
+echo "== Who may print a template that isn't published ==\n";
+foreach ( array( 'draft', 'private', 'pending', 'future', 'trash' ) as $i => $status ) {
+	$tid = 50 + $i;
+	$GLOBALS['t_posts'][ $tid ] = (object) array( 'ID' => $tid, 'post_type' => 'npmp_nl_template', 'post_status' => $status, 'post_content' => 'SECRET' );
+	$GLOBALS['t_can_read'] = false;
+	check( "a $status template prints nothing for a user who can't read it", '', npmp_nl_template_shortcode( array( 'id' => $tid ) ) );
+	$GLOBALS['t_can_read'] = true;
+	check( "a $status template prints for a user who can read it", 'SECRET', npmp_nl_template_shortcode( array( 'id' => $tid ) ) );
+	$GLOBALS['t_can_read'] = false;
+	npmp_email_rendering_depth( 1 );
+	check( "a $status template inside an email we build", 'trash' === $status ? '' : 'SECRET', npmp_nl_template_shortcode( array( 'id' => $tid ) ) );
+	npmp_email_rendering_depth( -1 );
+}
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );

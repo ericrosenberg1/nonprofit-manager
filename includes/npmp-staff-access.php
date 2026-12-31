@@ -40,6 +40,37 @@ function npmp_staff_cap() {
 }
 
 /**
+ * Capabilities for the post types that hold contacts, gifts, and newsletter
+ * tracking. Pass as `capabilities` to register_post_type().
+ *
+ * With `capability_type => 'post'`, anyone who could edit posts could read,
+ * change, or create these rows through core (XML-RPC wp.getPosts and
+ * wp.newPost), including an Editor or Author we never gave donor access. We
+ * ask for the staff capability instead, which manage_options implies.
+ *
+ * @return array<string,string>
+ */
+function npmp_staff_post_caps() {
+	$caps = array();
+	foreach ( array(
+		'edit_posts',
+		'edit_others_posts',
+		'edit_private_posts',
+		'edit_published_posts',
+		'create_posts',
+		'publish_posts',
+		'read_private_posts',
+		'delete_posts',
+		'delete_others_posts',
+		'delete_private_posts',
+		'delete_published_posts',
+	) as $cap ) {
+		$caps[ $cap ] = npmp_staff_cap();
+	}
+	return $caps;
+}
+
+/**
  * Capabilities the Membership Manager role holds. Nothing else from WordPress.
  *
  * @return array<string,bool>

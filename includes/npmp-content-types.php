@@ -36,6 +36,7 @@ function npmp_register_internal_post_types() {
 			'has_archive'        => false,
 			'supports'           => array( 'title' ),
 			'capability_type'    => 'post',
+			'capabilities'       => npmp_staff_post_caps(),
 			'map_meta_cap'       => true,
 			'exclude_from_search'=> true,
 		)
@@ -55,6 +56,7 @@ function npmp_register_internal_post_types() {
 			'has_archive'        => false,
 			'supports'           => array( 'title' ),
 			'capability_type'    => 'post',
+			'capabilities'       => npmp_staff_post_caps(),
 			'map_meta_cap'       => true,
 			'exclude_from_search'=> true,
 		)
@@ -74,6 +76,7 @@ function npmp_register_internal_post_types() {
 			'has_archive'        => false,
 			'supports'           => array( 'title' ),
 			'capability_type'    => 'post',
+			'capabilities'       => npmp_staff_post_caps(),
 			'map_meta_cap'       => true,
 			'exclude_from_search'=> true,
 		)

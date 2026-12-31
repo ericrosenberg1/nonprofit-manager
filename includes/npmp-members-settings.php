@@ -37,6 +37,7 @@ function npmp_register_contact_post_type() {
 			'query_var'           => false,
 			'has_archive'         => false,
 			'capability_type'     => 'post',
+			'capabilities'        => npmp_staff_post_caps(),
 			'map_meta_cap'        => true,
 			'supports'            => array( 'title' ),
 			'exclude_from_search' => true,
