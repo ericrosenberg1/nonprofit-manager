@@ -300,6 +300,25 @@ function npmp_apply_newsletter_template($content, $template_id = null) {
 }
 
 /**
+ * Whether the shortcode may print this template here.
+ *
+ * A published template prints for everyone. Any other status prints only for
+ * someone who may read that template, or inside an email we're building (a
+ * cron send has no user, and only newsletter editors write what we email).
+ * Without this, a Contributor read anyone's draft by previewing a post that
+ * held the shortcode. A trashed template never prints for a visitor or in an
+ * email.
+ *
+ * @param WP_Post $post Template.
+ * @return bool
+ */
+function npmp_nl_template_may_render($post) {
+    if ('publish' === $post->post_status) return true;
+    if ('trash' !== $post->post_status && function_exists('npmp_email_is_rendering') && npmp_email_is_rendering()) return true;
+    return current_user_can('read_post', $post->ID);
+}
+
+/**
  * Shortcode to insert a newsletter template
  * Usage: [npmp_nl_template id="123"]
  *
@@ -318,6 +337,7 @@ function npmp_nl_template_shortcode($atts) {
 
     $post = get_post($id);
     if (!$post || $post->post_type !== 'npmp_nl_template') return '';
+    if (!npmp_nl_template_may_render($post)) return '';
     if (isset($rendering[$id])) return '';
 
     $rendering[$id] = true;
