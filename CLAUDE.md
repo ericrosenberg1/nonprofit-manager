@@ -941,6 +941,8 @@ Free (`readme.txt`):
 - We now print a draft or private template through `[npmp_nl_template]` only for people who can open the template.
 
 Pro (licence server changelog):
+- A cheaper join with a member's email address no longer lowers their level. We keep the higher level and email the administrator.
+- Deactivating a license now takes a token only your site holds, so a license key alone can't free your site's seat.
 
 ## Releasing: three systems, always in this order
 
