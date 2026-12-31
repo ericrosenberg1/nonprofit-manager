@@ -281,7 +281,7 @@ class NPMP_Privacy_Store {
 	 * A contact's stored fields for the export.
 	 *
 	 * @param int $id Contact post ID.
-	 * @return array{title:string,content:string,date:string,modified:string,meta:array<string,mixed>}|null
+	 * @return array{title:string,content:string,date:string,modified:string,meta:array<string,mixed>,former_emails:string[]}|null
 	 */
 	public function contact_record( $id ) {
 		$post = get_post( (int) $id );
@@ -293,11 +293,13 @@ class NPMP_Privacy_Store {
 			$meta[ $key ] = maybe_unserialize( is_array( $values ) ? reset( $values ) : $values );
 		}
 		return array(
-			'title'    => (string) $post->post_title,
-			'content'  => (string) $post->post_content,
-			'date'     => (string) $post->post_date,
-			'modified' => (string) $post->post_modified,
-			'meta'     => $meta,
+			'title'         => (string) $post->post_title,
+			'content'       => (string) $post->post_content,
+			'date'          => (string) $post->post_date,
+			'modified'      => (string) $post->post_modified,
+			'meta'          => $meta,
+			// One row per old address (npmp-email-change.php), and $meta holds one value a key.
+			'former_emails' => (array) get_post_meta( $post->ID, '_npmp_former_email' ),
 		);
 	}
 

@@ -113,10 +113,13 @@ function rig_open( $link, $method, $handler ) {
 	return $stop;
 }
 function rig_page_fields( $html ) {
-	preg_match_all( '/<input type="hidden" name="([^"]+)" value="([^"]*)"/', (string) $html, $m, PREG_SET_ORDER );
+	// WordPress 7.2's wp_kses() sorts attributes, so read each one by name.
+	preg_match_all( '/<input [^>]*type="hidden"[^>]*>/', (string) $html, $m );
 	$out = array();
-	foreach ( $m as $row ) {
-		$out[ $row[1] ] = html_entity_decode( $row[2] );
+	foreach ( $m[0] as $tag ) {
+		if ( preg_match( '/ name="([^"]+)"/', $tag, $n ) && preg_match( '/ value="([^"]*)"/', $tag, $v ) ) {
+			$out[ $n[1] ] = html_entity_decode( $v[1] );
+		}
 	}
 	return $out;
 }

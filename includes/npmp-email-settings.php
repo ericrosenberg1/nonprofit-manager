@@ -1367,6 +1367,9 @@ class NPMP_Member_Manager {
 		if ( isset( $clean['name'] ) ) {
 			$post_update['post_title'] = $clean['name'] ? $clean['name'] : ( $clean['email'] ?? $member->email );
 			unset( $clean['name'] );
+		} elseif ( ! empty( $clean['email'] ) && 0 === strcasecmp( (string) $member->name, (string) $member->email ) ) {
+			// A contact with no name shows their address as the name.
+			$post_update['post_title'] = $clean['email'];
 		}
 
 		// An import that updates existing contacts can only move "Added"
@@ -1407,6 +1410,10 @@ class NPMP_Member_Manager {
 		if ( strtolower( (string) $new_email ) !== strtolower( (string) $dirty_email ) ) {
 			$this->forget_email( $dirty_email );
 			$this->forget_email( $new_email );
+			wp_cache_delete( 'npmp_member_email_' . strtolower( (string) $new_email ), 'npmp_members' );
+			if ( function_exists( 'npmp_contact_email_moved' ) ) {
+				npmp_contact_email_moved( (int) $member->id, (string) $dirty_email, (string) $new_email );
+			}
 		}
 		$this->cache_member( $this->get_member_by_id( $member->id ) );
 

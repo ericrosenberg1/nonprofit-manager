@@ -35,14 +35,16 @@
 }
 
 .npmp-email-signup label,
-.npmp-email-unsubscribe label {
+.npmp-email-unsubscribe label,
+.npmp-change-email label {
 	display: block;
 	font-weight: 600;
 }
 
 .npmp-email-signup input[type="text"],
 .npmp-email-signup input[type="email"],
-.npmp-email-unsubscribe input[type="email"] {
+.npmp-email-unsubscribe input[type="email"],
+.npmp-change-email input[type="email"] {
 	display: block;
 	width: 100%;
 	box-sizing: border-box;
@@ -57,7 +59,8 @@
 }
 
 .npmp-email-signup input:focus-visible,
-.npmp-email-unsubscribe input:focus-visible {
+.npmp-email-unsubscribe input:focus-visible,
+.npmp-change-email input:focus-visible {
 	border-color: var(--npmp-accent, #0f766e);
 	outline: 2px solid var(--npmp-accent, #0f766e);
 	outline-offset: 2px;

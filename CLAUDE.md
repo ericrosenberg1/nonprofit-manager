@@ -928,6 +928,17 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   - ActivityPub (checked in 9.6.0) sends every published post to followers. We set its own "Do not
     federate" meta, `activitypub_content_visibility` = `local`, on each copy before publish.
   - Rig: `tests/rig/event-repeat.php`, with Pro on and off, and with ActivityPub on.
+- **A contact's change of address** (`includes/npmp-email-change.php`, since 2026.12.16, Pete at U3A). The form sits on the
+  `[npmp_manage_preferences]` page. We email the new address a single-use link (7 days, meta `_npmp_email_change`), only the
+  button's POST changes anything, and then we tell the old address. That first email never names the old address, since a
+  typo can land with a stranger, and an address already on the list gets the same on-screen answer.
+  - `NPMP_Member_Manager::update_member()` calls `npmp_contact_email_moved()` for every change, an administrator's included. We
+    store gifts (`_npmp_donation_email`) and queued emails by address, so they move there. Until 2026.12.16 an administrator's edit lost
+    the contact's gift history and broke the unsubscribe links in sent emails. Anything new stored by address moves there or
+    on `npmp_contact_email_changed`.
+  - Old addresses stay in `_npmp_former_email`, one row each. Ask `npmp_contact_by_former_email()` only after a direct
+    lookup finds nobody. The privacy tools clear rows by `npmp_contact_former_emails()`.
+  - Unit `tests/test-email-change.php`, rig `tests/rig/email-change.php`, with Pro on and off.
 
 ## Pending changelog
 

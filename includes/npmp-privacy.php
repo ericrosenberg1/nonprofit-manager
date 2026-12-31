@@ -255,6 +255,9 @@ function npmp_privacy_export_contact( $email, $page = 1 ) {
 		$sub = npmp_privacy_pair( $sub, __( 'New post emails', 'nonprofit-manager' ), npmp_privacy_yes_no( $get( '_npmp_notify_posts' ) ) );
 		$sub = npmp_privacy_pair( $sub, __( 'New event emails', 'nonprofit-manager' ), npmp_privacy_yes_no( $get( '_npmp_notify_events' ) ) );
 		$sub = npmp_privacy_pair( $sub, __( 'Waiting for email confirmation', 'nonprofit-manager' ), is_array( $get( '_npmp_signup_confirm' ) ) ? __( 'Yes', 'nonprofit-manager' ) : '' );
+		$change = $get( '_npmp_email_change' );
+		$sub    = npmp_privacy_pair( $sub, __( 'New email address waiting for confirmation', 'nonprofit-manager' ), is_array( $change ) ? (string) ( $change['new'] ?? '' ) : '' );
+		$sub    = npmp_privacy_pair( $sub, __( 'Earlier email addresses', 'nonprofit-manager' ), implode( ', ', array_unique( array_map( 'strval', (array) ( $record['former_emails'] ?? array() ) ) ) ) );
 		$items[] = array(
 			'group_id'          => 'npmp-subscription',
 			'group_label'       => __( 'Email subscription', 'nonprofit-manager' ),
@@ -607,6 +610,12 @@ function npmp_privacy_erase( $email, $page = 1 ) {
 		if ( $store->delete_queue( $email, $ids ) > 0 ) {
 			$removed = true;
 		}
+		// Rows from before they changed their address.
+		foreach ( function_exists( 'npmp_contact_former_emails' ) ? npmp_contact_former_emails( $ids ) : array() as $former ) {
+			if ( $store->delete_queue( $former ) > 0 ) {
+				$removed = true;
+			}
+		}
 		if ( $store->delete_tracking( $ids ) > 0 ) {
 			$removed = true;
 		}
@@ -647,7 +656,8 @@ function npmp_privacy_erase( $email, $page = 1 ) {
 		);
 	}
 
-	$kept = false;
+	$formers = function_exists( 'npmp_contact_former_emails' ) ? npmp_contact_former_emails( $ids ) : array();
+	$kept    = false;
 	foreach ( $contacts as $contact ) {
 		if ( ! $kept && npmp_privacy_keeps_unsubscribed( $contact, $email ) ) {
 			$kept = true;
@@ -663,9 +673,11 @@ function npmp_privacy_erase( $email, $page = 1 ) {
 		}
 	}
 
-	$legacy = $store->erase_legacy( $email );
-	if ( $legacy['removed'] > 0 || $legacy['retained'] > 0 ) {
-		$removed = true;
+	foreach ( array_merge( array( $email ), $formers ) as $address ) {
+		$legacy = $store->erase_legacy( $address );
+		if ( $legacy['removed'] > 0 || $legacy['retained'] > 0 ) {
+			$removed = true;
+		}
 	}
 
 	return array(
