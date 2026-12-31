@@ -237,11 +237,20 @@ function npmp_manage_preferences_shortcode() {
 		'meta_query'     => array( array( 'key' => 'npmp_email', 'value' => $email ) ),
 	) );
 
+	if ( empty( $contacts ) && function_exists( 'npmp_contact_by_former_email' ) && npmp_contact_by_former_email( $email ) ) {
+		return '<p>' . esc_html__( 'You changed your email address, so this link no longer works. Open the "Manage your email preferences" link in an email we sent to your new address.', 'nonprofit-manager' ) . '</p>';
+	}
+
 	if ( empty( $contacts ) ) {
 		return '<p>' . esc_html__( 'We couldn\'t find that address on our list.', 'nonprofit-manager' ) . '</p>';
 	}
 
 	$contact_id = $contacts[0];
+
+	// Change of address (npmp-email-change.php). The form sits below the choices.
+	$can_change  = function_exists( 'npmp_email_change_form' ) && class_exists( 'NPMP_Member_Manager' );
+	$change_note = $can_change ? npmp_email_change_handle_form( (int) $contact_id, $email ) : '';
+	$change_form = $can_change ? npmp_email_change_form( (int) $contact_id ) : '';
 
 	// Handle form submission.
 	if ( isset( $_POST['npmp_save_preferences'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ?? '' ) ), 'npmp_manage_prefs_' . $contact_id ) ) {
@@ -277,7 +286,7 @@ function npmp_manage_preferences_shortcode() {
 		if ( $unsub_url ) {
 			$html .= '<p><a href="' . esc_url( $unsub_url ) . '">' . esc_html__( 'Unsubscribe from all our emails', 'nonprofit-manager' ) . '</a></p>';
 		}
-		return $html . '</div>';
+		return $change_note . $html . '</div>' . $change_form;
 	}
 
 	ob_start();
@@ -317,7 +326,7 @@ function npmp_manage_preferences_shortcode() {
 		<?php endif; ?>
 	</form>
 	<?php
-	return ob_get_clean();
+	return $change_note . ob_get_clean() . $change_form;
 }
 
 /* =====================================================================

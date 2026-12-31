@@ -43,7 +43,8 @@ $accent = (string) file_get_contents( $root . '/includes/npmp-forms-accent.php' 
 
 echo "FF1 FF5 inputs:\n";
 foreach ( array( '.npmp-email-signup input[type="email"],
-.npmp-email-unsubscribe input[type="email"]', '.npmp-join-form input[type="email"]' ) as $sel ) {
+.npmp-email-unsubscribe input[type="email"],
+.npmp-change-email input[type="email"]', '.npmp-join-form input[type="email"]' ) as $sel ) {
 	$rule = brand_rule( $forms, $sel );
 	check( 'input text #111827 (' . substr( $sel, 0, 24 ) . ')', true, brand_has( $rule, 'color: #111827;' ) );
 	check( 'input edge #6b7280', true, brand_has( $rule, 'border: 1px solid #6b7280;' ) );

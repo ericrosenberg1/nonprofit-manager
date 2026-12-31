@@ -1802,6 +1802,10 @@ function npmp_unsubscribe_email_everywhere( $email ) {
 	if ( class_exists( 'NPMP_Member_Manager' ) ) {
 		$manager  = NPMP_Member_Manager::get_instance();
 		$existing = $manager->get_member_by_email( $email );
+		// A link in an email we sent before they changed their address.
+		if ( ! $existing && function_exists( 'npmp_contact_by_former_email' ) ) {
+			$existing = npmp_contact_by_former_email( $email );
+		}
 
 		if ( $existing ) {
 			$manager->update_member( $existing->id, array( 'status' => 'unsubscribed' ) );
