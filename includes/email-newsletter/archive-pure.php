@@ -227,13 +227,25 @@ function npmp_newsletter_archive_private_query_keys() {
 }
 
 /**
+ * Decode every way HTML writes an ampersand in an address: &amp;, and the
+ * &#038; esc_url() prints. One pass, so an address that holds a literal
+ * "&amp;" after decoding keeps it.
+ *
+ * @param string $url URL as it sits in the attribute.
+ * @return string
+ */
+function npmp_newsletter_decode_url_ampersands( $url ) {
+	return (string) preg_replace( '/&(?:amp|#0*38|#x0*26);/i', '&', (string) $url );
+}
+
+/**
  * Remove the per-recipient query keys from one URL.
  *
- * @param string $url URL as it sits in the attribute (may hold &amp;).
+ * @param string $url URL as it sits in the attribute (may hold &amp; or &#038;).
  * @return string
  */
 function npmp_newsletter_archive_strip_private_args( $url ) {
-	$decoded = str_replace( '&amp;', '&', (string) $url );
+	$decoded = npmp_newsletter_decode_url_ampersands( $url );
 	$hash    = '';
 	$pos     = strpos( $decoded, '#' );
 	if ( false !== $pos ) {
@@ -286,7 +298,7 @@ function npmp_newsletter_archive_scrub( $html ) {
 			if ( false === stripos( $url, 'npmp' ) ) {
 				return $m[0];
 			}
-			$plain = str_replace( '&amp;', '&', $url );
+			$plain = npmp_newsletter_decode_url_ampersands( $url );
 			if ( preg_match( '/[?&]npmp_track=click\b/i', $plain ) && preg_match( '/[?&]url=([^&#]*)/i', $plain, $u ) ) {
 				$target = rawurldecode( $u[1] );
 				// rawurlencode() then add_query_arg() may leave it encoded twice.

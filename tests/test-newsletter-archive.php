@@ -94,6 +94,8 @@ check( 'mailto link kept', true, false !== strpos( $out, 'mailto:info@club.test'
 check( 'recipient ID gone', false, false !== strpos( $out, 'uid=' ) );
 check( 'a click link with a script target goes nowhere', true, false !== strpos( npmp_newsletter_archive_scrub( '<a href="https://club.test/?npmp_track=click&url=javascript%3Aalert(1)">x</a>' ), 'href="#"' ) );
 check( 'HTML without plugin links is unchanged', '<p><a href="https://a.test/?x=1&amp;y=2#z">a</a></p>', npmp_newsletter_archive_scrub( '<p><a href="https://a.test/?x=1&amp;y=2#z">a</a></p>' ) );
+check( 'a token behind &#038; goes', 'https://c.test/u/?npmp_page=1', npmp_newsletter_archive_strip_private_args( 'https://c.test/u/?npmp_page=1&#038;npmp_email=a%40b.test&#038;npmp_token=zz' ) );
+check( 'a tracked link written with &#038; becomes its target', '<a href="https://a.test/?x=1&amp;y=2">x</a>', npmp_newsletter_archive_scrub( '<a href="https://club.test/?npmp_track=click&#038;nid=1&#038;uid=2&#038;url=https%3A%2F%2Fa.test%2F%3Fx%3D1%26y%3D2&#038;_npmp=zz">x</a>' ) );
 check( 'a hash survives the strip', 'https://c.test/u/?npmp_page=1#top', npmp_newsletter_archive_strip_private_args( 'https://c.test/u/?npmp_page=1&npmp_token=zz#top' ) );
 
 echo "Path\n";

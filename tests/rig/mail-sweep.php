@@ -82,7 +82,7 @@ $nl = wp_insert_post(
 		'post_type'    => 'npmp_newsletter',
 		'post_status'  => 'publish',
 		'post_title'   => 'Sweep issue',
-		'post_content' => '<p>Hello <a href="mailto:info@sweep.test">write us</a> <a href="#top">top</a> <a href="https://example.org/?a=1&amp;b=2">site</a></p>',
+		'post_content' => '<p>Hello <a href="mailto:info@sweep.test">write us</a> <a href="#top">top</a> <a href="https://example.org/?a=1&amp;b=2">site</a> <a href="https://example.org/?c=1&#038;d=2">shop</a> <a href="' . esc_url( npmp_get_one_click_unsubscribe_url( 'ann@sweep.test' ) ) . '">stop</a></p>',
 	)
 );
 update_post_meta( $nl, '_npmp_newsletter_template', 'none' );
@@ -123,6 +123,8 @@ $body = $sent[0]['body'] ?? '';
 $ok( 'a mailto: link is left alone', false !== strpos( $body, 'href="mailto:info@sweep.test"' ) );
 $ok( 'an #anchor link is left alone', false !== strpos( $body, 'href="#top"' ) );
 $ok( 'an https link written with &amp; is tracked', false === strpos( $body, 'href="https://example.org/?a=1&amp;b=2"' ) && false !== strpos( $body, 'npmp_track=click' ) );
+$ok( 'an https link written with &#038; is tracked', false === strpos( $body, 'href="https://example.org/?c=1' ) && false !== strpos( $body, rawurlencode( 'https://example.org/?c=1&d=2' ) ) );
+$ok( 'a signed unsubscribe link in the body stays direct', false !== strpos( $body, '">stop</a>' ) && 1 === preg_match( '~href="[^"]*action=npmp_one_click_unsubscribe[^"]*">stop</a>~', $body ) && 0 === preg_match( '~href="[^"]*npmp_track[^"]*">stop</a>~', $body ) );
 $hdrs = npmp_get_list_unsubscribe_headers( 'ann@sweep.test' );
 $ok( 'List-Unsubscribe headers are built with one-click POST', 2 === count( $hdrs ) && 0 === strpos( $hdrs[1], 'List-Unsubscribe-Post: List-Unsubscribe=One-Click' ) );
 
@@ -248,7 +250,7 @@ $page          = npmp_manage_preferences_shortcode();
 if ( has_action( 'npmp_preferences_form_fields' ) ) {
 	$ok( 'preferences page keeps the form when an add-on prints fields', false !== strpos( $page, '<form' ) );
 } else {
-	$ok( 'with nothing to choose, the page says so instead of a bare Save button', false === strpos( $page, '<form' ) && false !== strpos( $page, 'no email choices' ) );
+	$ok( 'with nothing to choose, the page says so instead of a bare Save button', false === strpos( $page, 'npmp_save_preferences' ) && false !== strpos( $page, 'no email choices' ) );
 }
 $ok( 'the preferences page links to unsubscribe', false !== strpos( $page, 'npmp_one_click_unsubscribe' ) );
 unset( $_GET['email'], $_GET['token'] );

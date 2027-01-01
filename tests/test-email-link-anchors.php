@@ -96,5 +96,33 @@ check( 'a newsletter someone wrote tracks as before', "<p><a href=\"$tracked\">$
 $amp = 'https://zoom.example/j/1?a=1&#038;b=2';
 check( 'an address with an ampersand', "<p><a href=\"$amp\">$amp</a></p>", NPMP_Newsletter_Manager::track_links( "<p><a href=\"$amp\">$amp</a></p>", 5, 1 ) );
 
+
+echo "Click tracking, every way to write an ampersand\n";
+function home_url( $path = '' ) {
+	return 'https://example.org' . $path;
+}
+function admin_url( $path = '' ) {
+	return 'https://example.org/wp-admin/' . $path;
+}
+if ( ! function_exists( 'wp_parse_url' ) ) {
+	function wp_parse_url( $url, $component = -1 ) {
+		return parse_url( $url, $component );
+	}
+}
+$q = 'https://shop.example/?a=1&b=2&c=3';
+$t = 'https://example.org/?npmp_track=' . md5( $q );
+foreach ( array( '&', '&amp;', '&#038;', '&#38;', '&#x26;' ) as $amp_form ) {
+	check( "a link written with $amp_form", "<p><a href=\"$t\">Shop</a></p>", NPMP_Newsletter_Manager::track_links( '<p><a href="' . str_replace( '&', $amp_form, $q ) . '">Shop</a></p>', 6, 1 ) );
+}
+check( 'two forms in one link', "<p><a href=\"$t\">Shop</a></p>", NPMP_Newsletter_Manager::track_links( '<p><a href="https://shop.example/?a=1&amp;b=2&#038;c=3">Shop</a></p>', 6, 1 ) );
+foreach ( array( 'wp-admin/admin-post.php?action=npmp_leave_group&email=a%40b.test&group=3&expires=9&token=abc', 'wp-admin/admin-post.php?action=npmp_one_click_unsubscribe&email=a%40b.test&token=abc', 'prefs/?email=a%40b.test&token=abc', 'unsubscribe/?npmp_email=a%40b.test&npmp_token=abc' ) as $signed ) {
+	foreach ( array( '&amp;', '&#038;' ) as $amp_form ) {
+		$link = '<a href="https://example.org/' . str_replace( '&', $amp_form, $signed ) . '">x</a>';
+		check( "a signed link stays direct ($amp_form): " . strtok( $signed, '&' ), $link, NPMP_Newsletter_Manager::track_links( $link, 6, 1 ) );
+	}
+}
+$other = 'https://tickets.example/?token=5';
+check( 'a token on another site still counts', '<a href="https://example.org/?npmp_track=' . md5( $other ) . '">x</a>', NPMP_Newsletter_Manager::track_links( '<a href="' . $other . '">x</a>', 6, 1 ) );
+
 echo "\n$pass passed, $fail failed\n";
 exit( $fail ? 1 : 0 );
