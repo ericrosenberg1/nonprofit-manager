@@ -293,7 +293,7 @@ function npmp_stripe_webhook_dispatch( $event, $payload ) {
 
 	if ( 'checkout.session.completed' === $event['type'] ) {
 		$result = function_exists( 'npmp_stripe_record_checkout_session' )
-			? npmp_stripe_record_checkout_session( $event['data']['object'] )
+			? npmp_stripe_record_checkout_session( $event['data']['object'], $event['created'] ?? 0 )
 			: 'skipped'; // Donations are switched off on this site.
 
 		if ( 'failed' === $result ) {
