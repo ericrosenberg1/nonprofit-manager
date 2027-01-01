@@ -2,6 +2,7 @@
 defined( 'ABSPATH' ) || exit;
 
 require_once dirname( __DIR__ ) . '/npmp-mb-compat.php';
+require_once __DIR__ . '/archive-pure.php';
 
 class NPMP_Newsletter_Manager {
 
@@ -1085,9 +1086,11 @@ class NPMP_Newsletter_Manager {
 	 * Point every web link in a body at the click tracker.
 	 *
 	 * Only http and https links are wrapped. A mailto:, tel:, or #anchor link
-	 * sent through the tracker redirect stopped working. A link whose href holds
-	 * an entity (&amp; in a query string) is matched in its written form too,
-	 * since DOMDocument hands back the decoded value.
+	 * sent through the tracker redirect stopped working. DOMDocument hands back
+	 * the decoded address, so each written href is decoded (&amp;, and the &#038;
+	 * esc_url() prints) before we look for it. A signed link of ours (leave,
+	 * unsubscribe, preferences) stays direct, so the click log never stores a
+	 * reader's token.
 	 *
 	 * @param string $content       HTML body.
 	 * @param int    $newsletter_id Newsletter ID.
@@ -1131,22 +1134,47 @@ class NPMP_Newsletter_Manager {
 		$replacements = array();
 		foreach ( $dom->getElementsByTagName( 'a' ) as $a ) {
 			$href = trim( (string) $a->getAttribute( 'href' ) );
-			if ( '' === $href || false !== strpos( $href, 'npmp_track=' ) || ! preg_match( '#^https?://#i', $href ) ) {
+			if ( '' === $href || false !== strpos( $href, 'npmp_track=' ) || ! preg_match( '#^https?://#i', $href ) || self::is_signed_link( $href ) ) {
 				continue;
 			}
 			$replacements[ $href ] = $tracker->create_tracked_url( $href, $newsletter_id, $user_id );
 		}
 
-		foreach ( $replacements as $orig => $tracked ) {
-			$new     = 'href="' . esc_url( $tracked ) . '"';
-			$content = str_replace( 'href="' . $orig . '"', $new, $content );
-			$encoded = str_replace( '&', '&amp;', $orig );
-			if ( $encoded !== $orig ) {
-				$content = str_replace( 'href="' . $encoded . '"', $new, $content );
-			}
+		if ( $replacements ) {
+			$swapped = preg_replace_callback(
+				'~href="([^"]*)"~',
+				static function ( $m ) use ( $replacements ) {
+					$href = npmp_newsletter_decode_url_ampersands( $m[1] );
+					return isset( $replacements[ $href ] ) ? 'href="' . esc_url( $replacements[ $href ] ) . '"' : $m[0];
+				},
+				$content
+			);
+			$content = null === $swapped ? $content : $swapped;
 		}
 
 		return $plain ? strtr( $content, $plain ) : $content;
+	}
+
+	/**
+	 * Whether a link is one of this site's signed links for one reader: it
+	 * points at this site and has a token in its query.
+	 *
+	 * @param string $url Decoded URL.
+	 * @return bool
+	 */
+	private static function is_signed_link( $url ) {
+		if ( ! preg_match( '/[?&](?:npmp_)?token=/i', $url ) ) {
+			return false;
+		}
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+		return in_array(
+			$host,
+			array(
+				strtolower( (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST ) ),
+				strtolower( (string) wp_parse_url( admin_url(), PHP_URL_HOST ) ),
+			),
+			true
+		);
 	}
 
 	/* ===================================================================
