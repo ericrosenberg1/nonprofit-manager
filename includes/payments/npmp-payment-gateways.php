@@ -1557,6 +1557,9 @@ function npmp_stripe_session_gift( $session ) {
  * @param array $session Checkout Session, decoded from Stripe's JSON. The
  *                       caller vouches for it: a signed webhook event, or
  *                       Stripe's own API answer.
+ * @param int   $paid_at When the donor paid, Unix time: the webhook event's
+ *                       own time. 0 on the donor's return, which dates the
+ *                       gift now.
  * @return string 'recorded' when this call wrote the row and thanked the
  *                donor. 'duplicate' when the gift was already on file or
  *                another request wrote it just now. 'skipped' when the
@@ -1566,7 +1569,7 @@ function npmp_stripe_session_gift( $session ) {
  *                site records the gift. 'failed' when the write failed
  *                and the caller should try again.
  */
-function npmp_stripe_record_checkout_session( $session ) {
+function npmp_stripe_record_checkout_session( $session, $paid_at = 0 ) {
 	if ( ! is_array( $session ) || ! class_exists( 'NPMP_Donation_Manager' ) ) {
 		return 'skipped';
 	}
@@ -1613,19 +1616,24 @@ function npmp_stripe_record_checkout_session( $session ) {
 		return 'skipped';
 	}
 
-	$created  = false;
-	$recorded = $donations->log_donation(
-		array(
-			'email'          => $gift['email'],
-			'name'           => $gift['name'],
-			'amount'         => $gift['amount'],
-			'frequency'      => $gift['frequency'],
-			'gateway'        => 'stripe',
-			'transaction_id' => $session_id,
-			'currency'       => $gift['currency'],
-		),
-		$created
+	// Stripe retries a delivery for about three days. Dating the gift when
+	// the delivery got through put a December 31 gift in January's year.
+	$paid_local = npmp_gift_paid_local( $paid_at );
+	$row        = array(
+		'email'          => $gift['email'],
+		'name'           => $gift['name'],
+		'amount'         => $gift['amount'],
+		'frequency'      => $gift['frequency'],
+		'gateway'        => 'stripe',
+		'transaction_id' => $session_id,
+		'currency'       => $gift['currency'],
 	);
+	if ( '' !== $paid_local ) {
+		$row['created_at'] = $paid_local;
+	}
+
+	$created  = false;
+	$recorded = $donations->log_donation( $row, $created );
 
 	if ( ! $recorded ) {
 		// Another request for this same session recorded the gift while
@@ -1646,13 +1654,28 @@ function npmp_stripe_record_checkout_session( $session ) {
 			'amount'    => $gift['amount'],
 			'currency'  => $gift['currency'],
 			'frequency' => $gift['frequency'],
-			'date'      => date_i18n( get_option( 'date_format' ) ),
+			'date'      => '' !== $paid_local ? wp_date( get_option( 'date_format' ), (int) $paid_at ) : date_i18n( get_option( 'date_format' ) ),
 		)
 	);
 
 	npmp_add_donor_to_membership( $gift['email'], $gift['name'] );
 
 	return 'recorded';
+}
+
+/**
+ * A payment time in site time, the way log_donation() reads created_at.
+ *
+ * A time ahead of this server's clock answers '', so the gift gets today's
+ * date. WordPress holds a post dated in the future as scheduled, and our
+ * totals count only published gifts.
+ *
+ * @param mixed $paid_at Unix time, or 0 when the caller doesn't know it.
+ * @return string Y-m-d H:i:s, or ''.
+ */
+function npmp_gift_paid_local( $paid_at ) {
+	$paid_at = is_numeric( $paid_at ) ? (int) $paid_at : 0;
+	return ( $paid_at > 0 && $paid_at <= time() ) ? (string) wp_date( 'Y-m-d H:i:s', $paid_at ) : '';
 }
 
 /* ==============================================================

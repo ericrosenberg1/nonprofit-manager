@@ -213,6 +213,10 @@ of forms). Groups, recurring gifts, and the other Pro parts stay out.
   We bundle the PayPal button image (`assets/images/paypal-mark.png`) and never hotlink the PayPal CDN. We never use `%i` for table
   names, because we support WordPress 6.0 and `%i` needs 6.2. `readme.txt` keeps the long title on purpose, so
   `mismatched_plugin_name` stays. We keep each Upgrade Notice entry at 300 characters or fewer.
+- **We date a Stripe gift when the donor paid, never when the webhook arrived.** Stripe retries for about three days, so
+  a December 31 gift can land in January and count in the wrong year. Free passes the event's `created` and Pro passes the
+  invoice's `status_transitions.paid_at` as `created_at` in site time. We leave off a time ahead of the server clock, since
+  WordPress would hold that gift as scheduled and our totals count only published gifts.
 - `get_all_donations()` is unbounded and has no caller, but it's public API, so it stays. The
   Donations screen table is unpaginated by product choice.
 - Both Smart Buttons forms build their PayPal order from `npmp_paypal_purchase_unit()`. Pro's
@@ -949,7 +953,11 @@ free lines into that version's `readme.txt` entry and the Pro lines into the lic
 
 Free (`readme.txt`):
 
+* Fixed Stripe gift dates so a late delivery from Stripe keeps the day your donor paid.
+
 Pro (licence server changelog):
+
+* Fixed recurring gift and one-time dues dates so a late delivery from Stripe keeps the day your donor or member paid.
 
 ## Releasing: three systems, always in this order
 

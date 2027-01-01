@@ -70,6 +70,10 @@ function is_email( $v ) {
 function date_i18n( $format ) {
 	return '2026-11-22';
 }
+// Site time is Los Angeles, as wp_date() gives it.
+function wp_date( $format, $ts = null ) {
+	return ( new DateTime( '@' . ( $ts ?? time() ) ) )->setTimezone( new DateTimeZone( 'America/Los_Angeles' ) )->format( $format );
+}
 function get_bloginfo( $what ) {
 	return 'Rig Charity';
 }
@@ -81,7 +85,8 @@ function npmp_is_pro() {
 	return true;
 }
 function npmp_send_mail( $to, $subject, $body, $headers = array() ) {
-	$GLOBALS['t_mail'][] = $to;
+	$GLOBALS['t_mail'][]    = $to;
+	$GLOBALS['t_last_body'] = $body;
 	return true;
 }
 function get_transient( $key ) {
@@ -286,6 +291,26 @@ check( 'Stripe sends it again: 200', 200, $again[0] );
 check( 'and says it was already recorded', 'Gift already recorded.', $again[1] );
 check( 'no second thank-you', 1, count( $GLOBALS['t_mail'] ) );
 check( 'one row', 1, count( array_keys( $dm->rows, $dm->rows['cs_test_paid'], true ) ) );
+
+echo "\n== 3b. The gift gets the date the donor paid, not the date the delivery got through ==\n";
+// Stripe retries for about three days, so a December 31 gift can arrive in
+// January, and it belongs to the year the donor paid in.
+$at = function ( $id, $created ) {
+	$event            = json_decode( gift_event( $id ), true );
+	$event['created'] = $created;
+	return json_encode( $event );
+};
+$GLOBALS['t_options']['date_format']            = 'F j, Y';
+$GLOBALS['t_options']['npmp_thank_you_message'] = 'Given on {donation_date}.';
+$nye = strtotime( '2026-01-01 07:50:00 UTC' ); // 11:50 pm, December 31, in Los Angeles.
+deliver( $at( 'cs_test_nye', $nye ) );
+check( 'a late delivery keeps the payment time, in site time', '2025-12-31 23:50:00', $dm->rows['cs_test_nye']['created_at'] ?? '' );
+check( 'the thank-you names that date', true, false !== strpos( $GLOBALS['t_last_body'], 'Given on December 31, 2025.' ) );
+deliver( $at( 'cs_test_ahead', time() + 3600 ) );
+check( 'a time ahead of our clock is left off, so WordPress never schedules the gift', false, isset( $dm->rows['cs_test_ahead']['created_at'] ) );
+check( 'and the gift is recorded', true, isset( $dm->rows['cs_test_ahead'] ) );
+check( 'an event with no time dates the gift now', false, isset( $dm->rows['cs_test_paid']['created_at'] ) );
+unset( $GLOBALS['t_options']['date_format'], $GLOBALS['t_options']['npmp_thank_you_message'] );
 
 echo "\n== 4. The session's own amount and currency, never anything else ==\n";
 deliver( gift_event( 'cs_test_jpy', array( 'amount_total' => 5000, 'currency' => 'jpy', 'metadata' => array( 'npmp_amount' => '1' ) ) ) );

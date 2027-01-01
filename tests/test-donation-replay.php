@@ -134,7 +134,7 @@ require_once __DIR__ . '/../includes/npmp-currency.php';
 
 // Take the two handlers out of a file that needs WordPress to load.
 $src = file_get_contents( __DIR__ . '/../includes/payments/npmp-payment-gateways.php' );
-foreach ( array( 'npmp_maybe_finalize_stripe_donation', 'npmp_stripe_session_gift', 'npmp_stripe_record_checkout_session', 'npmp_ajax_log_donation', 'npmp_paypal_recorded_amount' ) as $fn ) {
+foreach ( array( 'npmp_maybe_finalize_stripe_donation', 'npmp_stripe_session_gift', 'npmp_stripe_record_checkout_session', 'npmp_gift_paid_local', 'npmp_ajax_log_donation', 'npmp_paypal_recorded_amount' ) as $fn ) {
 	$start = strpos( $src, "function $fn(" );
 	$end   = strpos( $src, "\n}", $start ) + 2;
 	eval( substr( $src, $start, $end - $start ) ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Test harness: extracting handlers rather than booting WordPress.
